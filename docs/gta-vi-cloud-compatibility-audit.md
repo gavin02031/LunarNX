@@ -37,3 +37,20 @@ The Switch client reached the Xbox cloud session-creation endpoint and received 
 - No secrets are written to diagnostics.
 - No unsupported platform identity is presented as a compatibility fix.
 - Switch hardware test confirms video, audio, controls, reconnect, and clean session teardown.
+
+## Implemented diagnostics in this branch
+
+- `XboxServiceError` now classifies service responses as entitlement, authentication, region restriction, cloud capacity, unsupported client, transient service, or unknown.
+- The classifier is used by cloud session creation, state polling, configuration, connect, SDP, ICE, and keepalive error paths. Unknown server details are retained in a bounded user-facing string.
+- Specific service codes take precedence over generic HTTP status codes. For example, an Xbox 403 with a `MarketNotAvailable` or `UnsupportedClient` code is not mislabeled as a sign-in failure.
+- C++ regression cases cover nested error payloads, malformed 5xx responses, retryability, unknown codes, and 403 precedence.
+- Run the focused host test with `make -f Makefile.desktop xcloud_session_support_test`.
+
+## Current Microsoft purchase/cloud-play requirement (checked 2026-12-18)
+
+Microsoft's GTA VI Xbox listing states that the game must be purchased separately and that cloud play requires eligible cloud playtime or an eligible subscription. The listing does not include GTA VI in Game Pass; the purchase and cloud-play access are separate requirements. This establishes the account-side requirements, not LunarNX client compatibility.
+
+References:
+- https://www.xbox.com/en-us/games/grand-theft-auto-vi
+- https://www.xbox.com/en-us/play/games/grand-theft-auto-vi/9np019g7nzxt
+- https://news.xbox.com/en-us/2026/12/08/grand-theft-auto-6-xbox-cloud-samsung-tvs-gta/
