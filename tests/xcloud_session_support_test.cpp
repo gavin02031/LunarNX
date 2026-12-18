@@ -74,6 +74,16 @@ int main() {
     require(region_error.category == lunar::api::XboxServiceErrorCategory::RegionRestriction,
             "region category");
 
+    const auto region_forbidden = lunar::api::classifyXboxServiceError(
+        R"({"code":"MarketNotAvailable","message":"region blocked"})", 403);
+    require(region_forbidden.category == lunar::api::XboxServiceErrorCategory::RegionRestriction,
+            "specific region code wins over generic HTTP 403");
+
+    const auto client_forbidden = lunar::api::classifyXboxServiceError(
+        R"({"code":"UnsupportedClient","message":"client rejected"})", 403);
+    require(client_forbidden.category == lunar::api::XboxServiceErrorCategory::UnsupportedClient,
+            "specific client code wins over generic HTTP 403");
+
     const auto capacity_error = lunar::api::classifyXboxServiceError(
         R"({"code":"ServerBusy","message":"no capacity"})", 503);
     require(capacity_error.category == lunar::api::XboxServiceErrorCategory::CloudCapacity,
