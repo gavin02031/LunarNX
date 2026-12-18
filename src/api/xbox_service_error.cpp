@@ -127,7 +127,9 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
     // into an account sign-in error.
     if (containsAny(combined, {
             "unsupportedclient", "unsupporteddevice", "deviceunsupported",
-            "platformunsupported", "clientnot supported"
+            "devicetypenotallowed", "device type not allowed",
+            "device_type_not_allowed", "platformunsupported",
+            "clientnot supported"
         })) {
         result.category = XboxServiceErrorCategory::UnsupportedClient;
         result.retryable = false;
