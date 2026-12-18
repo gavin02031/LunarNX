@@ -1,5 +1,6 @@
 #include "../src/app/stream_profile.h"
 #include "../src/api/xbox_api_client.h"
+#include "../src/api/xbox_service_error.h"
 #include "../src/auth/auth_manager.h"
 
 #include <cstdlib>
@@ -54,6 +55,48 @@ int main() {
     require(title.is_recent, "recent flag");
     require(!title.product_id.empty(), "product id");
 
-    std::cout << "xcloud_session_support_test OK\n";
+    const auto entitlement = lunar::api::classifyXboxServiceError(
+        R"({"errorDetails":{"code":"NoEntitlement","message":"not entitled"}})", 400);
+    require(entitlement.category == lunar::api::XboxServiceErrorCategory::Entitlement,
+            "nested NoEntitlement category");
+    require(!entitlement.retryable, "entitlement errors are not transient");
+    require(entitlement.user_message.find("owned by this Microsoft account") != std::string::npos,
+            "entitlement guidance explains ownership");
+
+    const auto auth_error = lunar::api::classifyXboxServiceError(
+        R"({"error":{"code":"Unauthorized","message":"token rejected"}})", 401);
+    require(auth_error.category == lunar::api::XboxServiceErrorCategory::Authentication,
+            "nested authentication category");
+    require(auth_error.retryable, "authentication can be retried after sign-in");
+
+    const auto region_error = lunar::api::classifyXboxServiceError(
+        R"({"code":"MarketNotAvailable","message":"region blocked"})", 400);
+    require(region_error.category == lunar::api::XboxServiceErrorCategory::RegionRestriction,
+            "region category");
+
+    const auto capacity_error = lunar::api::classifyXboxServiceError(
+        R"({"code":"ServerBusy","message":"no capacity"})", 503);
+    require(capacity_error.category == lunar::api::XboxServiceErrorCategory::CloudCapacity,
+            "capacity category");
+    require(capacity_error.retryable, "capacity errors are retryable");
+
+    const auto client_error = lunar::api::classifyXboxServiceError(
+        R"({"errorDetails":{"code":"UnsupportedClient","message":"client rejected"}})", 400);
+    require(client_error.category == lunar::api::XboxServiceErrorCategory::UnsupportedClient,
+            "unsupported client category");
+
+    const auto transient_error = lunar::api::classifyXboxServiceError(
+        "not-json", 502);
+    require(transient_error.category == lunar::api::XboxServiceErrorCategory::TransientService,
+            "malformed 5xx response is transient");
+
+    const auto unknown_error = lunar::api::classifyXboxServiceError(
+        R"({"code":"FutureXboxError","message":"new server detail"})", 400);
+    require(unknown_error.category == lunar::api::XboxServiceErrorCategory::Unknown,
+            "unknown codes stay unknown");
+    require(unknown_error.user_message.find("FutureXboxError") != std::string::npos,
+            "unknown codes retain server detail");
+
+    std::cout << "xcloud_session_support_test OK\\n";
     return 0;
 }
