@@ -188,6 +188,22 @@ std::string serviceErrorMessage(const std::string& body) {
 
     cJSON_Delete(root);
 
+    // Entitlement failures happen before a stream is provisioned. Explain the
+    // distinction to users so they do not waste time changing decoder/network
+    // settings or assume a device fingerprint can grant title access.
+    std::string normalized_code = code;
+    std::transform(normalized_code.begin(), normalized_code.end(),
+                   normalized_code.begin(),
+                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
+    if (normalized_code.find("noentitlement") != std::string::npos ||
+        normalized_code.find("notentitled") != std::string::npos) {
+        return "NoEntitlement: this Xbox account is not currently authorized "
+               "to launch this cloud title. Confirm the title is included in "
+               "your account's cloud-play eligibility and that any required "
+               "purchase or subscription is active. Device settings cannot "
+               "grant game entitlement.";
+    }
+
     if (!code.empty() && !message.empty()) return code + ": " + message;
     if (!message.empty()) return message;
     if (!code.empty()) return code;
