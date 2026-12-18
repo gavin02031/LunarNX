@@ -615,12 +615,10 @@ std::string IceCandidateProcessor::toApiJson(
             cJSON_AddStringToObject(item, "usernameFragment",
                                     candidate.username_fragment.c_str());
         }
-        char* serialized = cJSON_PrintUnformatted(item);
-        if (serialized) {
-            cJSON_AddItemToArray(list, cJSON_CreateString(serialized));
-            std::free(serialized);
-        }
-        cJSON_Delete(item);
+        // XStreaming's /ice endpoint expects candidate[] to be an array of
+        // candidate objects. Stringifying each object here produces the wrong
+        // wire shape: ["{\"candidate\":...}"] instead of [{"candidate":...}].
+        cJSON_AddItemToArray(list, item);
     }
 
     cJSON_AddStringToObject(root, "messageType", "iceCandidate");
