@@ -1,4 +1,5 @@
 #include "xbox_api_client.h"
+#include "xbox_service_error.h"
 #include "api_constants.h"
 #include "../diagnostics.h"
 #include <cJSON.h>
@@ -169,45 +170,8 @@ std::string jsonString(cJSON* root, const char* key) {
     return (item && cJSON_IsString(item) && item->valuestring) ? item->valuestring : "";
 }
 
-std::string serviceErrorMessage(const std::string& body) {
-    cJSON* root = cJSON_Parse(body.c_str());
-    if (!root) {
-        return "";
-    }
-
-    std::string code;
-    std::string message;
-    cJSON* details = cJSON_GetObjectItem(root, "errorDetails");
-    if (details && cJSON_IsObject(details)) {
-        code = jsonString(details, "code");
-        message = jsonString(details, "message");
-    }
-    if (code.empty()) code = jsonString(root, "code");
-    if (message.empty()) message = jsonString(root, "message");
-    if (message.empty()) message = jsonString(root, "error");
-
-    cJSON_Delete(root);
-
-    // Entitlement failures happen before a stream is provisioned. Explain the
-    // distinction to users so they do not waste time changing decoder/network
-    // settings or assume a device fingerprint can grant title access.
-    std::string normalized_code = code;
-    std::transform(normalized_code.begin(), normalized_code.end(),
-                   normalized_code.begin(),
-                   [](unsigned char ch) { return static_cast<char>(std::tolower(ch)); });
-    if (normalized_code.find("noentitlement") != std::string::npos ||
-        normalized_code.find("notentitled") != std::string::npos) {
-        return "NoEntitlement: this Xbox account is not currently authorized "
-               "to launch this cloud title. Confirm the title is included in "
-               "your account's cloud-play eligibility and that any required "
-               "purchase or subscription is active. Device settings cannot "
-               "grant game entitlement.";
-    }
-
-    if (!code.empty() && !message.empty()) return code + ": " + message;
-    if (!message.empty()) return message;
-    if (!code.empty()) return code;
-    return "";
+std::string serviceErrorMessage(const std::string& body, int http_status = 0) {
+    return classifyXboxServiceError(body, http_status).user_message;
 }
 
 std::vector<XboxConsole> parseGssvConsoleList(const std::string& body, std::string* error) {
@@ -451,7 +415,7 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
         if (resp.network_error) {
             last_error_ = "Could not create Xbox session. Check WiFi and try again.";
         } else {
-            std::string detail = serviceErrorMessage(resp.body);
+            std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Xbox session creation failed. HTTP " +
                           std::to_string(resp.status_code);
             if (!detail.empty()) last_error_ += ": " + detail;
