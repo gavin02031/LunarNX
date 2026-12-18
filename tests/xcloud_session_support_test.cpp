@@ -1,6 +1,7 @@
 #include "../src/app/stream_profile.h"
 #include "../src/api/xbox_api_client.h"
 #include "../src/api/xbox_service_error.h"
+#include "../src/api/gssv_session_path.h"
 #include "../src/auth/auth_manager.h"
 
 #include <cstdlib>
@@ -41,6 +42,27 @@ int main() {
             "home path");
     require(std::string(lunar::api::gssvSessionKindPath(lunar::api::GssvSessionKind::Cloud)) == "cloud",
             "cloud path");
+
+    require(lunar::api::gssvSessionResourceUrl(
+                "https://gssv.example", "/v5/sessions/cloud/session-123",
+                "session-123", "cloud", "state") ==
+                "https://gssv.example/v5/sessions/cloud/session-123/state",
+            "relative server-returned sessionPath should be retained");
+    require(lunar::api::gssvSessionResourceUrl(
+                "https://gssv.example/", "v5/sessions/cloud/session-456/",
+                "session-456", "cloud", "configuration") ==
+                "https://gssv.example/v5/sessions/cloud/session-456/configuration",
+            "relative sessionPath should normalize origin and slashes");
+    require(lunar::api::gssvSessionResourceUrl(
+                "https://gssv.example",
+                "https://regional.example/v5/sessions/cloud/session-789",
+                "session-789", "cloud", "sdp") ==
+                "https://regional.example/v5/sessions/cloud/session-789/sdp",
+            "absolute server-returned sessionPath should preserve its host");
+    require(lunar::api::gssvSessionResourceUrl(
+                "https://gssv.example/", "", "legacy-session", "cloud", "ice") ==
+                "https://gssv.example/v5/sessions/cloud/legacy-session/ice",
+            "sessionId-only responses should retain the canonical URL fallback");
 
     lunar::auth::StreamingToken token;
     require(!token.valid(), "empty token invalid");
