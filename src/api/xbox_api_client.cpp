@@ -473,7 +473,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
         if (resp.network_error) {
             last_error_ = "Could not poll Xbox session state. Check WiFi and try again.";
         } else {
-            const std::string detail = serviceErrorMessage(resp.body);
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Xbox session state request failed. HTTP " +
                           std::to_string(resp.status_code) + ".";
             if (!detail.empty()) {
@@ -499,7 +499,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
     if (st && cJSON_IsString(st)) state = st->valuestring;
 
     if (state == "Failed" || state == "Error") {
-        last_error_ = serviceErrorMessage(resp.body);
+        last_error_ = serviceErrorMessage(resp.body, resp.status_code);
         if (last_error_.empty()) {
             last_error_ = "Xbox session state failed.";
         }
@@ -530,6 +530,10 @@ SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get Xbox session config. Check WiFi and try again."
             : "Xbox session config request failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Get session config failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -629,7 +633,7 @@ bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::strin
     free(body_str);
 
     if (!isHttpSuccess(resp.status_code)) {
-        std::string service_error = serviceErrorMessage(resp.body);
+        std::string service_error = serviceErrorMessage(resp.body, resp.status_code);
         last_error_ = resp.network_error
             ? "Could not send WebRTC offer. Check WiFi and try again."
             : "Sending WebRTC offer failed. HTTP " + std::to_string(resp.status_code) + "." +
@@ -663,6 +667,10 @@ std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get WebRTC answer. Check WiFi and try again."
             : "Getting WebRTC answer failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         fprintf(stderr, "[api] Get SDP failed: HTTP %d\n", resp.status_code);
         lunar::diagnosticLog("xbox-api", "Get SDP failed status=%d network=%s error=%s",
                              resp.status_code,
@@ -723,6 +731,10 @@ bool XboxApiClient::sendIceCandidates(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not send ICE candidates. Check WiFi and try again."
             : "Sending ICE candidates failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Send ICE failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -750,6 +762,10 @@ std::string XboxApiClient::getIceCandidates(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get ICE candidates. Check WiFi and try again."
             : "Getting ICE candidates failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Get ICE failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -795,6 +811,10 @@ KeepAliveResult XboxApiClient::sendKeepAliveDetailed(
         last_error_ = resp.network_error
             ? "Could not send Xbox session keepalive. Check WiFi and try again."
             : "Xbox session keepalive failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Keepalive failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -945,7 +965,7 @@ bool XboxApiClient::sendConnect(const std::string& session_id,
         if (resp.network_error) {
             last_error_ = "Could not complete cloud session connect. Check WiFi and try again.";
         } else {
-            std::string detail = serviceErrorMessage(resp.body);
+            std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Cloud session connect failed. HTTP " +
                           std::to_string(resp.status_code);
             if (!detail.empty()) last_error_ += ": " + detail;
