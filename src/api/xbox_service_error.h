@@ -8,6 +8,7 @@ enum class XboxServiceErrorCategory {
     Unknown,
     Entitlement,
     Authentication,
+    AccessDenied,
     RegionRestriction,
     CloudCapacity,
     UnsupportedClient,
