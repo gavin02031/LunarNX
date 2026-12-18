@@ -131,8 +131,8 @@ int main() {
                 std::string(message_type->valuestring) == "iceCandidate",
             "API JSON should include XStreaming messageType");
     cJSON* api_candidates = cJSON_GetObjectItemCaseSensitive(api_root, "candidate");
-    require(cJSON_IsArray(api_candidates) && cJSON_GetArraySize(api_candidates) == 2,
-            "API JSON should use XStreaming candidate array");
+    require(cJSON_IsArray(api_candidates) && cJSON_GetArraySize(api_candidates) == 1,
+            "API JSON should contain only gathered ICE candidates");
     cJSON* first_api_candidate = cJSON_GetArrayItem(api_candidates, 0);
     require(cJSON_IsObject(first_api_candidate),
             "XStreaming candidate array entries must be JSON objects, not strings");
@@ -146,12 +146,8 @@ int main() {
     require(cJSON_IsString(first_candidate_ufrag) &&
                 std::string(first_candidate_ufrag->valuestring) == "local-ufrag",
             "candidate object must carry usernameFragment");
-    cJSON* end_marker = cJSON_GetArrayItem(api_candidates, 1);
-    cJSON* end_marker_sdp =
-        cJSON_GetObjectItemCaseSensitive(end_marker, "candidate");
-    require(cJSON_IsObject(end_marker) && cJSON_IsString(end_marker_sdp) &&
-                std::string(end_marker_sdp->valuestring) == "a=end-of-candidates",
-            "API JSON should include the local end marker as an object");
+    require(json.find("end-of-candidates") == std::string::npos,
+            "XStreaming outbound ICE must not include the internal end marker");
     cJSON_Delete(api_root);
 
     auto round_trip = processor.parseRemotePayload(json, profile);
