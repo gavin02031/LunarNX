@@ -62,6 +62,10 @@ int main() {
     require(!entitlement.retryable, "entitlement errors are not transient");
     require(entitlement.user_message.find("owned by this Microsoft account") != std::string::npos,
             "entitlement guidance explains ownership");
+    const auto entitlement_forbidden = lunar::api::classifyXboxServiceError(
+        R"({"errorDetails":{"code":"NoEntitlement","message":"not entitled"}})", 403);
+    require(entitlement_forbidden.category == lunar::api::XboxServiceErrorCategory::Entitlement,
+            "explicit NoEntitlement wins over generic HTTP 403");
 
     const auto auth_error = lunar::api::classifyXboxServiceError(
         R"({"error":{"code":"Unauthorized","message":"token rejected"}})", 401);
