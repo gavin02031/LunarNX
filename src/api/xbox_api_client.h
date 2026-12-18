@@ -135,6 +135,8 @@ public:
 
 private:
     std::string sessionBasePath() const;
+    std::string sessionResourceUrl(const std::string& session_id,
+                                   const std::string& resource) const;
     std::vector<CloudTitle> parseCloudTitleList(const std::string& body);
     std::vector<std::string> loadOfficialProductIds() const;
     std::vector<CloudTitle> hydrateCatalogProducts(
@@ -152,6 +154,7 @@ private:
     std::string catalog_language_ = "en-US";
     GssvSessionKind session_kind_ = GssvSessionKind::Home;
     std::string session_id_;
+    std::string session_path_;
     std::string last_error_;
 };
 
