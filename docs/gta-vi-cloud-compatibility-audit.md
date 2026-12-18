@@ -24,9 +24,13 @@ Do not treat a Samsung/Tizen device label as a way to unlock a title or bypass a
 5. Implement only protocol-compatible, authorized client changes; retain the existing Windows/Android profile behavior and add regression tests.
 6. Build the Switch NRO and test on hardware. Do not call the title working until a real session reaches provisioned state and video/audio/input are verified.
 
-## Current diagnosis from the user's screenshot
+## Current diagnosis from the user's latest screenshot
 
-The Switch client reached the Xbox cloud session-creation endpoint and received HTTP 400 with `NoEntitlement` for title `GRANDTHETAUTOVI`. This proves the request reached the service, but it does not prove that the account is entitled to play the title or that the Switch can decode its stream. The next useful test is an authorized launch using the same account on the user's already-working Samsung TV, after the account has the required purchase/cloud-play eligibility.
+The Switch client reached Xbox cloud session creation and received HTTP 400 `DeviceTypeNotAllowed` for title `GRANDTHETAUTOVI`. This is a device/client eligibility rejection, not a missing decoder or a WebRTC failure. The user has separately confirmed GTA VI launches on the Samsung TV using a friend's account; that confirms the TV client can launch the title, but does not establish that the user's Switch session has an equivalent signed device identity. The user has since purchased the game on their own account, but purchase ownership alone does not authorize an unsupported client device.
+
+The five user-provided DLLs were described as coming from another Xbox-related source. They are reference material for understanding the boundary between account authentication and console-specific device services. They do not provide a usable console certificate, attestation, or device token, and LunarNX must not attempt to synthesize or impersonate those trust signals.
+
+The next validation should preserve the exact server error and compare account-side access independently from client/device eligibility. No Tizen/console identity spoofing is a valid fix.
 
 ## Regression checklist for a future implementation
 
