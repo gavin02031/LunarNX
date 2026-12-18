@@ -7,6 +7,7 @@
 #include "../src/app/xbox_stream_session.h"
 
 #include <cstdlib>
+#include <cJSON.h>
 #include <cstdio>
 #include <iostream>
 #include <string>
@@ -123,21 +124,39 @@ int main() {
             "local end marker should carry the SDP ICE username fragment");
 
     std::string json = processor.toApiJson(api);
-    require(json.find("\"messageType\":\"iceCandidate\"") != std::string::npos,
+    cJSON* api_root = cJSON_Parse(json.c_str());
+    require(api_root != nullptr, "API JSON should parse");
+    cJSON* message_type = cJSON_GetObjectItemCaseSensitive(api_root, "messageType");
+    require(cJSON_IsString(message_type) &&
+                std::string(message_type->valuestring) == "iceCandidate",
             "API JSON should include XStreaming messageType");
-    require(json.find("\"candidate\"") != std::string::npos,
-            "API JSON should use XStreaming candidate field");
-    require(json.find("\"iceCandidates\"") == std::string::npos,
-            "API JSON should not use legacy iceCandidates field");
-    require(json.find("\\\"usernameFragment\\\":\\\"local-ufrag\\\"") !=
-                std::string::npos,
-            "API JSON should stringify candidates with usernameFragment");
-    require(json.find("a=end-of-candidates") != std::string::npos,
-            "API JSON should include the local end marker");
+    cJSON* api_candidates = cJSON_GetObjectItemCaseSensitive(api_root, "candidate");
+    require(cJSON_IsArray(api_candidates) && cJSON_GetArraySize(api_candidates) == 2,
+            "API JSON should use XStreaming candidate array");
+    cJSON* first_api_candidate = cJSON_GetArrayItem(api_candidates, 0);
+    require(cJSON_IsObject(first_api_candidate),
+            "XStreaming candidate array entries must be JSON objects, not strings");
+    cJSON* first_candidate_sdp =
+        cJSON_GetObjectItemCaseSensitive(first_api_candidate, "candidate");
+    cJSON* first_candidate_ufrag =
+        cJSON_GetObjectItemCaseSensitive(first_api_candidate, "usernameFragment");
+    require(cJSON_IsString(first_candidate_sdp) &&
+                std::string(first_candidate_sdp->valuestring) == api[0].candidate,
+            "candidate object must retain its SDP candidate");
+    require(cJSON_IsString(first_candidate_ufrag) &&
+                std::string(first_candidate_ufrag->valuestring) == "local-ufrag",
+            "candidate object must carry usernameFragment");
+    cJSON* end_marker = cJSON_GetArrayItem(api_candidates, 1);
+    cJSON* end_marker_sdp =
+        cJSON_GetObjectItemCaseSensitive(end_marker, "candidate");
+    require(cJSON_IsObject(end_marker) && cJSON_IsString(end_marker_sdp) &&
+                std::string(end_marker_sdp->valuestring) == "a=end-of-candidates",
+            "API JSON should include the local end marker as an object");
+    cJSON_Delete(api_root);
 
     auto round_trip = processor.parseRemotePayload(json, profile);
     require(round_trip.size() == 2,
-            "stringified XStreaming candidate objects should parse");
+            "XStreaming object candidates should parse after an API round trip");
 
     const std::string placeholder =
         R"([{"candidate":"candidate:1 1 UDP 100 13.104.10.20 9002 typ host"}])";
