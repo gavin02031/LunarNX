@@ -56,6 +56,8 @@ jobs:
         run: python3 tests/xbox_entitlement_error_test.py
       - name: Run Xbox cloud service-error classification tests
         run: make -f Makefile.desktop xcloud_session_support_test
+      - name: Check GSSV session path routing
+        run: python3 tests/xbox_session_path_test.py
 
       - name: Run XStreaming ICE payload and stream tests
         run: make -f Makefile.desktop stream_tests
