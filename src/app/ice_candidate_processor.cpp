@@ -603,7 +603,13 @@ std::string IceCandidateProcessor::toApiJson(
 
     for (const auto& candidate : candidates) {
         const std::string api_candidate = normalizeForApi(candidate.candidate);
-        if (api_candidate.empty() || candidateIsInvalid(api_candidate)) {
+        // XStreaming uploads only actual RTCIceCandidate objects. The internal
+        // end-of-candidates sentinel is useful while parsing gathered/remote
+        // batches, but is not sent in the /ice candidate array.
+        if (api_candidate.empty() ||
+            api_candidate == "a=end-of-candidates" ||
+            api_candidate == "end-of-candidates" ||
+            candidateIsInvalid(api_candidate)) {
             continue;
         }
 
