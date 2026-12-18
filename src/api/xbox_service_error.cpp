@@ -105,30 +105,19 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
     const std::string normalized_message = lowercase(result.message);
     const std::string combined = normalized_code + " " + normalized_message;
 
+    // Specific service codes take precedence over generic HTTP statuses. Xbox
+    // can use 403 for several non-auth failures, so do not flatten all of them
+    // into an account sign-in error.
     if (containsAny(combined, {
-            "noentitlement", "notentitled", "missing entitlement",
-            "license required", "licence required"
+            "unsupportedclient", "unsupporteddevice", "deviceunsupported",
+            "platformunsupported", "clientnot supported"
         })) {
-        result.category = XboxServiceErrorCategory::Entitlement;
+        result.category = XboxServiceErrorCategory::UnsupportedClient;
         result.retryable = false;
         result.user_message =
-            "Xbox says this account is not currently entitled to launch this "
-            "cloud title. Confirm the game is owned by this Microsoft account "
-            "or included with an active license, and that an eligible cloud-play "
-            "option/time is available. This happens before video streaming starts.";
-        return result;
-    }
-
-    if (http_status == 401 || http_status == 403 ||
-        containsAny(combined, {
-            "unauthorized", "invalidtoken", "tokenexpired",
-            "authenticationrequired", "invalid_grant"
-        })) {
-        result.category = XboxServiceErrorCategory::Authentication;
-        result.retryable = true;
-        result.user_message =
-            "Xbox rejected the session credentials. Sign out and sign back in "
-            "to refresh the Microsoft account session, then try again.";
+            "Xbox rejected this client or device profile for the requested "
+            "session. This is a service compatibility response, not a decoder "
+            "or network failure.";
         return result;
     }
 
@@ -159,16 +148,16 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
         return result;
     }
 
-    if (containsAny(combined, {
-            "unsupportedclient", "unsupporteddevice", "deviceunsupported",
-            "platformunsupported", "clientnot supported"
+    if (http_status == 401 || http_status == 403 ||
+        containsAny(combined, {
+            "unauthorized", "invalidtoken", "tokenexpired",
+            "authenticationrequired", "invalid_grant"
         })) {
-        result.category = XboxServiceErrorCategory::UnsupportedClient;
-        result.retryable = false;
+        result.category = XboxServiceErrorCategory::Authentication;
+        result.retryable = true;
         result.user_message =
-            "Xbox rejected this client or device profile for the requested "
-            "session. This is a service compatibility response, not a decoder "
-            "or network failure.";
+            "Xbox rejected the session credentials. Sign out and sign back in "
+            "to refresh the Microsoft account session, then try again.";
         return result;
     }
 
