@@ -97,6 +97,6 @@ int main() {
     require(unknown_error.user_message.find("FutureXboxError") != std::string::npos,
             "unknown codes retain server detail");
 
-    std::cout << "xcloud_session_support_test OK\\n";
+    std::cout << "xcloud_session_support_test OK\n";
     return 0;
 }
