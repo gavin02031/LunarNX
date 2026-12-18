@@ -36,7 +36,7 @@ jobs:
 
       - name: Check presentation shutdown lock ordering
         run: python3 tests/stream_presentation_lock_test.py
-      - name: Check Xbox cloud entitlement diagnostics\n        run: python3 tests/xbox_entitlement_error_test.py\n      - name: Run Xbox cloud service-error classification tests\n        run: make -f Makefile.desktop xcloud_session_support_test\n
+
       - name: Prepare legacy libpeer source
         run: ./scripts/setup_dependencies.sh
 
@@ -51,6 +51,11 @@ jobs:
             -DBUILD_SHARED_LIBS=OFF -DENABLE_OPENSSL=OFF \
             -DENABLE_MBEDTLS=OFF -DTEST_APPS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build lib/libpeer/third_party/libsrtp/build_host -j3
+
+      - name: Check Xbox cloud entitlement diagnostics
+        run: python3 tests/xbox_entitlement_error_test.py
+      - name: Run Xbox cloud service-error classification tests
+        run: make -f Makefile.desktop xcloud_session_support_test
 
       - name: Run Xbox input state-machine tests
         run: |
