@@ -75,7 +75,7 @@ CXX_SRCS = src/platform/desktop_main.cpp lib/qrcodegen/qrcodegen.cpp \
            src/app/xbox_stream_session.cpp \
            src/auth/auth_manager.cpp src/auth/token_store.cpp src/auth/xbox_signing.cpp \
            src/auth/xbox_auth_errors.cpp \
-           src/api/xbox_api_client.cpp src/api/http_client.cpp \
+           src/api/xbox_api_client.cpp src/api/xbox_service_error.cpp src/api/http_client.cpp \
            src/platform/network_worker.cpp \
            src/ps/chiaki_log_adapter.cpp src/ps/ps_credentials.cpp src/ps/ps_route_preferences.cpp \
            src/ps/ps_discovery.cpp src/ps/ps_registration.cpp \
@@ -130,7 +130,9 @@ STREAM_TEST_OBJS = $(BUILD)/tests/ice_candidate_processor_test.o \
 	                   $(BUILD)/src/app/xbox_ice_preferences.o \
 	                   $(BUILD)/lib/cJSON.o
 
-XCLOUD_TEST_OBJS = $(BUILD)/tests/xcloud_session_support_test.o
+XCLOUD_TEST_OBJS = $(BUILD)/tests/xcloud_session_support_test.o \
+                   $(BUILD)/src/api/xbox_service_error.o \
+                   $(BUILD)/lib/cJSON.o
 
 ADAPTIVE_BITRATE_TEST_OBJS = \
 	$(BUILD)/tests/adaptive_bitrate_controller_test.o
