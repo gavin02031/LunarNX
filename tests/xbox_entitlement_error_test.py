@@ -20,7 +20,7 @@ def main():
             "Xbox session API must use the shared error classifier")
     require("classifyXboxServiceError(body, http_status)" in api,
             "HTTP session errors must use the shared classifier")
-    for category in ("Entitlement", "Authentication", "RegionRestriction",
+    for category in ("Entitlement", "Authentication", "AccessDenied", "RegionRestriction",
                      "CloudCapacity", "UnsupportedClient", "TransientService"):
         require(f"XboxServiceErrorCategory::{category}" in source,
                 f"classifier must recognize {category}")
