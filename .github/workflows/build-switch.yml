@@ -52,6 +52,16 @@ jobs:
             -DENABLE_MBEDTLS=OFF -DTEST_APPS=OFF -DCMAKE_BUILD_TYPE=Release
           cmake --build lib/libpeer/third_party/libsrtp/build_host -j3
 
+      - name: Check Xbox cloud entitlement diagnostics
+        run: python3 tests/xbox_entitlement_error_test.py
+      - name: Run Xbox cloud service-error classification tests
+        run: make -f Makefile.desktop xcloud_session_support_test
+      - name: Check GSSV session path routing
+        run: python3 tests/xbox_session_path_test.py
+
+      - name: Run XStreaming ICE payload and stream tests
+        run: make -f Makefile.desktop stream_tests
+
       - name: Run Xbox input state-machine tests
         run: |
           make -f Makefile.desktop input_tests

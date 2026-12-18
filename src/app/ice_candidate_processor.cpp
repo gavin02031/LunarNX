@@ -603,7 +603,13 @@ std::string IceCandidateProcessor::toApiJson(
 
     for (const auto& candidate : candidates) {
         const std::string api_candidate = normalizeForApi(candidate.candidate);
-        if (api_candidate.empty() || candidateIsInvalid(api_candidate)) {
+        // XStreaming uploads only actual RTCIceCandidate objects. The internal
+        // end-of-candidates sentinel is useful while parsing gathered/remote
+        // batches, but is not sent in the /ice candidate array.
+        if (api_candidate.empty() ||
+            api_candidate == "a=end-of-candidates" ||
+            api_candidate == "end-of-candidates" ||
+            candidateIsInvalid(api_candidate)) {
             continue;
         }
 
@@ -615,12 +621,10 @@ std::string IceCandidateProcessor::toApiJson(
             cJSON_AddStringToObject(item, "usernameFragment",
                                     candidate.username_fragment.c_str());
         }
-        char* serialized = cJSON_PrintUnformatted(item);
-        if (serialized) {
-            cJSON_AddItemToArray(list, cJSON_CreateString(serialized));
-            std::free(serialized);
-        }
-        cJSON_Delete(item);
+        // XStreaming's /ice endpoint expects candidate[] to be an array of
+        // candidate objects. Stringifying each object here produces the wrong
+        // wire shape: ["{\"candidate\":...}"] instead of [{"candidate":...}].
+        cJSON_AddItemToArray(list, item);
     }
 
     cJSON_AddStringToObject(root, "messageType", "iceCandidate");

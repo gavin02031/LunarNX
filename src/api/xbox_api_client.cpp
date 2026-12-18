@@ -1,4 +1,6 @@
 #include "xbox_api_client.h"
+#include "xbox_service_error.h"
+#include "gssv_session_path.h"
 #include "api_constants.h"
 #include "../diagnostics.h"
 #include <cJSON.h>
@@ -73,7 +75,15 @@ void traceXboxResponse(const char* stage,
 void traceXboxResponse(const char*, const std::string&, const HttpResponse&) {}
 #endif
 
-std::string sessionIdFromPath(const std::string& path) {
+std::string sessionIdFromPath(const std::string& session_path) {
+    std::string path = session_path;
+    const auto query = path.find_first_of("?#");
+    if (query != std::string::npos) {
+        path.erase(query);
+    }
+    while (!path.empty() && path.back() == '/') {
+        path.pop_back();
+    }
     const auto slash = path.find_last_of('/');
     if (slash == std::string::npos || slash + 1 >= path.size()) {
         return "";
@@ -169,29 +179,8 @@ std::string jsonString(cJSON* root, const char* key) {
     return (item && cJSON_IsString(item) && item->valuestring) ? item->valuestring : "";
 }
 
-std::string serviceErrorMessage(const std::string& body) {
-    cJSON* root = cJSON_Parse(body.c_str());
-    if (!root) {
-        return "";
-    }
-
-    std::string code;
-    std::string message;
-    cJSON* details = cJSON_GetObjectItem(root, "errorDetails");
-    if (details && cJSON_IsObject(details)) {
-        code = jsonString(details, "code");
-        message = jsonString(details, "message");
-    }
-    if (code.empty()) code = jsonString(root, "code");
-    if (message.empty()) message = jsonString(root, "message");
-    if (message.empty()) message = jsonString(root, "error");
-
-    cJSON_Delete(root);
-
-    if (!code.empty() && !message.empty()) return code + ": " + message;
-    if (!message.empty()) return message;
-    if (!code.empty()) return code;
-    return "";
+std::string serviceErrorMessage(const std::string& body, int http_status = 0) {
+    return classifyXboxServiceError(body, http_status).user_message;
 }
 
 std::vector<XboxConsole> parseGssvConsoleList(const std::string& body, std::string* error) {
@@ -370,6 +359,15 @@ std::string XboxApiClient::sessionBasePath() const {
     return base_url_ + "/v5/sessions/" + gssvSessionKindPath(session_kind_);
 }
 
+std::string XboxApiClient::sessionResourceUrl(
+    const std::string& session_id,
+    const std::string& resource) const {
+    const std::string returned_path =
+        session_id == session_id_ ? session_path_ : std::string{};
+    return gssvSessionResourceUrl(base_url_, returned_path, session_id,
+                                  gssvSessionKindPath(session_kind_), resource);
+}
+
 std::string XboxApiClient::createSession(const std::string& server_id, int width, int height,
                                          HttpClient::CancelCallback cancel) {
     CreateSessionRequest request;
@@ -384,6 +382,8 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
                                          HttpClient::CancelCallback cancel) {
     last_error_.clear();
     session_kind_ = request.kind;
+    session_id_.clear();
+    session_path_.clear();
     std::string url = sessionBasePath() + "/play";
     const char* os_name = !request.os_name.empty()
         ? request.os_name.c_str()
@@ -435,7 +435,7 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
         if (resp.network_error) {
             last_error_ = "Could not create Xbox session. Check WiFi and try again.";
         } else {
-            std::string detail = serviceErrorMessage(resp.body);
+            std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Xbox session creation failed. HTTP " +
                           std::to_string(resp.status_code);
             if (!detail.empty()) last_error_ += ": " + detail;
@@ -457,17 +457,30 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
     }
 
     std::string session_id;
+    std::string session_path;
     cJSON* sid = cJSON_GetObjectItem(root, "sessionId");
-    if (sid && cJSON_IsString(sid)) session_id = sid->valuestring;
-    if (session_id.empty()) {
-        cJSON* path = cJSON_GetObjectItem(root, "sessionPath");
-        if (path && cJSON_IsString(path) && path->valuestring) {
-            session_id = sessionIdFromPath(path->valuestring);
+    if (sid && cJSON_IsString(sid) && sid->valuestring) {
+        session_id = sid->valuestring;
+    }
+
+    cJSON* path = cJSON_GetObjectItem(root, "sessionPath");
+    if (path && cJSON_IsString(path) && path->valuestring &&
+        path->valuestring[0] != '\0') {
+        session_path = path->valuestring;
+        const std::string path_session_id = sessionIdFromPath(session_path);
+        if (session_id.empty()) {
+            session_id = path_session_id;
+        } else if (!path_session_id.empty() && path_session_id != session_id) {
+            lunar::diagnosticLog(
+                "xbox-api",
+                "Ignoring returned sessionPath whose final ID does not match sessionId");
+            session_path.clear();
         }
     }
 
     cJSON_Delete(root);
     session_id_ = session_id;
+    session_path_ = session_path;
     if (session_id.empty()) {
         last_error_ = "Xbox session creation response did not include a session ID.";
         lunar::diagnosticLog("xbox-api", "Create session response missing sessionId");
@@ -480,7 +493,7 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
 // =============================================================================
 std::string XboxApiClient::pollSessionState(const std::string& session_id,
                                             HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id + "/state";
+    std::string url = sessionResourceUrl(session_id, "state");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -493,7 +506,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
         if (resp.network_error) {
             last_error_ = "Could not poll Xbox session state. Check WiFi and try again.";
         } else {
-            const std::string detail = serviceErrorMessage(resp.body);
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Xbox session state request failed. HTTP " +
                           std::to_string(resp.status_code) + ".";
             if (!detail.empty()) {
@@ -519,7 +532,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
     if (st && cJSON_IsString(st)) state = st->valuestring;
 
     if (state == "Failed" || state == "Error") {
-        last_error_ = serviceErrorMessage(resp.body);
+        last_error_ = serviceErrorMessage(resp.body, resp.status_code);
         if (last_error_.empty()) {
             last_error_ = "Xbox session state failed.";
         }
@@ -537,7 +550,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
 SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
                                               HttpClient::CancelCallback cancel) {
     SessionConfig config = {};
-    std::string url = sessionBasePath() + "/" + session_id + "/configuration";
+    std::string url = sessionResourceUrl(session_id, "configuration");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -550,6 +563,10 @@ SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get Xbox session config. Check WiFi and try again."
             : "Xbox session config request failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Get session config failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -596,7 +613,7 @@ SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
 // =============================================================================
 bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::string& sdp,
                                  HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id + "/sdp";
+    std::string url = sessionResourceUrl(session_id, "sdp");
 
     cJSON* chat_config = cJSON_CreateObject();
     cJSON_AddNumberToObject(chat_config, "bytesPerSample", 2);
@@ -649,7 +666,7 @@ bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::strin
     free(body_str);
 
     if (!isHttpSuccess(resp.status_code)) {
-        std::string service_error = serviceErrorMessage(resp.body);
+        std::string service_error = serviceErrorMessage(resp.body, resp.status_code);
         last_error_ = resp.network_error
             ? "Could not send WebRTC offer. Check WiFi and try again."
             : "Sending WebRTC offer failed. HTTP " + std::to_string(resp.status_code) + "." +
@@ -666,7 +683,7 @@ bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::strin
 
 std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
                                         HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id + "/sdp";
+    std::string url = sessionResourceUrl(session_id, "sdp");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -683,6 +700,10 @@ std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get WebRTC answer. Check WiFi and try again."
             : "Getting WebRTC answer failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         fprintf(stderr, "[api] Get SDP failed: HTTP %d\n", resp.status_code);
         lunar::diagnosticLog("xbox-api", "Get SDP failed status=%d network=%s error=%s",
                              resp.status_code,
@@ -728,7 +749,7 @@ std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
 bool XboxApiClient::sendIceCandidates(const std::string& session_id,
                                        const std::string& ice_json,
                                        HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id + "/ice";
+    std::string url = sessionResourceUrl(session_id, "ice");
 
     std::map<std::string, std::string> headers;
     headers["Accept"] = "application/json";
@@ -743,6 +764,10 @@ bool XboxApiClient::sendIceCandidates(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not send ICE candidates. Check WiFi and try again."
             : "Sending ICE candidates failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Send ICE failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -753,7 +778,7 @@ bool XboxApiClient::sendIceCandidates(const std::string& session_id,
 
 std::string XboxApiClient::getIceCandidates(const std::string& session_id,
                                             HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id + "/ice";
+    std::string url = sessionResourceUrl(session_id, "ice");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -770,6 +795,10 @@ std::string XboxApiClient::getIceCandidates(const std::string& session_id,
         last_error_ = resp.network_error
             ? "Could not get ICE candidates. Check WiFi and try again."
             : "Getting ICE candidates failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Get ICE failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -799,7 +828,7 @@ std::string XboxApiClient::getIceCandidates(const std::string& session_id,
 KeepAliveResult XboxApiClient::sendKeepAliveDetailed(
     const std::string& session_id, HttpClient::CancelCallback cancel) {
     KeepAliveResult result;
-    std::string url = sessionBasePath() + "/" + session_id + "/keepalive";
+    std::string url = sessionResourceUrl(session_id, "keepalive");
 
     std::map<std::string, std::string> headers;
     headers["Accept"] = "application/json";
@@ -815,6 +844,10 @@ KeepAliveResult XboxApiClient::sendKeepAliveDetailed(
         last_error_ = resp.network_error
             ? "Could not send Xbox session keepalive. Check WiFi and try again."
             : "Xbox session keepalive failed. HTTP " + std::to_string(resp.status_code) + ".";
+        if (!resp.network_error) {
+            const std::string detail = serviceErrorMessage(resp.body, resp.status_code);
+            if (!detail.empty()) last_error_ += " " + detail;
+        }
         lunar::diagnosticLog("xbox-api", "Keepalive failed status=%d network=%s error=%s",
                              resp.status_code,
                              resp.network_error ? "true" : "false",
@@ -829,7 +862,7 @@ bool XboxApiClient::sendKeepAlive(const std::string& session_id,
 }
 
 bool XboxApiClient::deleteSession(const std::string& session_id, HttpClient::CancelCallback cancel) {
-    std::string url = sessionBasePath() + "/" + session_id;
+    std::string url = sessionResourceUrl(session_id, "");
 
     std::map<std::string, std::string> headers;
     headers["Authorization"] = "Bearer " + gssv_token_;
@@ -946,7 +979,7 @@ bool XboxApiClient::sendConnect(const std::string& session_id,
         return false;
     }
 
-    std::string url = sessionBasePath() + "/" + session_id + "/connect";
+    std::string url = sessionResourceUrl(session_id, "connect");
     cJSON* body = cJSON_CreateObject();
     cJSON_AddStringToObject(body, "userToken", user_token.c_str());
     char* body_str = cJSON_PrintUnformatted(body);
@@ -965,7 +998,7 @@ bool XboxApiClient::sendConnect(const std::string& session_id,
         if (resp.network_error) {
             last_error_ = "Could not complete cloud session connect. Check WiFi and try again.";
         } else {
-            std::string detail = serviceErrorMessage(resp.body);
+            std::string detail = serviceErrorMessage(resp.body, resp.status_code);
             last_error_ = "Cloud session connect failed. HTTP " +
                           std::to_string(resp.status_code);
             if (!detail.empty()) last_error_ += ": " + detail;
