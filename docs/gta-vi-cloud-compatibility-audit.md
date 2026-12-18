@@ -40,9 +40,9 @@ The Switch client reached the Xbox cloud session-creation endpoint and received 
 
 ## Implemented diagnostics in this branch
 
-- `XboxServiceError` now classifies service responses as entitlement, authentication, region restriction, cloud capacity, unsupported client, transient service, or unknown.
+- `XboxServiceError` now classifies service responses as entitlement, authentication, generic access denied, region restriction, cloud capacity, unsupported client, transient service, or unknown.
 - The classifier is used by cloud session creation, state polling, configuration, connect, SDP, ICE, and keepalive error paths. Unknown server details are retained in a bounded user-facing string.
-- Specific service codes take precedence over generic HTTP status codes. For example, an Xbox 403 with a `MarketNotAvailable` or `UnsupportedClient` code is not mislabeled as a sign-in failure.
+- Specific service codes take precedence over generic HTTP status codes. An Xbox 403 with a `MarketNotAvailable` or `UnsupportedClient` code is not mislabeled as a sign-in failure; a generic 403 is reported as ambiguous access denied rather than assumed to be expired authentication.
 - C++ regression cases cover nested error payloads, malformed 5xx responses, retryability, unknown codes, and 403 precedence.
 - Run the focused host test with `make -f Makefile.desktop xcloud_session_support_test`.
 
