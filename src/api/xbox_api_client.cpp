@@ -493,7 +493,7 @@ std::string XboxApiClient::createSession(const CreateSessionRequest& request,
 // =============================================================================
 std::string XboxApiClient::pollSessionState(const std::string& session_id,
                                             HttpClient::CancelCallback cancel) {
-    std::string url = sessionResourceUrl(session_id, "state")";
+    std::string url = sessionResourceUrl(session_id, "state");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -550,7 +550,7 @@ std::string XboxApiClient::pollSessionState(const std::string& session_id,
 SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
                                               HttpClient::CancelCallback cancel) {
     SessionConfig config = {};
-    std::string url = sessionResourceUrl(session_id, "configuration")";
+    std::string url = sessionResourceUrl(session_id, "configuration");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -613,7 +613,7 @@ SessionConfig XboxApiClient::getSessionConfig(const std::string& session_id,
 // =============================================================================
 bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::string& sdp,
                                  HttpClient::CancelCallback cancel) {
-    std::string url = sessionResourceUrl(session_id, "sdp")";
+    std::string url = sessionResourceUrl(session_id, "sdp");
 
     cJSON* chat_config = cJSON_CreateObject();
     cJSON_AddNumberToObject(chat_config, "bytesPerSample", 2);
@@ -683,7 +683,7 @@ bool XboxApiClient::sendSdpOffer(const std::string& session_id, const std::strin
 
 std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
                                         HttpClient::CancelCallback cancel) {
-    std::string url = sessionResourceUrl(session_id, "sdp")";
+    std::string url = sessionResourceUrl(session_id, "sdp");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -749,7 +749,7 @@ std::string XboxApiClient::getSdpAnswer(const std::string& session_id,
 bool XboxApiClient::sendIceCandidates(const std::string& session_id,
                                        const std::string& ice_json,
                                        HttpClient::CancelCallback cancel) {
-    std::string url = sessionResourceUrl(session_id, "ice")";
+    std::string url = sessionResourceUrl(session_id, "ice");
 
     std::map<std::string, std::string> headers;
     headers["Accept"] = "application/json";
@@ -778,7 +778,7 @@ bool XboxApiClient::sendIceCandidates(const std::string& session_id,
 
 std::string XboxApiClient::getIceCandidates(const std::string& session_id,
                                             HttpClient::CancelCallback cancel) {
-    std::string url = sessionResourceUrl(session_id, "ice")";
+    std::string url = sessionResourceUrl(session_id, "ice");
 
     std::map<std::string, std::string> headers;
     headers["Content-Type"] = "application/json";
@@ -828,7 +828,7 @@ std::string XboxApiClient::getIceCandidates(const std::string& session_id,
 KeepAliveResult XboxApiClient::sendKeepAliveDetailed(
     const std::string& session_id, HttpClient::CancelCallback cancel) {
     KeepAliveResult result;
-    std::string url = sessionResourceUrl(session_id, "keepalive")";
+    std::string url = sessionResourceUrl(session_id, "keepalive");
 
     std::map<std::string, std::string> headers;
     headers["Accept"] = "application/json";
@@ -979,7 +979,7 @@ bool XboxApiClient::sendConnect(const std::string& session_id,
         return false;
     }
 
-    std::string url = sessionResourceUrl(session_id, "connect")";
+    std::string url = sessionResourceUrl(session_id, "connect");
     cJSON* body = cJSON_CreateObject();
     cJSON_AddStringToObject(body, "userToken", user_token.c_str());
     char* body_str = cJSON_PrintUnformatted(body);
