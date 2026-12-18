@@ -26,6 +26,8 @@ def main():
                 f"classifier must recognize {category}")
     require("classifyXboxServiceError" in header,
             "classifier API must be declared")
+    require(api.count("serviceErrorMessage(resp.body, resp.status_code)") >= 9,
+            "session lifecycle HTTP failures must share structured diagnostics")
     require("make -f Makefile.desktop xcloud_session_support_test" in workflow,
             "the real C++ classification tests must run in CI")
     require("owned by this Microsoft account" in source,
