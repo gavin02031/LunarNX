@@ -148,7 +148,7 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
         return result;
     }
 
-    if (http_status == 401 || http_status == 403 ||
+    if (http_status == 401 ||
         containsAny(combined, {
             "unauthorized", "invalidtoken", "tokenexpired",
             "authenticationrequired", "invalid_grant"
@@ -158,6 +158,24 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
         result.user_message =
             "Xbox rejected the session credentials. Sign out and sign back in "
             "to refresh the Microsoft account session, then try again.";
+        return result;
+    }
+
+    if (http_status == 403 ||
+        containsAny(combined, {
+            "accessdenied", "forbidden", "permissiondenied"
+        })) {
+        result.category = XboxServiceErrorCategory::AccessDenied;
+        result.retryable = false;
+        result.user_message =
+            "Xbox denied this request but did not identify the exact cause. "
+            "It may be an account entitlement, account restriction, region, "
+            "or client-eligibility issue. Check the server code below; signing "
+            "in again or changing video settings may not resolve it.";
+        const detail = conciseServerDetail(result.code, result.message, http_status);
+        if (!detail.empty() && detail != "Xbox returned HTTP 403.") {
+            result.user_message += " Service detail: " + detail;
+        }
         return result;
     }
 
