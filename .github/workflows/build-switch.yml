@@ -57,6 +57,9 @@ jobs:
       - name: Run Xbox cloud service-error classification tests
         run: make -f Makefile.desktop xcloud_session_support_test
 
+      - name: Run XStreaming ICE payload and stream tests
+        run: make -f Makefile.desktop stream_tests
+
       - name: Run Xbox input state-machine tests
         run: |
           make -f Makefile.desktop input_tests
