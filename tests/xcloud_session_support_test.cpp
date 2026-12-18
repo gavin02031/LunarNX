@@ -133,6 +133,13 @@ int main() {
     require(client_error.category == lunar::api::XboxServiceErrorCategory::UnsupportedClient,
             "unsupported client category");
 
+    const auto device_type_error = lunar::api::classifyXboxServiceError(
+        R"({"error":{"code":"DeviceTypeNotAllowed","message":"User is not allowed to play title"}})", 400);
+    require(device_type_error.category == lunar::api::XboxServiceErrorCategory::UnsupportedClient,
+            "DeviceTypeNotAllowed must be classified as a client/device compatibility rejection");
+    require(!device_type_error.retryable,
+            "device-type rejection must not be treated as a transient retry");
+
     const auto transient_error = lunar::api::classifyXboxServiceError(
         "not-json", 502);
     require(transient_error.category == lunar::api::XboxServiceErrorCategory::TransientService,
