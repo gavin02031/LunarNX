@@ -39,6 +39,7 @@ set(LUNARNX_SOURCES
 
     # API
     src/api/xbox_api_client.cpp
+    src/api/xbox_service_error.cpp
     src/api/http_client.cpp
 
     # WebRTC
