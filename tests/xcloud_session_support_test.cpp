@@ -69,6 +69,18 @@ int main() {
             "nested authentication category");
     require(auth_error.retryable, "authentication can be retried after sign-in");
 
+    const auto generic_forbidden = lunar::api::classifyXboxServiceError(
+        R"({"message":"request forbidden"})", 403);
+    require(generic_forbidden.category == lunar::api::XboxServiceErrorCategory::AccessDenied,
+            "generic HTTP 403 must not be mislabeled as expired authentication");
+    require(generic_forbidden.user_message.find("exact cause") != std::string::npos,
+            "generic 403 must explain its ambiguity");
+
+    const auto explicit_forbidden = lunar::api::classifyXboxServiceError(
+        R"({"code":"Forbidden","message":"policy denied"})", 403);
+    require(explicit_forbidden.category == lunar::api::XboxServiceErrorCategory::AccessDenied,
+            "explicit forbidden code maps to access denied");
+
     const auto region_error = lunar::api::classifyXboxServiceError(
         R"({"code":"MarketNotAvailable","message":"region blocked"})", 400);
     require(region_error.category == lunar::api::XboxServiceErrorCategory::RegionRestriction,
