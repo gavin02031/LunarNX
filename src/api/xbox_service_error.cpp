@@ -105,6 +105,23 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
     const std::string normalized_message = lowercase(result.message);
     const std::string combined = normalized_code + " " + normalized_message;
 
+    // Entitlement is a title/account license decision, not an authentication,
+    // device-profile, or transport failure. It must win even when the HTTP
+    // status is also 401/403.
+    if (containsAny(combined, {
+            "noentitlement", "notentitled", "missing entitlement",
+            "license required", "licence required"
+        })) {
+        result.category = XboxServiceErrorCategory::Entitlement;
+        result.retryable = false;
+        result.user_message =
+            "Xbox says this account is not currently entitled to launch this "
+            "cloud title. Confirm the game is owned by this Microsoft account "
+            "or included with an active license, and that an eligible cloud-play "
+            "option/time is available. This happens before video streaming starts.";
+        return result;
+    }
+
     // Specific service codes take precedence over generic HTTP statuses. Xbox
     // can use 403 for several non-auth failures, so do not flatten all of them
     // into an account sign-in error.
