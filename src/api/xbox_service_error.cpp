@@ -172,7 +172,7 @@ XboxServiceError classifyXboxServiceError(const std::string& response_body,
         return result;
     }
 
-    if (http_status >= 500 && http_status <= 599 ||
+    if ((http_status >= 500 && http_status <= 599) ||
         containsAny(combined, {
             "serviceunavailable", "temporarily unavailable", "gateway timeout",
             "internal server error", "timeout"
