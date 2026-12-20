@@ -25,6 +25,11 @@ struct UiPalette {
 };
 
 void installLunarTheme();
+int accentIndex();
+NVGcolor accentColor(int index);
+constexpr int kAccentCount = 8;
+bool saveAppearance(int index, const std::string& wallpaper);
+const std::string& wallpaperUrl();
 const UiPalette& uiPalette();
 
 brls::Box* makeUiCard(brls::Axis axis = brls::Axis::COLUMN);

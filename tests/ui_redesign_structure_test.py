@@ -52,7 +52,7 @@ def main() -> None:
     for color in (
         "nvgRGB(16, 17, 18)", "nvgRGB(32, 33, 34)",
         "nvgRGB(39, 39, 39)", "nvgRGB(116, 210, 54)",
-        "nvgRGB(163, 230, 70)", "nvgRGB(154, 163, 173)",
+        "nvgLerpRGBA(p.accent", "nvgRGB(154, 163, 173)",
         "nvgRGB(62, 62, 62)",
     ):
         require(color in style_source, f"approved UI token missing: {color}")
@@ -129,10 +129,10 @@ def main() -> None:
 
     require('#include "ui_style.h"' in loading_source,
             "stream startup page must share the LunarNX palette")
-    require("loading_card_" in loading_source and
-            "loading_card_->setBorderThickness(1)" in loading_source and
-            "loading_card_->setCornerRadius(8)" in loading_source,
-            "loading state must use the centered outlined status card from Stitch")
+    require("new GameArt(false)" in loading_source and
+            "new StreamView(ctrl, art)" in loading_source and
+            "video_frames.load()" in stream_view,
+            "launch artwork must bridge startup and video presentation")
     require("class PsConnectActivity" in ps_source and
             "root->setBackgroundColor" in ps_source,
             "PlayStation connection state must share the themed transient surface")

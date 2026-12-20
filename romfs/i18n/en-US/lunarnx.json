@@ -102,12 +102,21 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "personalize": "Personalize Home",
+  "color": "My color",
+  "selected": "Selected",
+  "wallpaper": "Set as background",
+  "wallpaper_hint": "Highlight a game on Home or in the library and press Minus to use its art.",
+  "default_wallpaper": "Restore default background",
+  "save_failed": "Could not save this choice. Check the artwork and SD card.",
+  "saved": "Home background saved",
+
   "home": "Home",
   "browse": "Browse your games",
   "guide": "Guide",
   "search": "Search",
   "home_hint": "+   Guide          Y   Search          X   Refresh",
-  "library_hint": "B   Home          +   Guide",
+  "library_hint": "B   Home          +   Guide        −   Set as background",
   "stream": "Stream settings"
  },
  "main": {

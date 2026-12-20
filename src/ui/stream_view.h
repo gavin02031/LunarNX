@@ -12,7 +12,7 @@ namespace lunar::ui {
 
 class StreamView : public brls::Activity {
 public:
-    StreamView(std::shared_ptr<app::IStreamRuntime> runtime);
+    StreamView(std::shared_ptr<app::IStreamRuntime> runtime, brls::Box* artwork = nullptr);
     ~StreamView();
 
     brls::View* createContentView() override;
@@ -28,6 +28,7 @@ private:
         std::make_shared<common::OperationGeneration>();
     class StreamOverlay* overlay_ = nullptr;
     class PerfOverlay* perf_overlay_ = nullptr;
+    brls::Box* artwork_ = nullptr;
     brls::Box* content_root_ = nullptr;
     brls::Box* quick_menu_ = nullptr;
     brls::Button* performance_button_ = nullptr;

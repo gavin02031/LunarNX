@@ -16,6 +16,7 @@ The app restores a cached catalog when available. Press **X** on Home to refresh
 | --- | --- |
 | D-pad or left stick, A | Select a game or open a dashboard tile |
 | Plus | Open the Guide from Home or the library |
+| Minus on a game in Home or the library | Set its artwork as the Home background |
 | Y | Search the cloud catalog |
 | ZL / ZR | Change library categories |
 | B | Clear search, go back, or return to the account screen |
@@ -25,6 +26,12 @@ The app restores a cached catalog when available. Press **X** on Home to refresh
 | Minus + Plus twice within three seconds | Disconnect |
 
 In a game the face buttons map by position. Switch B corresponds to Xbox A. Change the mapping in Xbox settings. Switch triggers are digital.
+
+## Personalize Home
+
+Press **Plus** on Home or in the library and open **Personalize Home**. Select one of eight accent colors with **A**. To change the wallpaper, highlight a game on Home or in the library and press **Minus**. Use **Restore default background** to bring back the contour wallpaper. LunarNX saves both choices on the SD card.
+
+Launching a game shows its artwork full screen. LunarNX uses a cached cover while it looks for widescreen art from Microsoft. If widescreen art is unavailable, it falls back to the cover. The artwork clears when the first frame renders or after ten seconds in the stream view. Press **B** to cancel during connection.
 
 ## Wi-Fi and picture quality
 

@@ -28,6 +28,8 @@ struct StreamLaunchRequest {
     StreamLaunchTarget target = StreamLaunchTarget::HomeConsole;
     std::string target_id;
     std::string display_name;
+    std::string tile_url;
+    std::string hero_url;
     int width = 1280;
     int height = 720;
     // Zero keeps direct callers on StreamController's resolution default.
@@ -58,6 +60,7 @@ private:
     std::shared_ptr<std::atomic<bool>> failure_pending_ =
         std::make_shared<std::atomic<bool>>(false);
     std::shared_ptr<CancelContext> cancel_context_;
+    brls::Box* artwork_ = nullptr;
     brls::Box* loading_card_ = nullptr;
     brls::Box* error_card_ = nullptr;
     brls::Label* status_ = nullptr;

@@ -3,6 +3,7 @@
 
 #include "stream_view.h"
 #include "ui_style.h"
+#include "game_art.h"
 #include "../diagnostics.h"
 #include "../platform/network_worker.h"
 
@@ -59,10 +60,10 @@ StreamLoadingActivity::StreamLoadingActivity(
 
 StreamLoadingActivity::~StreamLoadingActivity() {
     cancel_context_->alive = false;
+    PosterLoader::instance().beginBatch();
 }
 
 brls::View* StreamLoadingActivity::createContentView() {
-    const bool cloud = request_.target == StreamLaunchTarget::CloudTitle;
     const auto& p = uiPalette();
 
     auto* root = new brls::Box(brls::Axis::COLUMN);
@@ -114,91 +115,43 @@ brls::View* StreamLoadingActivity::createContentView() {
         root->registerAction("", button, acknowledge_error, true);
     }
 
-    root->addView(makeGuideHeader(brls::getStr("lunarnx/common/xbox_cloud_gaming")));
+    auto* art = new GameArt(false);
+    artwork_ = art;
+    art->load(request_.tile_url, request_.hero_url, PosterLoader::instance().beginBatch());
+    root->addView(art);
 
     auto* stage = new brls::Box(brls::Axis::COLUMN);
     stage->setGrow(1.0f);
-    stage->setJustifyContent(brls::JustifyContent::CENTER);
-    stage->setAlignItems(brls::AlignItems::CENTER);
-
-    loading_card_ = new brls::Box(brls::Axis::COLUMN);
-    loading_card_->setWidth(780);
-    loading_card_->setHeight(430);
-    loading_card_->setPadding(34, 46, 30, 46);
-    loading_card_->setBackgroundColor(nvgRGB(18, 42, 25));
-    loading_card_->setBorderThickness(1);
-    loading_card_->setBorderColor(p.border);
-    loading_card_->setCornerRadius(8);
+    stage->setJustifyContent(brls::JustifyContent::FLEX_END);
+    loading_card_ = new brls::Box(brls::Axis::ROW);
+    loading_card_->setHeight(102);
     loading_card_->setAlignItems(brls::AlignItems::CENTER);
-
-    auto* eyebrow = new brls::Label();
-    eyebrow->setText(brls::getStr("lunarnx/loading/starting"));
-    eyebrow->setFontSize(14);
-    eyebrow->setTextColor(p.accent);
-    eyebrow->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    loading_card_->addView(eyebrow);
-
-    auto* title = new brls::Label();
-    title->setWidth(688);
-    title->setHeight(52);
-    title->setText(cloud
-        ? brls::getStr("lunarnx/loading/launching", request_.display_name)
-        : brls::getStr("lunarnx/loading/connecting_to", request_.display_name));
-    title->setFontSize(30);
-    title->setTextColor(p.text);
-    title->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    title->setVerticalAlign(brls::VerticalAlign::CENTER);
-    loading_card_->addView(title);
-
-    auto* target = new brls::Label();
-    target->setWidth(688);
-    target->setHeight(30);
-    target->setText(cloud
-        ? brls::getStr("lunarnx/loading/creating_cloud")
-        : brls::getStr("lunarnx/loading/waking_xbox"));
-    target->setFontSize(16);
-    target->setTextColor(p.text_muted);
-    target->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    target->setVerticalAlign(brls::VerticalAlign::CENTER);
-    loading_card_->addView(target);
-
     auto* spinner = new brls::ProgressSpinner(brls::ProgressSpinnerSize::LARGE);
-    spinner->setWidth(88);
-    spinner->setHeight(88);
+    spinner->setWidth(42);
+    spinner->setHeight(42);
+    spinner->setMarginRight(22);
     loading_card_->addView(spinner);
-
-    status_ = new brls::Label();
-    status_->setWidth(688);
-    status_->setHeight(48);
-    status_->setText(cloud
-        ? brls::getStr("lunarnx/loading/preparing_cloud")
-        : brls::getStr("lunarnx/loading/preparing_remote"));
-    status_->setFontSize(19);
+    auto* copy = new brls::Box(brls::Axis::COLUMN);
+    copy->setWidth(770);
+    auto* title = makeMutedLabel(request_.display_name, 32);
+    title->setTextColor(p.text);
+    title->setSingleLine(true);
+    copy->addView(title);
+    status_ = makeMutedLabel(brls::getStr("lunarnx/loading/preparing_cloud"), 17);
+    status_->setSingleLine(true);
     status_->setTextColor(p.text);
-    status_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    status_->setVerticalAlign(brls::VerticalAlign::CENTER);
-    loading_card_->addView(status_);
-
-    detail_ = new brls::Label();
-    detail_->setWidth(688);
-    detail_->setHeight(44);
-    detail_->setText(brls::getStr("lunarnx/loading/pipeline"));
-    detail_->setFontSize(14);
-    detail_->setTextColor(p.accent);
-    detail_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    detail_->setVerticalAlign(brls::VerticalAlign::CENTER);
+    copy->addView(status_);
+    loading_card_->addView(copy);
+    detail_ = makeMutedLabel(brls::getStr("lunarnx/stream/menu_hint"), 15);
+    detail_->setWidth(340);
+    detail_->setIsWrapping(true);
+    detail_->setTextColor(p.text);
     loading_card_->addView(detail_);
-
-    auto* wait_hint = new brls::Label();
-    wait_hint->setWidth(688);
-    wait_hint->setText(brls::getStr("lunarnx/stream/menu_hint"));
-    wait_hint->setFontSize(16);
-    wait_hint->setTextColor(p.text_muted);
-    wait_hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    loading_card_->addView(wait_hint);
 
     error_card_ = new brls::Box(brls::Axis::COLUMN);
     error_card_->setWidth(780);
+    error_card_->setMarginLeft(202);
+    error_card_->setMarginBottom(125);
     error_card_->setHeight(390);
     error_card_->setPadding(30, 54, 30, 54);
     error_card_->setBackgroundColor(p.card);
@@ -262,7 +215,7 @@ brls::View* StreamLoadingActivity::createContentView() {
     footer_->setHeight(34);
     footer_->setText(brls::getStr("lunarnx/loading/footer_cancel"));
     footer_->setFontSize(14);
-    footer_->setTextColor(p.text_muted);
+    footer_->setTextColor(p.text);
     footer_->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     footer_->setVerticalAlign(brls::VerticalAlign::CENTER);
     root->addView(footer_);
@@ -487,9 +440,14 @@ void StreamLoadingActivity::handleConnectionResult(
     finish(StreamLaunchResult::Started, "");
 
     auto ctrl = ctrl_;
-    auto open_stream = [ctrl]() {
+    // Transfer the actual texture to the stream view. It can present video
+    // underneath while waiting for its first frame, without a black flash.
+    auto* art = artwork_;
+    art->getParent()->removeView(art, false);
+    artwork_ = nullptr;
+    auto open_stream = [ctrl, art]() {
         brls::Application::pushActivity(
-            new StreamView(ctrl), brls::TransitionAnimation::NONE);
+            new StreamView(ctrl, art), brls::TransitionAnimation::NONE);
     };
     if (!brls::Application::popActivity(brls::TransitionAnimation::NONE,
                                         open_stream)) {

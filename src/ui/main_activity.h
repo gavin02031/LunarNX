@@ -26,6 +26,9 @@ private:
     brls::Button* home_button_ = nullptr;
     brls::Label* home_status_ = nullptr;
     void openGuide();
+    void bindWallpaper(brls::View* tile, const api::CloudTitle& title);
+    void applyWallpaper(PosterLoader::BatchId batch);
+    brls::Box* wallpaper_ = nullptr;
     void browse(CloudLibraryFilter filter, bool search = false);
     void showHome();
     void refreshShelf();
@@ -68,7 +71,7 @@ private:
     int rumble_strength_percent_ = 50;
     std::atomic<bool> signout_running_{false};
 
-    void startCloudTitleStream(const std::string& title_id, const std::string& title_name);
+    void startCloudTitleStream(const api::CloudTitle& game);
     void installStateCallback();
     void refreshCloudTitles();
     void rebuildCloudList();

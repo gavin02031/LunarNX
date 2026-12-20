@@ -102,12 +102,21 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "personalize": "個人化首頁",
+  "color": "我的色彩",
+  "selected": "已選",
+  "wallpaper": "設為背景",
+  "wallpaper_hint": "在首頁或遊戲庫選取遊戲，按減號鍵使用遊戲背景。",
+  "default_wallpaper": "還原預設背景",
+  "save_failed": "無法儲存，請檢查圖片與 SD 卡。",
+  "saved": "首頁背景已儲存",
+
   "home": "首頁",
   "browse": "瀏覽遊戲",
   "guide": "指南",
   "search": "搜尋",
   "home_hint": "+   指南          Y   搜尋          X   重新整理",
-  "library_hint": "B   首頁          +   指南",
+  "library_hint": "B   首頁          +   指南        −   設為背景",
   "stream": "串流設定"
  },
  "main": {

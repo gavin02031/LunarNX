@@ -1,4 +1,5 @@
 #include "poster_loader.h"
+#include "artwork_source.h"
 
 #include "../api/http_client.h"
 #include "../common.h"
@@ -38,6 +39,8 @@ struct PosterJob {
     std::string url;
     uint32_t seq = 0;
     PosterLoader::BatchId batch = 0;
+    bool landscape = false;
+    std::string fallback;
 };
 
 std::mutex g_mutex;
@@ -200,11 +203,12 @@ void cachePosterLocked(const std::string& url,
     }
 }
 
-std::string posterThumbnailUrl(const std::string& url) {
+std::string posterThumbnailUrl(const std::string& url, bool landscape = false) {
     if (url.find("store-images.s-microsoft.com") == std::string::npos) {
         return url;
     }
     const char separator = url.find('?') == std::string::npos ? '?' : '&';
+    if (landscape) return url + separator + "w=1280&h=720&mode=crop&q=83&format=jpg";
     return url + separator + "w=240&h=240&mode=crop&q=80&format=jpg";
 }
 
@@ -280,7 +284,7 @@ void runQueueWorker() {
             }
             job = std::move(g_queue.front());
             g_queue.pop_front();
-            url = posterThumbnailUrl(job.url);
+            url = posterThumbnailUrl(job.url, job.landscape);
             body = findCachedPosterLocked(url);
         }
 
@@ -302,10 +306,27 @@ void runQueueWorker() {
                 lunar::api::HttpClient http;
                 // Cancel the active transfer as well as queued covers when
                 // playback starts or the user changes pages on a slow link.
-                auto resp = http.get(url, {{"Accept", "image/*"}}, [batch]() {
+                auto cancelled = [batch]() {
                     return !isBatchCurrent(batch) || g_shutting_down.load() ||
                         lunar::platform::networkWorkersShuttingDown();
-                });
+                };
+                // Cache the image under the stable product URL. A cache hit
+                // skips both the metadata lookup and the image transfer.
+                auto download = url;
+                if (job.landscape && url.rfind(kArtCatalog, 0) == 0) {
+                    const auto metadata = http.get(url, {{"Accept", "application/json"}}, cancelled);
+                    download = posterThumbnailUrl(landscapeImage(metadata.body), true);
+                }
+                lunar::api::HttpResponse resp{};
+                if (!download.empty() && !cancelled())
+                    resp = http.get(download, {{"Accept", "image/*"}}, cancelled);
+                if (job.landscape && !job.fallback.empty() && !cancelled() &&
+                    (resp.status_code != 200 || !hasImageSignature(resp.body) ||
+                     resp.body.size() > kMaximumPosterBytes)) {
+                    const auto fallback = posterThumbnailUrl(job.fallback, true);
+                    if (fallback != download)
+                        resp = http.get(fallback, {{"Accept", "image/*"}}, cancelled);
+                }
                 if (g_shutting_down.load() ||
                     lunar::platform::networkWorkersShuttingDown()) {
                     markWorkerIdle();
@@ -412,7 +433,18 @@ PosterLoader::BatchId PosterLoader::beginBatch() {
     return batch;
 }
 
-void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch) {
+void PosterLoader::preview(brls::Image* view, const std::string& tile) {
+    if (tile.empty()) return;
+    std::shared_ptr<const std::string> bytes;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        bytes = findCachedPosterLocked(posterThumbnailUrl(tile));
+    }
+    replacePosterTexture(view, bytes);
+}
+
+void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch,
+                        bool landscape, const std::string& fallback) {
     if (!view || url.empty()) return;
     const uint32_t seq = ++g_seq;
     bool start_worker = false;
@@ -425,7 +457,7 @@ void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch
         }
 
         view->ptrLock();
-        g_queue.push_back(PosterJob{view, url, seq, batch});
+        g_queue.push_back(PosterJob{view, url, seq, batch, landscape, fallback});
         if (!g_running) {
             g_running = true;
             start_worker = true;

@@ -600,6 +600,7 @@ void appendCloudTitleJson(cJSON* arr, const api::CloudTitle& title) {
     cJSON_AddStringToObject(obj, "product_id", title.product_id.c_str());
     cJSON_AddStringToObject(obj, "name", title.name.c_str());
     cJSON_AddStringToObject(obj, "image_url", title.image_url.c_str());
+    if (!title.hero_url.empty()) cJSON_AddStringToObject(obj, "hero_url", title.hero_url.c_str());
     cJSON_AddStringToObject(obj, "publisher", title.publisher.c_str());
     cJSON_AddBoolToObject(obj, "is_recent", title.is_recent);
     cJSON_AddItemToArray(arr, obj);
@@ -623,6 +624,8 @@ std::vector<api::CloudTitle> parseCloudTitleArray(cJSON* arr) {
             title.name = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "image_url")) && cJSON_IsString(v) && v->valuestring)
             title.image_url = v->valuestring;
+        if ((v = cJSON_GetObjectItem(item, "hero_url")) && cJSON_IsString(v) && v->valuestring)
+            title.hero_url = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "publisher")) && cJSON_IsString(v) && v->valuestring)
             title.publisher = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "is_recent")) && cJSON_IsBool(v))

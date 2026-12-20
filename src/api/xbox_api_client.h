@@ -32,6 +32,7 @@ struct CloudTitle {
     std::string image_url;    // poster/tile URL when available
     std::string publisher;
     bool is_recent = false;
+    std::string hero_url;   // Landscape key art when supplied by the catalog
 };
 
 struct SessionConfig {

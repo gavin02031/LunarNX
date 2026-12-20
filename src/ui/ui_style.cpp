@@ -3,11 +3,18 @@
 
 #include <algorithm>
 #include <utility>
+#include <cstdio>
+#include <fstream>
+#include <sys/stat.h>
 
 namespace lunar::ui {
 namespace {
 
-const UiPalette kDarkPalette{
+constexpr const char* kAppearancePath = "sdmc:/switch/LunarNX/appearance.txt";
+int currentAccent = 0;
+std::string wallpaper;
+
+UiPalette kDarkPalette{
     .background = nvgRGB(16, 17, 18),
     .surface = nvgRGB(32, 33, 34),
     .surface_alt = nvgRGB(54, 54, 54),
@@ -170,7 +177,7 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
         ? p.accent
         : nvgRGB(0, 137, 120));
     theme.addColor("brls/highlight/color2", dark
-        ? nvgRGB(163, 230, 70)
+        ? nvgLerpRGBA(p.accent, nvgRGB(255, 255, 255), .28f)
         : nvgRGB(0, 137, 120));
     theme.addColor("brls/applet_frame/separator", p.border);
     theme.addColor("brls/sidebar/background", p.surface);
@@ -209,7 +216,7 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 10);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .43f, x, y + height,
-        nvgRGB(32, 32, 32), nvgRGB(40, 82, 25)));
+        nvgRGB(32, 32, 32), nvgLerpRGBA(nvgRGB(12, 12, 12), uiPalette().accent, .35f)));
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x + 18, y + 9, 58, 4, 2);
@@ -219,8 +226,60 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     Box::draw(vg, x, y, width, height, style, ctx);
 }
 
-void installLunarTheme() {
+int accentIndex() { return currentAccent; }
+const std::string& wallpaperUrl() { return wallpaper; }
+
+NVGcolor accentColor(int index) {
+    static const NVGcolor colors[kAccentCount] = {
+        nvgRGB(116, 210, 54), nvgRGB(45, 209, 184), nvgRGB(64, 173, 255),
+        nvgRGB(167, 133, 255), nvgRGB(255, 115, 192), nvgRGB(255, 89, 83),
+        nvgRGB(255, 151, 61), nvgRGB(255, 207, 60)
+    };
+    return colors[std::clamp(index, 0, kAccentCount - 1)];
+}
+
+static bool validWallpaper(const std::string& url) {
+    return url.empty() || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
+                           url.find_first_of("\r\n") == std::string::npos);
+}
+
+static void applyAppearance(int index, const std::string& url) {
+    currentAccent = index;
+    wallpaper = url;
+    kDarkPalette.accent = accentColor(index);
+    kDarkPalette.accent_soft = nvgLerpRGBA(kDarkPalette.background, kDarkPalette.accent, .23f);
     installThemeVariant(brls::Theme::getDarkTheme(), kDarkPalette, true);
+}
+
+bool saveAppearance(int index, const std::string& url) {
+    if (!validWallpaper(url) || index < 0 || index >= kAccentCount) return false;
+    ::mkdir("sdmc:/switch/LunarNX", 0777);
+    const std::string tmp = std::string(kAppearancePath) + ".tmp";
+    std::ofstream out(tmp, std::ios::trunc);
+    out << index << '\n' << url << '\n';
+    out.close();
+    if (!out.good()) return false;
+    // libnx filesystems can refuse to rename over an existing file.
+    const std::string backup = std::string(kAppearancePath) + ".bak";
+    std::remove(backup.c_str());
+    const bool backedUp = std::rename(kAppearancePath, backup.c_str()) == 0;
+    if (std::rename(tmp.c_str(), kAppearancePath) != 0) {
+        if (backedUp) std::rename(backup.c_str(), kAppearancePath);
+        return false;
+    }
+    std::remove(backup.c_str());
+    applyAppearance(index, url);
+    return true;
+}
+
+void installLunarTheme() {
+    std::ifstream file(kAppearancePath);
+    if (!file) file.open(std::string(kAppearancePath) + ".bak");
+    int index = 0;
+    std::string url;
+    if (file >> index) file >> url;
+    applyAppearance(index >= 0 && index < kAccentCount ? index : 0,
+                    validWallpaper(url) ? url : "");
     installThemeVariant(brls::Theme::getLightTheme(), kLightPalette, false);
 }
 

@@ -129,8 +129,8 @@ private:
 
 }
 
-StreamView::StreamView(std::shared_ptr<app::IStreamRuntime> runtime)
-    : runtime_(std::move(runtime)) {
+StreamView::StreamView(std::shared_ptr<app::IStreamRuntime> runtime, brls::Box* artwork)
+    : runtime_(std::move(runtime)), artwork_(artwork) {
     brls::Application::getPlatform()->disableScreenDimming(true);
     focus_subscription_ =
         brls::Application::getWindowFocusChangedEvent()->subscribe(
@@ -286,6 +286,10 @@ brls::View* StreamView::createContentView() {
         software_video->setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
         software_video->setDetachedPosition(0, 0);
         root->addView(software_video);
+    }
+
+    if (artwork_) {
+        root->addView(artwork_);
     }
 
     // Top status bar
@@ -709,9 +713,24 @@ void StreamView::runLoop() {
     using namespace std::chrono;
     auto last_stats = steady_clock::now();
     uint32_t last_frames = 0;
+    // Only poll at frame cadence during handoff. The normal stats loop
+    // sleeps for 500 ms, which would leave a cover over live gameplay.
+    const auto deadline = steady_clock::now() + seconds(10);
+    bool waiting_for_video = artwork_ != nullptr;
     while (running_) {
-        std::this_thread::sleep_for(milliseconds(500));
+        std::this_thread::sleep_for(milliseconds(waiting_for_video ? 16 : 500));
         const auto now = steady_clock::now();
+        if (waiting_for_video) {
+            if (runtime_->getPerfStats().video_frames.load() != 0 || now >= deadline) {
+                waiting_for_video = false;
+                brls::sync([this, alive = alive_]() {
+                    if (!alive->load() || !artwork_) return;
+                    content_root_->removeView(artwork_);
+                    artwork_ = nullptr;
+                });
+            }
+            if (now - last_stats < milliseconds(500)) continue;
+        }
 
         auto& p = runtime_->getPerfStats();
         uint32_t frames = p.video_frames.load();
