@@ -26,7 +26,7 @@ public:
                      CancelCallback cancel = {});
     HttpResponse getSensitive(const std::string& url, const std::string& diagnostic_url,
                               const std::map<std::string, std::string>& headers = {},
-                              CancelCallback cancel = {});
+                              CancelCallback cancel = {}, size_t max_bytes = 0);
     HttpResponse post(const std::string& url, const std::string& body,
                       const std::map<std::string, std::string>& headers = {},
                       CancelCallback cancel = {});
@@ -44,7 +44,7 @@ private:
 
     HttpResponse getImpl(const std::string& url, const std::string& diagnostic_url,
                          const std::map<std::string, std::string>& headers,
-                         CancelCallback cancel);
+                         CancelCallback cancel, size_t max_bytes = 0);
 };
 
 } // namespace lunar::api

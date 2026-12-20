@@ -271,14 +271,14 @@ HttpResponse HttpClient::get(const std::string& url,
 
 HttpResponse HttpClient::getSensitive(
     const std::string& url, const std::string& diagnostic_url,
-    const std::map<std::string, std::string>& headers, CancelCallback cancel) {
-    return getImpl(url, diagnostic_url, headers, std::move(cancel));
+    const std::map<std::string, std::string>& headers, CancelCallback cancel, size_t max_bytes) {
+    return getImpl(url, diagnostic_url, headers, std::move(cancel), max_bytes);
 }
 
 HttpResponse HttpClient::getImpl(const std::string& url,
                                   const std::string& diagnostic_url,
                                   const std::map<std::string, std::string>& headers,
-                                  CancelCallback cancel) {
+                                  CancelCallback cancel, size_t max_bytes) {
     std::unique_lock<std::timed_mutex> lock(mutex_, std::defer_lock);
     if (!lockUnlessCancelled(lock, cancel)) {
         return cancelledResponse("GET", diagnostic_url);
@@ -305,6 +305,20 @@ HttpResponse HttpClient::getImpl(const std::string& url,
     lunar::diagnosticLog("http", "GET %s begin", diagnostic_url.c_str());
     apply_common_options(curl, url, hlist, &body_buf_, &resp_headers_, &cancel, error_buffer);
 
+    struct BoundedBody {
+        std::string& body;
+        size_t limit;
+    } sink{body_buf_, max_bytes};
+    if (max_bytes) {
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
+        auto write_bounded = +[](char* data, size_t size, size_t count, void* context) -> size_t {
+            auto& target = *static_cast<BoundedBody*>(context);
+            if (size && count > (target.limit - target.body.size()) / size) return 0;
+            target.body.append(data, size * count);
+            return size * count;
+        };
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_bounded);
+    }
     CURLcode res = curl_easy_perform(curl);
     const char* error_text = curl_error_text(res, error_buffer);
     log_curl_result(curl, "GET", diagnostic_url, res, error_text);

@@ -9,11 +9,11 @@ namespace lunar::ui {
 
 CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
                              PosterLoader::BatchId poster_batch,
-                             SelectHandler on_select)
+                             SelectHandler on_select, int cover_size)
     : brls::Box(brls::Axis::COLUMN), title_(std::move(title)) {
     const auto& palette = uiPalette();
-    setWidth(176);
-    setHeight(176);
+    setWidth(cover_size);
+    setHeight(cover_size);
     setMarginRight(14);
     setCornerRadius(5);
     setHighlightCornerRadius(6);
@@ -21,8 +21,8 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setHideHighlightBackground(true);
 
     auto* image = new brls::Image();
-    image->setWidth(176);
-    image->setHeight(176);
+    image->setWidth(cover_size);
+    image->setHeight(cover_size);
     image->setCornerRadius(5);
     image->setBackgroundColor(palette.surface_alt);
     image->setScalingType(brls::ImageScalingType::FILL);
@@ -36,11 +36,11 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     caption_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     caption_->setTextColor(palette.text);
     caption_->setBackgroundColor(nvgRGBA(0, 0, 0, 212));
-    caption_->setWidth(176);
+    caption_->setWidth(cover_size);
     caption_->setHeight(38);
     caption_->setVerticalAlign(brls::VerticalAlign::CENTER);
     caption_->detach();
-    caption_->setDetachedPosition(0, 138);
+    caption_->setDetachedPosition(0, cover_size - 38);
     addView(caption_);
     if (is_new && !title_.is_recent) {
         auto* badge = makeMutedLabel(brls::getStr("lunarnx/main/badge_new"), 13);

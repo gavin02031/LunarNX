@@ -239,7 +239,7 @@ NVGcolor accentColor(int index) {
 }
 
 static bool validWallpaper(const std::string& url) {
-    return url.empty() || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
+    return url.empty() || url == kOrbitWallpaper || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
                            url.find_first_of("\r\n") == std::string::npos);
 }
 

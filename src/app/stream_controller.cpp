@@ -236,6 +236,38 @@ std::string StreamController::getGamertag() const {
     return auth_ ? auth_->getGamertag() : "";
 }
 
+api::DashboardAccount StreamController::fetchDashboardAccount(
+    api::AccountPage page, api::HttpClient::CancelCallback cancel) {
+    std::string credential;
+    {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if (!auth_ || mock_mode_ || signing_out_ || cancel()) return {};
+        const auto token = auth_->getWebToken();
+        const auto hash = auth_->getUserHash();
+        if (token.empty() || hash.empty()) return {};
+        credential = "XBL3.0 x=" + hash + ";" + token;
+    }
+    api::HttpClient client;
+    auto fetch = [&](const std::string& url, const char* version) {
+        return client.getSensitive(url, "Xbox account", {{"Authorization", credential},
+            {"Accept", "application/json"}, {"x-xbl-contract-version", version}}, cancel, 2 * 1024 * 1024);
+    };
+    std::string endpoint = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw";
+    if (page == api::AccountPage::Friends) {
+        endpoint = "https://peoplehub.xboxlive.com/users/me/people/social/decoration/presencedetail";
+    } else if (page == api::AccountPage::Achievements) {
+        const auto profile = fetch(endpoint, "2");
+        if (profile.network_error || profile.status_code != 200 || cancel()) return {};
+        const auto xuid = api::parseDashboardAccount(api::AccountPage::Profile, profile.body).xuid;
+        if (xuid.empty() || xuid.size() > 20 || xuid.find_first_not_of("0123456789") != std::string::npos) return {};
+        endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
+            ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
+    }
+    const auto response = fetch(endpoint, page == api::AccountPage::Friends ? "3" : "2");
+    if (response.network_error || response.status_code != 200 || cancel()) return {};
+    return api::parseDashboardAccount(page, response.body);
+}
+
 std::string StreamController::getAuthError() const {
     return auth_ ? auth_->getLastError() : "";
 }

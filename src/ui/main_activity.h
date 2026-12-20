@@ -47,6 +47,9 @@ private:
     brls::Button* cloud_all_tab_ = nullptr;
     brls::Button* cloud_recent_tab_ = nullptr;
     brls::Button* cloud_new_tab_ = nullptr;
+    brls::Button* apps_tab_ = nullptr;
+    brls::Button* density_tab_ = nullptr;
+    bool large_covers_ = false;
     brls::Button* cloud_sort_btn_ = nullptr;
     brls::Button* cloud_more_btn_ = nullptr;
     brls::Button* cloud_prev_sentinel_ = nullptr;
@@ -97,7 +100,8 @@ private:
     void confirmSignOut();
     void resetToAuthActivity();
     void refreshCurrentSource();
-    void openStreamSettings();
+    void openDashboardSettings();
+    void openStreamSettings(bool global = false);
 };
 
 } // namespace lunar::ui
