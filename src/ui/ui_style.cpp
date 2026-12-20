@@ -56,8 +56,8 @@ public:
     void draw(NVGcontext* vg, float x, float y, float width, float height,
               brls::Style style, brls::FrameContext* ctx) override {
         brls::Button::draw(vg, x, y, width, height, style, ctx);
-        const auto color = active_ ? uiPalette().accent : uiPalette().text_muted;
-        const float cx = x + 25.0f;
+        const auto color = active_ ? uiPalette().accent : uiPalette().text;
+        const float cx = x + (width <= 60 ? width * .5f : 25.0f);
         const float cy = y + height * 0.5f;
         nvgSave(vg);
         nvgStrokeWidth(vg, 2.0f);

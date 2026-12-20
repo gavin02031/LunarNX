@@ -123,27 +123,43 @@ public:
 
 class Dashboard : public brls::Box {
 public:
-    Dashboard() : Box(brls::Axis::COLUMN) {}
+    explicit Dashboard(GameArt* wallpaper) : Box(brls::Axis::COLUMN), wallpaper_(wallpaper) {}
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style style, brls::FrameContext* ctx) override {
+        if (wallpaper_->hasArtwork()) {
+            Box::draw(vg, x, y, w, h, style, ctx);
+            return;
+        }
         nvgSave(vg);
+        nvgIntersectScissor(vg, x, y, w, h);
         nvgBeginPath(vg);
         nvgRect(vg, x, y, w, h);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x+w, y+h,
-            nvgRGB(7, 19, 29), nvgRGB(22, 48, 60)));
+        nvgFillPaint(vg, nvgRadialGradient(vg, x+w*.70f, y+h*.48f, 0, w*.65f,
+            nvgRGB(23, 50, 63), nvgRGB(6, 14, 25)));
         nvgFill(vg);
-        nvgStrokeColor(vg, nvgRGBA(166, 215, 222, 44));
+        // Nested contours around two peaks, batched into a single stroke.
+        nvgTranslate(vg, x+w*.5f, y+h*.5f);
+        nvgRotate(vg, -.34f);
+        nvgStrokeColor(vg, nvgRGBA(181, 216, 226, 57));
         nvgStrokeWidth(vg, 1);
-        for (int i = 0; i < 22; ++i) {
-            nvgBeginPath(vg);
-            nvgMoveTo(vg, x, y+30*i);
-            nvgBezierTo(vg, x+w*.65f, y+50*i, x+w*.48f, y-340+35*i,
-                         x+w, y-50+36*i);
-            nvgStroke(vg);
+        nvgBeginPath(vg);
+        for (int i = 0; i < 23; ++i) {
+            const float r = 32 + i*30;
+            nvgMoveTo(vg, -r-210, -220);
+            nvgBezierTo(vg, -r-210, -220-r, r-210, -220-r, r-210, -220);
+            nvgBezierTo(vg, r-210, -220+r*.6f, -210-r*.38f, -220+r*1.4f, -210-r, -220);
+            nvgClosePath(vg);
+            nvgMoveTo(vg, 425+r, 280);
+            nvgBezierTo(vg, 425+r, 280+r, 425-r, 280+r, 425-r, 280);
+            nvgBezierTo(vg, 425-r, 280-r, 425+r*.55f, 280-r*1.25f, 425+r, 280);
+            nvgClosePath(vg);
         }
+        nvgStroke(vg);
         nvgRestore(vg);
         Box::draw(vg, x, y, w, h, style, ctx);
     }
+private:
+    GameArt* wallpaper_;
 };
 
 // Reuse the visible covers for the wide dashboard artwork. No extra
@@ -159,9 +175,24 @@ public:
               brls::Style style, brls::FrameContext* ctx) override {
         nvgSave(vg);
         const int count = index_ == 0 ? 4 : 1;
-        for (int i = 0; i < count; ++i) {
-            const size_t slot = index_ == 0 ? i : index_ + 3;
-            if (slot >= covers_.size() || index_ == 3) continue;
+        if (index_ == 1 || index_ == 3) {
+            const auto accent = uiPalette().accent;
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, x, y, w, h, 5);
+            nvgFillPaint(vg, nvgRadialGradient(vg, x+w*.85f, y+h, 0, w,
+                nvgLerpRGBA(uiPalette().background, accent, .44f), nvgRGB(8, 16, 26)));
+            nvgFill(vg);
+            nvgStrokeWidth(vg, 1);
+            nvgStrokeColor(vg, nvgRGBA(255,255,255,38));
+            for (int i = 0; i < 6; ++i) {
+                nvgBeginPath(vg);
+                nvgMoveTo(vg, x, y+12+i*7);
+                nvgBezierTo(vg, x+w*.45f, y-18+i*7, x+w*.55f, y+h+i*7, x+w, y+h-70+i*7);
+                nvgStroke(vg);
+            }
+        } else for (int i = 0; i < count; ++i) {
+            const size_t slot = index_ == 0 ? i : 4;
+            if (slot >= covers_.size()) continue;
             const int texture = covers_[slot]->getTexture();
             if (texture <= 0) continue;
             const float width = w / count;
@@ -170,7 +201,7 @@ public:
             nvgBeginPath(vg);
             nvgRect(vg, left, y, width, h);
             nvgFillPaint(vg, nvgImagePattern(vg, left + (width-height)*.5f, y + (h-height)*.35f,
-                height, height, 0, texture, .87f));
+                height, height, 0, texture, .95f));
             nvgFill(vg);
         }
         nvgBeginPath(vg);
@@ -178,6 +209,27 @@ public:
         nvgFillPaint(vg, nvgLinearGradient(vg, x, y+40, x, y+h,
             nvgRGBA(0, 0, 0, 18), nvgRGBA(0, 0, 0, 233)));
         nvgFill(vg);
+        if (index_ == 1 || index_ == 3) {
+            nvgTranslate(vg, x+w/2, y+57);
+            nvgStrokeColor(vg, uiPalette().text);
+            nvgStrokeWidth(vg, 2.5f);
+            nvgLineCap(vg, NVG_ROUND);
+            nvgBeginPath(vg);
+            if (index_ == 1) {
+                nvgRoundedRect(vg,-20,-14,40,27,3);
+                nvgMoveTo(vg,0,13); nvgLineTo(vg,0,19);
+                nvgMoveTo(vg,-9,19); nvgLineTo(vg,9,19);
+                nvgMoveTo(vg,-6,5); nvgLineTo(vg,7,-7);
+            } else {
+                for (int i = -1; i <= 1; ++i) {
+                    const float knob = i == 0 ? 8 : -8;
+                    nvgMoveTo(vg,-20,i*14); nvgLineTo(vg,knob-4,i*14);
+                    nvgCircle(vg,knob,i*14,4);
+                    nvgMoveTo(vg,knob+4,i*14); nvgLineTo(vg,20,i*14);
+                }
+            }
+            nvgStroke(vg);
+        }
         nvgRestore(vg);
         Box::draw(vg, x, y, w, h, style, ctx);
     }
@@ -260,6 +312,8 @@ public:
     };
     std::string account;
     std::vector<Entry> entries;
+    std::vector<api::CloudTitle> recent;
+    std::function<void(const api::CloudTitle&)> launch;
     bool isTranslucent() override { return true; }
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
@@ -271,32 +325,88 @@ public:
         panel->setPadding(24, 14, 20, 14);
         panel->setBackgroundColor(uiPalette().surface);
         panel->addView(makeGuideHeader(account));
-        auto* service = makeMutedLabel(brls::getStr("lunarnx/common/xbox_cloud_gaming"), 16);
-        service->setMarginLeft(52);
-        service->setHeight(48);
-        panel->addView(service);
-        for (const auto& entry : entries) {
-            if (entry.icon == UiIcon::Settings) {
-                auto* space = new brls::Box();
-                space->setGrow(1);
-                panel->addView(space);
-            }
-            auto* item = makeSidebarButton(entry.label, false, entry.icon);
-            item->setHeight(55);
-            item->setMarginBottom(4);
-            item->setCornerRadius(4);
-            item->setBackgroundColor(nvgRGBA(0, 0, 0, 62));
-            item->registerClickAction([action = entry.action](brls::View*) {
+        auto activate = [](const Entry& entry) {
+            return [action = entry.action](brls::View*) {
                 brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
                 return true;
-            });
-            panel->addView(item);
-        }
-        auto* hint = makeMutedLabel(brls::getStr("lunarnx/stream/menu_close_hint"), 16);
-        hint->setMarginTop(12);
+            };
+        };
+        auto* shortcuts = new brls::Box(brls::Axis::ROW);
+        shortcuts->setJustifyContent(brls::JustifyContent::SPACE_BETWEEN);
+        auto* hint = makeMutedLabel(brls::getStr("lunarnx/stream/menu_close_hint"), 17);
+        hint->setHeight(40);
+        hint->setVerticalAlign(brls::VerticalAlign::CENTER);
+        hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
         hint->setTextColor(uiPalette().text);
+        for (const auto& entry : entries) {
+            const bool shortcut = entry.icon == UiIcon::Search || entry.icon == UiIcon::Controller ||
+                entry.icon == UiIcon::Settings || entry.icon == UiIcon::SignOut;
+            auto* item = makeSidebarButton(shortcut ? "" : entry.label, false, entry.icon);
+            item->setHeight(shortcut ? 60 : 52);
+            item->setCornerRadius(4);
+            item->registerClickAction(activate(entry));
+            if (shortcut) {
+                item->setWidth(60);
+                item->setPadding(0);
+                item->setBackgroundColor(nvgRGBA(0, 0, 0, 112));
+                item->getFocusEvent()->subscribe([hint, name = entry.label](brls::View*) {
+                    hint->setText(name);
+                });
+                item->getFocusLostEvent()->subscribe([hint](brls::View*) {
+                    hint->setText(brls::getStr("lunarnx/stream/menu_close_hint"));
+                });
+                shortcuts->addView(item);
+            } else {
+                item->setMarginBottom(4);
+                item->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
+                panel->addView(item);
+            }
+        }
+        auto* line = new brls::Box();
+        line->setHeight(1);
+        line->setMarginTop(8);
+        line->setMarginBottom(12);
+        line->setBackgroundColor(uiPalette().border);
+        panel->addView(line);
+        for (const auto& game : recent) {
+            auto* row = new brls::Box(brls::Axis::ROW);
+            row->setHeight(68);
+            row->setFocusable(true);
+            row->setAlignItems(brls::AlignItems::CENTER);
+            auto* cover = new brls::Image();
+            cover->setWidth(58);
+            cover->setHeight(58);
+            cover->setCornerRadius(4);
+            cover->setMarginRight(14);
+            cover->setImageFromRes("img/platform/xbox.png");
+            // Never cancel or replace the underlying library's download batch.
+            PosterLoader::instance().preview(cover, game.image_url);
+            row->addView(cover);
+            auto* name = makeMutedLabel(game.name, 18);
+            name->setTextColor(uiPalette().text);
+            name->setSingleLine(true);
+            name->setWidth(250);
+            row->addView(name);
+            row->registerClickAction([play = launch, game](brls::View*) {
+                brls::Application::popActivity(brls::TransitionAnimation::NONE,
+                    [play, game] { play(game); });
+                return true;
+            });
+            panel->addView(row);
+        }
+        auto* space = new brls::Box();
+        space->setGrow(1);
+        panel->addView(space);
         panel->addView(hint);
+        panel->addView(shortcuts);
         shade->addView(panel);
+        auto* clock = new DashboardClock();
+        clock->setGrow(1);
+        clock->setFontSize(38);
+        clock->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+        clock->setVerticalAlign(brls::VerticalAlign::TOP);
+        clock->setMarginTop(36);
+        shade->addView(clock);
         shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         return shade;
@@ -331,10 +441,23 @@ void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title)
         });
 }
 
+void MainActivity::openAppearance() {
+    brls::Application::pushActivity(new AppearanceActivity([this](bool library) {
+        if (library) browse(CloudLibraryFilter::All);
+        else showHome();
+        updateCloudToolbar();
+    }), brls::TransitionAnimation::NONE);
+}
+
 void MainActivity::openGuide() {
     auto* guide = new Guide();
     guide->account = ctrl_->getGamertag();
     if (guide->account.empty()) guide->account = "Xbox";
+    for (const auto& game : ctrl_->getRecentCloudTitles()) {
+        if (!game.title_id.empty()) guide->recent.push_back(game);
+        if (guide->recent.size() == 3) break;
+    }
+    guide->launch = [this](const api::CloudTitle& game) { startCloudTitleStream(game); };
     guide->entries = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/main/filter_all"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
@@ -342,11 +465,7 @@ void MainActivity::openGuide() {
         {brls::getStr("lunarnx/main/filter_new"), UiIcon::Cloud, [this] { browse(CloudLibraryFilter::New); }},
         {brls::getStr("lunarnx/dashboard/search"), UiIcon::Search, [this] { browse(CloudLibraryFilter::All, true); }},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Controller, [this] {
-            brls::Application::pushActivity(new AppearanceActivity([this](bool library) {
-                if (library) browse(CloudLibraryFilter::All);
-                else showHome();
-                updateCloudToolbar();
-            }), brls::TransitionAnimation::NONE);
+            openAppearance();
         }},
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openStreamSettings(); }},
         {brls::getStr("lunarnx/common/sign_out"), UiIcon::SignOut, [this] { confirmSignOut(); }}
@@ -394,24 +513,24 @@ void MainActivity::refreshShelf() {
         if (game.title_id.empty()) continue;
         auto* tile = new brls::Box(brls::Axis::COLUMN);
         tile->setFocusable(true);
-        tile->setWidth(lead ? 172 : 110);
-        tile->setHeight(lead ? 172 : 110);
-        tile->setMarginRight(14);
+        tile->setWidth(lead ? 168 : 104);
+        tile->setHeight(lead ? 168 : 104);
+        tile->setMarginRight(covers_.size() == 8 ? 0 : 18);
         tile->setCornerRadius(6);
         tile->setBackgroundColor(uiPalette().surface);
         auto* cover = new brls::Image();
-        cover->setWidth(lead ? 172 : 110);
-        cover->setHeight(lead ? 172 : 110);
+        cover->setWidth(lead ? 168 : 104);
+        cover->setHeight(lead ? 168 : 104);
         cover->setScalingType(brls::ImageScalingType::FILL);
         cover->setCornerRadius(5);
         cover->setImageFromRes("img/platform/xbox.png");
         tile->addView(cover);
         covers_.push_back(cover);
         tile->getFocusEvent()->subscribe([this, name = game.name](brls::View*) {
-            home_status_->setText(name + "       −   " + brls::getStr("lunarnx/dashboard/wallpaper"));
+            home_status_->setText(name);
         });
         tile->getFocusLostEvent()->subscribe([this](brls::View*) {
-            home_status_->setText(brls::getStr("lunarnx/dashboard/home_hint"));
+            home_status_->setText("");
         });
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
         if (lead) {
@@ -419,12 +538,12 @@ void MainActivity::refreshShelf() {
             label->setSingleLine(true);
             label->setTextColor(uiPalette().text);
             label->setBackgroundColor(nvgRGBA(0, 0, 0, 194));
-            label->setWidth(172);
+            label->setWidth(168);
             label->setHeight(34);
             label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
             label->setVerticalAlign(brls::VerticalAlign::CENTER);
             label->detach();
-            label->setDetachedPosition(0, 138);
+            label->setDetachedPosition(0, 134);
             tile->addView(label);
         }
         tile->registerClickAction([this, game](brls::View*) {
@@ -498,11 +617,12 @@ brls::View* MainActivity::createContentView() {
             return true;
         }, true, false);
 
-    home_ = new Dashboard();
+    auto* art = new GameArt(true);
+    home_ = new Dashboard(art);
     home_->setGrow(1);
-    home_->setPadding(42, 60, 24, 60);
+    home_->setPadding(48, 68, 24, 68);
     workspace->addView(home_);
-    wallpaper_ = new GameArt(true);
+    wallpaper_ = art;
     home_->addView(wallpaper_);
     auto* bar = new brls::Box(brls::Axis::ROW);
     bar->setAlignItems(brls::AlignItems::CENTER);
@@ -513,22 +633,33 @@ brls::View* MainActivity::createContentView() {
     avatar->setImageFromRes("img/platform/xbox.png");
     bar->addView(avatar);
     gamer_tag_ = new brls::Label();
-    gamer_tag_->setWidth(360);
+    gamer_tag_->setWidth(378);
     gamer_tag_->setMarginLeft(14);
     gamer_tag_->setSingleLine(true);
     gamer_tag_->setFontSize(18);
     bar->addView(gamer_tag_);
-    auto quick = [bar](UiIcon icon, const std::string& text, std::function<void()> fn) {
-        auto* button = makeSidebarButton(text, false, icon);
-        button->setWidth(130);
-        button->setCornerRadius(26);
-        button->setMarginRight(14);
-        button->setBackgroundColor(nvgRGBA(0, 0, 0, 100));
+    auto quick = [this, bar](UiIcon icon, const std::string& text, std::function<void()> fn) {
+        auto* button = makeSidebarButton("", false, icon);
+        button->setWidth(46);
+        button->setHeight(46);
+        button->setPadding(0);
+        button->setCornerRadius(23);
+        button->setHighlightCornerRadius(23);
+        button->setMarginRight(13);
+        button->setBackgroundColor(nvgRGBA(0, 0, 0, 146));
+        button->getFocusEvent()->subscribe([this, text](brls::View*) {
+            home_status_->setText(text);
+        });
+        button->getFocusLostEvent()->subscribe([this](brls::View*) {
+            home_status_->setText("");
+        });
         button->registerClickAction([fn](brls::View*) { fn(); return true; });
         bar->addView(button);
         return button;
     };
-    home_button_ = quick(UiIcon::Account, brls::getStr("lunarnx/dashboard/guide"), [this] { openGuide(); });
+    quick(UiIcon::Library, brls::getStr("lunarnx/dashboard/browse"), [this] { browse(CloudLibraryFilter::All); });
+    quick(UiIcon::Recent, brls::getStr("lunarnx/main/filter_recent"), [this] { browse(CloudLibraryFilter::Recent); });
+    home_button_ = quick(UiIcon::Controller, brls::getStr("lunarnx/dashboard/guide"), [this] { openGuide(); });
     quick(UiIcon::Search, brls::getStr("lunarnx/dashboard/search"), [this] { browse(CloudLibraryFilter::All, true); });
     quick(UiIcon::Settings, brls::getStr("lunarnx/common/settings"), [this] { openStreamSettings(); });
     auto* spacer = new brls::Box(brls::Axis::ROW);
@@ -542,60 +673,60 @@ brls::View* MainActivity::createContentView() {
     clock->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     bar->addView(clock);
     home_->addView(bar);
+    home_status_ = makeMutedLabel("", 17);
+    home_status_->setHeight(40);
+    home_status_->setVerticalAlign(brls::VerticalAlign::CENTER);
+    home_status_->setSingleLine(true);
+    home_status_->setTextColor(p.text);
+    home_status_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    home_->addView(home_status_);
 
     shelf_ = new brls::Box(brls::Axis::ROW);
     shelf_->setGrow(1);
     shelf_->setAlignItems(brls::AlignItems::FLEX_END);
     home_->addView(shelf_);
-    home_->setDefaultFocusedIndex(2);
+    home_->setDefaultFocusedIndex(3);
     auto* links = new brls::Box(brls::Axis::ROW);
-    links->setMarginTop(20);
+    links->setMarginTop(22);
     int index = 0;
     auto link = [this, links, &index](std::string title, std::function<void()> fn) {
         const NVGcolor colors[] = {nvgRGB(21, 96, 36), nvgRGB(23, 67, 80),
             nvgRGB(67, 44, 95), nvgRGB(22, 24, 27)};
         auto* tile = new DashboardLink(covers_, index);
-        tile->setWidth(278);
+        tile->setWidth(269);
         tile->setHeight(148);
-        tile->setMarginRight(16);
+        tile->setMarginRight(index == 3 ? 0 : 22);
         tile->setCornerRadius(6);
         tile->setPadding(18, 18, 16, 18);
         tile->setFocusable(true);
         tile->setBackgroundColor(colors[index++]);
-        auto* eyebrow = makeMutedLabel(index == 4 ? "720p   /   1080p" : "", 13);
-        eyebrow->setGrow(1);
-        eyebrow->setTextColor(nvgRGBA(255, 255, 255, 190));
-        tile->addView(eyebrow);
-        auto* caption = makeMutedLabel(title, 21);
+        tile->setJustifyContent(brls::JustifyContent::FLEX_END);
+        auto* caption = makeMutedLabel(title, 19);
         caption->setTextColor(uiPalette().text);
         tile->addView(caption);
         tile->registerClickAction([fn](brls::View*) { fn(); return true; });
         links->addView(tile);
     };
     link(brls::getStr("lunarnx/dashboard/browse"), [this] { browse(CloudLibraryFilter::All); });
-    link(brls::getStr("lunarnx/main/filter_recent"), [this] { browse(CloudLibraryFilter::Recent); });
+    link(brls::getStr("lunarnx/dashboard/personalize"), [this] { openAppearance(); });
     link(brls::getStr("lunarnx/main/filter_new"), [this] { browse(CloudLibraryFilter::New); });
     link(brls::getStr("lunarnx/dashboard/stream"), [this] { openStreamSettings(); });
     home_->addView(links);
-    home_status_ = makeMutedLabel("", 17);
-    home_status_->setHeight(40);
-    home_status_->setSingleLine(true);
-    home_status_->setTextColor(p.text);
-    home_->addView(home_status_);
     workspace->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_START,
         [this](brls::View*) { openGuide(); return true; });
 
     library_ = new brls::Box(brls::Axis::COLUMN);
     library_->setGrow(1);
-    library_->setPadding(20, 50, 14, 50);
+    library_->setPadding(18, 32, 12, 40);
     workspace->addView(library_);
     auto* scroll = new brls::ScrollingFrame();
     scroll_frame_ = scroll;
+    scroll->setWidth(0);
     scroll->setGrow(1.0f);
     scroll->setBackgroundColor(p.background);
     scroll->setScrollingBehavior(brls::ScrollingBehavior::CENTERED);
     auto* root = new brls::Box(brls::Axis::COLUMN);
-    root->setPadding(10, 0, 24, 4);
+    root->setPadding(8, 0, 12, 8);
     root->setBackgroundColor(p.background);
     scroll->setContentView(root);
 
@@ -615,7 +746,7 @@ brls::View* MainActivity::createContentView() {
 
 
     auto* content_header = new brls::Box(brls::Axis::ROW);
-    content_header->setHeight(68);
+    content_header->setHeight(78);
     content_header->setAlignItems(brls::AlignItems::CENTER);
     auto* content_labels = new brls::Box(brls::Axis::COLUMN);
     content_labels->setGrow(1.0f);
@@ -623,7 +754,7 @@ brls::View* MainActivity::createContentView() {
     content_title_->setFontSize(32);
     content_title_->setTextColor(p.text);
     content_labels->addView(content_title_);
-    content_subtitle_ = makeMutedLabel("", 13);
+    content_subtitle_ = makeMutedLabel("", 16);
     content_labels->addView(content_subtitle_);
     content_header->addView(content_labels);
 
@@ -649,16 +780,22 @@ brls::View* MainActivity::createContentView() {
         return true;
     });
     content_header->addView(searchBtn);
-    library_->addView(content_header);
 
-    cloud_toolbar_ = new brls::Box(brls::Axis::ROW);
-    cloud_toolbar_->setHeight(74);
-    cloud_toolbar_->setAlignItems(brls::AlignItems::CENTER);
+
+    auto* body = new brls::Box(brls::Axis::ROW);
+    body->setGrow(1);
+    body->setHeight(0);
+    cloud_toolbar_ = new brls::Box(brls::Axis::COLUMN);
+    cloud_toolbar_->setWidth(224);
+    cloud_toolbar_->setMarginRight(24);
+    cloud_toolbar_->setPaddingTop(8);
+    body->addView(cloud_toolbar_);
 
     auto add_cloud_tab = [this](brls::Button*& tab, CloudLibraryFilter filter) {
-        tab = new brls::Button();
-        tab->setWidth(192);
-        tab->setMarginRight(8);
+        const auto icon = filter == CloudLibraryFilter::Recent ? UiIcon::Recent :
+            filter == CloudLibraryFilter::New ? UiIcon::Cloud : UiIcon::Library;
+        tab = makeSidebarButton("", false, icon);
+        tab->setMarginBottom(8);
         tab->registerClickAction([this, filter](brls::View*) -> bool {
             selectCloudTab(filter);
             return true;
@@ -671,18 +808,16 @@ brls::View* MainActivity::createContentView() {
 
     cloud_sort_btn_ = new brls::Button();
     styleSecondaryButton(cloud_sort_btn_);
-    auto* gap = new brls::Box();
-    gap->setGrow(1);
-    cloud_toolbar_->addView(gap);
     cloud_sort_btn_->setWidth(240);
-    cloud_sort_btn_->setMarginLeft(24);
+    cloud_sort_btn_->setMarginLeft(10);
     cloud_sort_btn_->registerClickAction([this](brls::View*) -> bool {
         cycleCloudSort();
         return true;
     });
-    cloud_toolbar_->addView(cloud_sort_btn_);
-    library_->addView(cloud_toolbar_);
-    library_->addView(scroll);
+    content_header->addView(cloud_sort_btn_);
+    library_->addView(content_header);
+    body->addView(scroll);
+    library_->addView(body);
     updateCloudToolbar();
 
     console_list_ = new brls::Box(brls::Axis::COLUMN);
@@ -940,8 +1075,12 @@ void MainActivity::prepareConsoleListForReplacement(brls::View* preferred_focus)
 
     // Persistent controls can retain raw custom routes into the dynamic list.
     // Rewire them to persistent peers before any card is queued for deletion.
-    wireVerticalGridNavigation({{refresh_btn_, cloud_search_btn_},
-        {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, cloud_sort_btn_}});
+    wireVerticalGridNavigation({{refresh_btn_, cloud_search_btn_, cloud_sort_btn_}});
+    wireVerticalGridNavigation({{cloud_recent_tab_}, {cloud_new_tab_}, {cloud_all_tab_}});
+    cloud_recent_tab_->setCustomNavigationRoute(brls::FocusDirection::UP, refresh_btn_);
+    refresh_btn_->setCustomNavigationRoute(brls::FocusDirection::LEFT, cloud_recent_tab_);
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+        tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, refresh_btn_);
 
     console_list_->clearViews();
     cloud_more_btn_ = nullptr;
@@ -989,7 +1128,7 @@ void MainActivity::resetToAuthActivity() {
 
 void MainActivity::updateRefreshButtonLabel() {
     refresh_btn_->setText(brls::getStr("lunarnx/main/refresh_library"));
-    content_title_->setText(brls::getStr("lunarnx/common/xbox_cloud_gaming"));
+    content_title_->setText(brls::getStr("lunarnx/dashboard/my_games"));
     content_subtitle_->setText(brls::getStr("lunarnx/dashboard/library_hint"));
 }
 
@@ -1009,11 +1148,8 @@ void MainActivity::updateCloudToolbar() {
     const auto update_tab = [this](brls::Button* tab, CloudLibraryFilter filter) {
         if (!tab) return;
         tab->setText(brls::getStr(cloudLibraryFilterKey(filter)));
-        styleQuietButton(tab);
-        const bool selected = cloud_filter_ == filter;
-        tab->setFontSize(18);
-        tab->setTextColor(selected ? uiPalette().accent : uiPalette().text);
-        tab->setBackgroundColor(selected ? uiPalette().accent_soft : uiPalette().surface);
+        setSidebarButtonActive(tab, cloud_filter_ == filter);
+        tab->setHeight(60);
         tab->setCornerRadius(4);
     };
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
@@ -1059,7 +1195,7 @@ void MainActivity::loadMoreCloudTitles() {
     lunar::diagnosticLog("ui-main", "cloud next page start=%zu end=%zu",
                          cloud_page_start_, cloud_visible_limit_);
     rebuildCloudList();
-    const size_t first_card_row = cloud_prev_sentinel_ ? 3 : 2;
+    const size_t first_card_row = cloud_prev_sentinel_ ? 2 : 1;
     if (cloud_navigation_rows_.size() > first_card_row &&
         !cloud_navigation_rows_[first_card_row].empty()) {
         brls::Application::giveFocus(cloud_navigation_rows_[first_card_row][0]);
@@ -1073,7 +1209,7 @@ void MainActivity::loadPreviousCloudTitles() {
     lunar::diagnosticLog("ui-main", "cloud previous window start=%zu end=%zu",
                          cloud_page_start_, cloud_visible_limit_);
     rebuildCloudList();
-    if (cloud_navigation_rows_.size() > 2) {
+    if (cloud_navigation_rows_.size() > 1) {
         auto& last_card_row = cloud_navigation_rows_.back();
         if (!last_card_row.empty()) brls::Application::giveFocus(last_card_row.back());
     }
@@ -1090,7 +1226,7 @@ brls::View* MainActivity::appendCloudCards(
     brls::View* first_new_card = nullptr;
     for (size_t start = start_index; start < items.size(); start += 5) {
         auto* row = new brls::Box(brls::Axis::ROW);
-        row->setHeight(238);
+        row->setHeight(190);
         std::vector<brls::View*> navigation_row;
         const size_t end = std::min(start + 5, items.size());
         for (size_t index = start; index < end; ++index) {
@@ -1141,6 +1277,15 @@ void MainActivity::rewireCloudNavigation() {
     auto rows = cloud_navigation_rows_;
     if (cloud_more_btn_) rows.push_back({cloud_more_btn_});
     wireVerticalGridNavigation(rows);
+    // Enter the first actual game, skipping the previous-page sentinel.
+    const size_t first = cloud_prev_sentinel_ ? 2 : 1;
+    if (first >= cloud_navigation_rows_.size()) return;
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+        tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, rows[first].front());
+    auto* active = cloud_filter_ == CloudLibraryFilter::Recent ? cloud_recent_tab_ :
+        cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+    for (size_t i = first; i < cloud_navigation_rows_.size(); ++i)
+        rows[i].front()->setCustomNavigationRoute(brls::FocusDirection::LEFT, active);
 }
 
 void MainActivity::rebuildCloudList() {
@@ -1162,9 +1307,7 @@ void MainActivity::rebuildCloudList() {
         : cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
     if (scroll_frame_) scroll_frame_->setContentOffsetY(0, false);
     prepareConsoleListForReplacement(selected_tab);
-    cloud_navigation_rows_.push_back({refresh_btn_, cloud_search_btn_});
-    cloud_navigation_rows_.push_back(
-        {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, cloud_sort_btn_});
+    cloud_navigation_rows_.push_back({refresh_btn_, cloud_search_btn_, cloud_sort_btn_});
     console_list_->setVisibility(brls::Visibility::VISIBLE);
 
     auto titles = ctrl_->getCloudTitles();

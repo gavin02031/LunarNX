@@ -26,6 +26,7 @@ private:
     brls::Button* home_button_ = nullptr;
     brls::Label* home_status_ = nullptr;
     void openGuide();
+    void openAppearance();
     void bindWallpaper(brls::View* tile, const api::CloudTitle& title);
     void applyWallpaper(PosterLoader::BatchId batch);
     brls::Box* wallpaper_ = nullptr;

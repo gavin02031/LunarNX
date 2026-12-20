@@ -12,6 +12,10 @@ The app restores a cached catalog when available. Press **X** on Home to refresh
 
 ## Dashboard
 
+Home follows the [Xbox Series X|S dashboard layout](https://news.xbox.com/en-us/2023/07/26/welcome-to-your-new-xbox-home/). Move up from the games to reach My games, Recently played, Guide, Search and Settings. The Guide includes up to three recent games. Its lower shortcuts open Search, Personalize Home, Settings and Sign out.
+
+In My games, choose a category on the left with **A** and press **Right** to enter the grid. Move left from the first column to return to categories.
+
 | Control | Action |
 | --- | --- |
 | D-pad or left stick, A | Select a game or open a dashboard tile |
@@ -29,7 +33,7 @@ In a game the face buttons map by position. Switch B corresponds to Xbox A. Chan
 
 ## Personalize Home
 
-Press **Plus** on Home or in the library and open **Personalize Home**. Select one of eight accent colors with **A**. To change the wallpaper, highlight a game on Home or in the library and press **Minus**. Use **Restore default background** to bring back the contour wallpaper. LunarNX saves both choices on the SD card.
+Open **Personalize Home** from the second wide tile on Home or the controller icon at the bottom of the Guide. Select one of eight accent colors with **A**. To change the wallpaper, highlight a game on Home or in the library and press **Minus**. Use **Restore default background** to bring back the contour wallpaper. LunarNX saves both choices on the SD card.
 
 Launching a game shows its artwork full screen. LunarNX uses a cached cover while it looks for widescreen art from Microsoft. If widescreen art is unavailable, it falls back to the cover. The artwork clears when the first frame renders or after ten seconds in the stream view. Press **B** to cancel during connection.
 

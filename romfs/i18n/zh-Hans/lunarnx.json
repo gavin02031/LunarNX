@@ -102,6 +102,7 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "my_games": "我的游戏",
   "personalize": "个性化主页",
   "color": "我的颜色",
   "selected": "已选",
@@ -169,8 +170,8 @@
   "console_subtitle": "唤醒已注册的主机并继续游玩已安装的游戏",
   "search_library": "搜索游戏库",
   "search_query": "搜索：{0}",
-  "library_count": "xCloud 游戏库：{0} 款游戏，封面将依次加载。",
-  "search_count": "搜索结果：{0} 款游戏，封面将依次加载。",
+  "library_count": "{0} 款游戏",
+  "search_count": "{0} 个结果",
   "no_cloud_titles": "此账号没有返回任何 xCloud 游戏。",
   "no_search_matches": "没有游戏匹配“{0}”，请清空或修改搜索内容。",
   "cloud_ready": "云游戏可用",

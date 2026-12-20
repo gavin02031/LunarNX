@@ -102,6 +102,7 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "my_games": "我的遊戲",
   "personalize": "個人化首頁",
   "color": "我的色彩",
   "selected": "已選",
@@ -169,8 +170,8 @@
   "console_subtitle": "喚醒已註冊的主機並繼續遊玩已安裝的遊戲",
   "search_library": "搜尋遊戲庫",
   "search_query": "搜尋：{0}",
-  "library_count": "xCloud 遊戲庫：{0} 款遊戲，封面將依序載入。",
-  "search_count": "搜尋結果：{0} 款遊戲，封面將依序載入。",
+  "library_count": "{0} 款遊戲",
+  "search_count": "{0} 個結果",
   "no_cloud_titles": "此帳號沒有傳回任何 xCloud 遊戲。",
   "no_search_matches": "沒有遊戲符合「{0}」，請清除或修改搜尋內容。",
   "cloud_ready": "雲端遊戲可用",

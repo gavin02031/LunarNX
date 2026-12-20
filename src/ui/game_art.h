@@ -13,8 +13,11 @@ public:
     explicit GameArt(bool wallpaper) : Box(brls::Axis::COLUMN), wallpaper_(wallpaper) {
         setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
         setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
-        detach();
-        setDetachedPosition(0, 0);
+        // Borealis inserts normal siblings at the Yoga child count. Detached
+        // backgrounds end up painted last, obscuring Home and launch controls.
+        setPositionType(brls::PositionType::ABSOLUTE);
+        setPositionLeft(0);
+        setPositionTop(0);
     }
 
     void load(const std::string& tile, const std::string& hero, PosterLoader::BatchId batch) {
@@ -37,6 +40,10 @@ public:
         loader.load(full_, source, batch, true, tile);
     }
 
+    bool hasArtwork() const {
+        return (full_ && full_->getTexture() > 0) || (preview_ && preview_->getTexture() > 0);
+    }
+
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style, brls::FrameContext*) override {
         int texture = full_ ? full_->getTexture() : 0;
@@ -56,8 +63,8 @@ public:
                 uiPalette().accent_soft, uiPalette().background));
         }
         nvgFill(vg);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+h*.32f,
-            nvgRGBA(0,0,0,wallpaper_ ? 175 : 35), nvgRGBA(0,0,0,0)));
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+h*(wallpaper_ ? .46f : .32f),
+            nvgRGBA(0,0,0,wallpaper_ ? 204 : 35), nvgRGBA(0,0,0,0)));
         nvgFill(vg);
         nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*(wallpaper_ ? .3f : .62f), x, y+h,
             nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,225)));

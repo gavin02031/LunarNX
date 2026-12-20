@@ -48,16 +48,27 @@ def main() -> None:
     require("auto* scroll = new brls::ScrollingFrame();" in main_source and
             "scroll_frame_ = scroll;" in main_source and
             "scroll->setContentView(root);" in main_source and
-            "workspace->addView(scroll);" in main_source,
+            "body->addView(scroll);" in main_source and
+            "library_->addView(body);" in main_source,
             "MainActivity must retain its known-good ScrollingFrame content host")
     require("StreamLoadingOverlay" not in main_header + main_source,
             "MainActivity must not construct the crashing hidden overlay")
     require("connecting_overlay_" not in main_header + main_source,
             "MainActivity must not own startup overlay views")
-    require(main_source.count("if (connecting_->exchange(true))") == 2,
-            "home and cloud Play actions must retain atomic duplicate-start guards")
-    require(main_source.count("new StreamLoadingActivity(") == 2,
-            "home and cloud Play actions must both navigate to the startup page")
+    require(main_source.count("if (connecting_->exchange(true))") == 1 and
+            main_source.count("new StreamLoadingActivity(") == 1 and
+            main_source.count("startCloudTitleStream(") == 4,
+            "Home, Guide and library must share one guarded cloud launch path")
+    art = read("src/ui/game_art.h")
+    require("detach();" not in art and "PositionType::ABSOLUTE" in art and
+            "setPositionTop(0)" in art and "setPositionLeft(0)" in art,
+            "detached backgrounds paint over subsequent Yoga children in Borealis")
+    require(main_source.index("home_->addView(wallpaper_)") <
+            main_source.index("home_->addView(bar)") <
+            main_source.index("home_->addView(shelf_)") <
+            main_source.index("home_->addView(links)") and
+            activity_source.index("root->addView(art)") < activity_source.index("root->addView(stage)"),
+            "both wallpaper and launch art must precede the foreground controls")
     require(main_source.count("brls::TransitionAnimation::NONE") >= 2,
             "startup page navigation must avoid emulator-sensitive fades")
     require("src/ui/stream_loading_activity.cpp" in switch_makefile,

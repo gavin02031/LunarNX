@@ -12,17 +12,17 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
                              SelectHandler on_select)
     : brls::Box(brls::Axis::COLUMN), title_(std::move(title)) {
     const auto& palette = uiPalette();
-    setWidth(220);
-    setHeight(220);
-    setMarginRight(16);
+    setWidth(176);
+    setHeight(176);
+    setMarginRight(14);
     setCornerRadius(5);
     setHighlightCornerRadius(6);
     setFocusable(!title_.title_id.empty());
     setHideHighlightBackground(true);
 
     auto* image = new brls::Image();
-    image->setWidth(220);
-    image->setHeight(220);
+    image->setWidth(176);
+    image->setHeight(176);
     image->setCornerRadius(5);
     image->setBackgroundColor(palette.surface_alt);
     image->setScalingType(brls::ImageScalingType::FILL);
@@ -36,16 +36,16 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     caption_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     caption_->setTextColor(palette.text);
     caption_->setBackgroundColor(nvgRGBA(0, 0, 0, 212));
-    caption_->setWidth(220);
+    caption_->setWidth(176);
     caption_->setHeight(38);
     caption_->setVerticalAlign(brls::VerticalAlign::CENTER);
     caption_->detach();
-    caption_->setDetachedPosition(0, 182);
+    caption_->setDetachedPosition(0, 138);
     addView(caption_);
     if (is_new && !title_.is_recent) {
         auto* badge = makeMutedLabel(brls::getStr("lunarnx/main/badge_new"), 13);
         badge->setTextColor(palette.text);
-        badge->setBackgroundColor(nvgRGBA(10, 73, 23, 240));
+        badge->setBackgroundColor(palette.accent_soft);
         badge->setHeight(24);
         badge->detach();
         badge->setDetachedPosition(8, 8);
