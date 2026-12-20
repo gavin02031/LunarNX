@@ -500,16 +500,9 @@ bool AuthManager::stepGetStreamingTokens(CancelCallback cancel) {
         return false;
     }
 
-    // Step 3: Get GSSV streaming tokens (xhome required, xCloud optional)
-    if (!fetchStreamToken(xsts_gssv_token_,
-                          OFFERING_XHOME,
-                          GSSV_XHOME_LOGIN,
-                          &home_token_,
-                          true, cancel)) {
-        return false;
-    }
-    gssv_token_ = home_token_.gs_token;
-
+    // Cloud accounts do not require an Xbox console or an xhome token.
+    home_token_ = {};
+    gssv_token_.clear();
     cloud_token_ = {};
     if (!fetchStreamToken(xsts_gssv_token_,
                           OFFERING_XGPUWEB,
@@ -815,9 +808,6 @@ bool AuthManager::shouldRefreshTokens() const {
     const auto& d = tokens_.data();
     if (msal_refresh_token_.empty()) return false;
     if (!hasUsableStreamingTokens()) return true;
-    // Older token.json files may only have home gssv_token. Re-derive so xCloud
-    // (xgpuweb / xgpuwebf2p) is populated when the account supports it.
-    if (!cloud_token_.valid()) return true;
     if (d.expires_at_ms == 0) return true;
     auto now_ms = static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::system_clock::now().time_since_epoch()).count());
@@ -829,7 +819,7 @@ bool AuthManager::shouldRefreshTokens() const {
 // Token accessors
 // =============================================================================
 bool AuthManager::hasUsableStreamingTokens() const {
-    return !gssv_token_.empty() && !web_token_.empty() && !user_hash_.empty();
+    return cloud_token_.valid() && !web_token_.empty() && !user_hash_.empty();
 }
 
 bool AuthManager::isAuthenticated() const { return hasUsableStreamingTokens(); }

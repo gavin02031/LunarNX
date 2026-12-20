@@ -299,11 +299,15 @@ int main() {
             "local RTP queue drops cause an immediate downgrade");
 
     AdaptiveBitrateController low_cap(NetworkPathMode::Cloud, 10000);
-    require(low_cap.targetKbps() == 10000, "720p cap starts at floor");
+    require(low_cap.targetKbps() == 6000, "720p starts conservatively");
     for (uint64_t sequence = 1; sequence <= 8; ++sequence) {
         low_cap.observe(estimate(sequence, 2000, 60'000));
     }
-    require(low_cap.targetKbps() == 10000, "720p cap cannot fall below floor");
+    require(low_cap.targetKbps() == 3000, "720p falls to the weak-link floor");
+    for (uint64_t sequence = 9; sequence <= 150; ++sequence) {
+        low_cap.observe(estimate(sequence, 2000, 0));
+    }
+    require(low_cap.targetKbps() == 10000, "clean windows restore 720p cap");
 
     AdaptiveBitrateController home_rtt(NetworkPathMode::Home, 20000);
     home_rtt.observe(estimate(1, 2000, 0, 0, 0, 0, 0, 45, 5, 40));

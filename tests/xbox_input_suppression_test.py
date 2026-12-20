@@ -13,12 +13,16 @@ def require(condition: bool, message: str) -> None:
 
 ownership = re.search(
     r"(?P<route>gamepad_state = input_router_\.route\(gamepad_state\);)\s*"
-    r"const auto input_packet",
+    r"input_accumulator_\.publish\(gamepad_state, input_delivery_ready_\.load\(\)\);",
     source,
     re.DOTALL,
 )
 require(ownership is not None,
-        "Xbox must apply input ownership immediately before packet encoding")
+        "Xbox must route input before publishing it to the network thread")
+require("xinput_.encode(input_snapshot->state)" in source and
+        "input_accumulator_.peekTransition(" in source and
+        "input_accumulator_.peekLatest()" in source,
+        "the encoder must use routed snapshots from the accumulator")
 require("input_suppressed" not in source,
         "Xbox must not retain a second boolean suppression path")
 

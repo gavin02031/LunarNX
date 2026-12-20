@@ -28,16 +28,15 @@ def require_poster_batch_cancelled_before_launch(body, label):
 def main():
     source = Path("src/ui/main_activity.cpp").read_text()
 
-    console = method_body(
-        source,
-        "void MainActivity::startConsoleStream",
-        "void MainActivity::refreshConsoles")
+    loader = Path("src/ui/poster_loader.cpp").read_text()
+    require("!isBatchCurrent(batch)" in loader,
+            "in-flight cover downloads must stop on a batch change")
+    require("startConsoleStream" not in source, "console launch is unavailable")
     cloud = method_body(
         source,
         "void MainActivity::startCloudTitleStream",
         "} // namespace lunar::ui")
 
-    require_poster_batch_cancelled_before_launch(console, "console stream")
     require_poster_batch_cancelled_before_launch(cloud, "cloud stream")
 
     print("Stream poster lifecycle tests passed")

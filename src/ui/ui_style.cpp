@@ -8,13 +8,13 @@ namespace lunar::ui {
 namespace {
 
 const UiPalette kDarkPalette{
-    .background = nvgRGB(27, 30, 35),
-    .surface = nvgRGB(35, 39, 46),
+    .background = nvgRGB(16, 17, 18),
+    .surface = nvgRGB(32, 33, 34),
     .surface_alt = nvgRGB(48, 54, 63),
     .card = nvgRGB(38, 43, 50),
     .card_muted = nvgRGB(48, 54, 63),
-    .accent = nvgRGB(0, 217, 195),
-    .accent_soft = nvgRGBA(14, 46, 43, 220),
+    .accent = nvgRGB(116, 210, 54),
+    .accent_soft = nvgRGBA(35, 65, 21, 220),
     .text = nvgRGB(244, 246, 248),
     .text_muted = nvgRGB(154, 163, 173),
     .border = nvgRGB(58, 65, 75),
@@ -143,7 +143,7 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
         ? p.accent
         : nvgRGB(0, 137, 120));
     theme.addColor("brls/highlight/color2", dark
-        ? nvgRGB(72, 246, 223)
+        ? nvgRGB(163, 230, 70)
         : nvgRGB(0, 137, 120));
     theme.addColor("brls/applet_frame/separator", p.border);
     theme.addColor("brls/sidebar/background", p.surface);
@@ -175,6 +175,22 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
 }
 
 } // namespace
+
+void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float height,
+                      brls::Style style, brls::FrameContext* ctx) {
+    nvgSave(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, 10);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .43f, x, y + height,
+        nvgRGB(32, 32, 32), nvgRGB(91, 132, 24)));
+    nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x + 18, y + 9, 58, 4, 2);
+    nvgFillColor(vg, uiPalette().accent);
+    nvgFill(vg);
+    nvgRestore(vg);
+    Box::draw(vg, x, y, width, height, style, ctx);
+}
 
 void installLunarTheme() {
     installThemeVariant(brls::Theme::getDarkTheme(), kDarkPalette, true);

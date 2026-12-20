@@ -30,11 +30,8 @@ require("GHASH requested=PMULL active=%s" in implementation,
 require("chiaki-crypto-warning" in implementation and
         "PMULL unavailable; continuing with GHASH TABLE fallback" in implementation,
         "TABLE fallback must emit an explicit persistent warning")
-require(main.index("lunar::ps::initializeChiakiCrypto();") <
-        main.index("brls::Application::init()"),
-        "PMULL must be selected before UI activities can construct PS sessions")
-require("src/ps/chiaki_crypto_init.cpp" in switch_makefile,
-        "Switch build must compile the Chiaki startup initializer")
+require("initializeChiakiCrypto" not in main and "libchiaki.a" not in switch_makefile,
+        "the cloud client must not initialize or link the PlayStation runtime")
 require("CHIAKI_LIB_ENABLE_LIBNX_EXPERIMENTAL=ON" in chiaki_builder,
         "Chiaki Switch library must compile the PMULL implementation")
 

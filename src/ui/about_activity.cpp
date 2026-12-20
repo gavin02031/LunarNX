@@ -20,9 +20,9 @@
 namespace lunar::ui {
 namespace {
 
-constexpr const char* kRepositoryUrl = "https://github.com/thinkzhou/LunarNX";
+constexpr const char* kRepositoryUrl = "https://github.com/gavin02031/LunarNX";
 constexpr const char* kReleasesUrl =
-    "https://github.com/thinkzhou/LunarNX/releases";
+    "https://github.com/gavin02031/LunarNX/releases";
 constexpr const char* kDiscordInviteUrl = "https://discord.gg/cFZj8mpg2K";
 constexpr const char* kDiscordInviteDisplay = "discord.gg/cFZj8mpg2K";
 constexpr const char* kChangelogResource = "romfs:/changelog.json";

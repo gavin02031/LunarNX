@@ -176,11 +176,9 @@ brls::View* AuthActivity::createContentView() {
         row->addView(copy);
         story->addView(row);
     };
-    add_feature("01", brls::getStr("lunarnx/auth/feature_remote_title"),
-                brls::getStr("lunarnx/auth/feature_remote_detail"));
-    add_feature("02", brls::getStr("lunarnx/auth/feature_cloud_title"),
+    add_feature("01", brls::getStr("lunarnx/auth/feature_cloud_title"),
                 brls::getStr("lunarnx/auth/feature_cloud_detail"));
-    add_feature("03", brls::getStr("lunarnx/auth/feature_switch_title"),
+    add_feature("02", brls::getStr("lunarnx/auth/feature_switch_title"),
                 brls::getStr("lunarnx/auth/feature_switch_detail"));
 
     auto* privacy = makeMutedLabel(brls::getStr("lunarnx/auth/privacy"), 12);

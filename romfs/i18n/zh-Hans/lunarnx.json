@@ -66,7 +66,7 @@
  "auth": {
   "back_action": "返回",
   "tagline": "你的 Xbox。\n随时随地。",
-  "intro": "在一款为手柄设计的 Switch 应用中，远程游玩自己的 Xbox，或浏览 Xbox 云游戏。",
+  "intro": "在 Switch 上畅玩 Xbox 云游戏。",
   "feature_remote_title": "远程游玩",
   "feature_remote_detail": "唤醒已注册的 Xbox，游玩主机中安装的游戏。",
   "feature_cloud_title": "xCloud 游戏库",
@@ -100,6 +100,15 @@
   "waiting": "正在等待登录{0}（{1}秒）",
   "waiting_slow": "正在等待登录{0}，服务器要求降低频率（{1}秒）",
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
+ },
+ "dashboard": {
+  "home": "主页",
+  "browse": "浏览游戏",
+  "guide": "导航",
+  "search": "搜索",
+  "home_hint": "+   导航          Y   搜索          X   刷新",
+  "library_hint": "B   主页          +   导航",
+  "stream": "串流设置"
  },
  "main": {
   "authenticating": "正在验证身份...",
@@ -204,7 +213,7 @@
   "video_section": "视频",
   "video_section_detail": "分辨率与解码方式",
   "resolution": "分辨率",
-  "resolution_720p": "720p",
+  "resolution_720p": "720p · Switch Lite (3–10 Mbps)",
   "resolution_1080p": "1080p",
   "resolution_1080p_hq": "1080p 高画质",
   "decoder": "解码器",
@@ -326,7 +335,7 @@
   "stop_confirm": "再次按 - + 停止串流",
   "stop_cancel_hint": "（等待 3 秒可取消确认）",
   "stopping": "正在断开串流…",
-  "menu_title": "串流快捷菜单",
+  "menu_title": "Xbox   /   导航",
   "menu_hint": "从屏幕右缘向左滑动打开；按 B 或向右滑动关闭。",
   "menu_open": "菜单",
   "menu_close": "关闭快捷菜单",
@@ -501,7 +510,7 @@
   "author_role": "开发者与维护者",
   "scan_repository": "扫码在手机上打开项目仓库",
   "project_overview": "关于本项目",
-  "project_description": "LunarNX 是 thinkzhou 为 Nintendo Switch 打造的开源跨主机串流客户端，支持 Xbox Remote Play、Xbox 云游戏，以及 PS4 / PS5 的本地与 PSN 远程串流。",
+  "project_description": "基于 thinkzhou 的 LunarNX 开发的 Xbox 云游戏客户端。",
   "source_code": "源代码",
   "releases": "版本发布与下载",
   "open_source_projects": "相关开源项目",

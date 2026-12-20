@@ -66,7 +66,7 @@
  "auth": {
   "back_action": "Back",
   "tagline": "Your Xbox.\nAnywhere.",
-  "intro": "Remote Play from your own console or browse Xbox Cloud Gaming from one controller-first Switch app.",
+  "intro": "Play Xbox Cloud Gaming on your Switch.",
   "feature_remote_title": "Remote Play",
   "feature_remote_detail": "Wake a registered Xbox and play installed games.",
   "feature_cloud_title": "xCloud library",
@@ -100,6 +100,15 @@
   "waiting": "Waiting for login{0} ({1}s)",
   "waiting_slow": "Waiting for login{0}, slowing down ({1}s)",
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
+ },
+ "dashboard": {
+  "home": "Home",
+  "browse": "Browse your games",
+  "guide": "Guide",
+  "search": "Search",
+  "home_hint": "+   Guide          Y   Search          X   Refresh",
+  "library_hint": "B   Home          +   Guide",
+  "stream": "Stream settings"
  },
  "main": {
   "authenticating": "Authenticating...",
@@ -204,7 +213,7 @@
   "video_section": "Video",
   "video_section_detail": "Resolution and decoder path",
   "resolution": "Resolution",
-  "resolution_720p": "720p",
+  "resolution_720p": "720p · Switch Lite (3–10 Mbps)",
   "resolution_1080p": "1080p",
   "resolution_1080p_hq": "1080p HQ",
   "decoder": "Decoder",
@@ -326,7 +335,7 @@
   "stop_confirm": "Press - + again to stop streaming",
   "stop_cancel_hint": "(wait 3s to cancel)",
   "stopping": "Disconnecting stream…",
-  "menu_title": "STREAM MENU",
+  "menu_title": "Xbox   /   Guide",
   "menu_hint": "Open with a left swipe from the right edge. Press B or swipe right to close.",
   "menu_open": "Menu",
   "menu_close": "Close stream menu",
@@ -501,7 +510,7 @@
   "author_role": "Developer & maintainer",
   "scan_repository": "Scan to open the repository on your phone",
   "project_overview": "About this project",
-  "project_description": "LunarNX is an open-source cross-console streaming client built by thinkzhou for Nintendo Switch, with Xbox Remote Play, Xbox Cloud Gaming, and local or PSN Remote Play for PS4 / PS5.",
+  "project_description": "Xbox Cloud Gaming for Switch Lite, based on LunarNX by thinkzhou.",
   "source_code": "Source code",
   "releases": "Releases & downloads",
   "open_source_projects": "Related open-source projects",

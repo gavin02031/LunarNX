@@ -209,9 +209,22 @@ static void apply_common_options(CURL* curl, const std::string& url, struct curl
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "LunarNX");
 #if defined(__SWITCH__)
     curl_easy_setopt(curl, CURLOPT_BUFFERSIZE, 16384L);
+    // Xbox sign-in and cloud sessions carry bearer tokens. Always verify the
+    // peer here, including builds with diagnostics configured for local HTTP.
+    curl_easy_setopt(curl, CURLOPT_CAINFO, "romfs:/cacert.pem");
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, 1L);
+    curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, 2L);
+    if (url.rfind("https://", 0) == 0) {
+#if LIBCURL_VERSION_NUM >= 0x075500
+        curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS_STR, "https");
+#else
+        curl_easy_setopt(curl, CURLOPT_REDIR_PROTOCOLS, CURLPROTO_HTTPS);
 #endif
+    }
+#else
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYPEER, LUNARNX_CURL_VERIFY_SSL ? 1L : 0L);
     curl_easy_setopt(curl, CURLOPT_SSL_VERIFYHOST, LUNARNX_CURL_VERIFY_SSL ? 2L : 0L);
+#endif
 #if defined(__SWITCH__) && LUNARNX_CURL_VERBOSE
     curl_easy_setopt(curl, CURLOPT_VERBOSE, 1L);
     curl_easy_setopt(curl, CURLOPT_DEBUGFUNCTION, curl_debug_callback);
@@ -232,7 +245,12 @@ HttpClient::HttpClient() {
         lunar::diagnosticLog("http",
                              "curl init: %s provider=%s force_mbedtls=%d verify_ssl=%d verbose=%d timeout_ms=%d",
                              curl_version(), LUNARNX_CURL_PROVIDER,
-                             LUNARNX_CURL_FORCE_MBEDTLS, LUNARNX_CURL_VERIFY_SSL,
+                             LUNARNX_CURL_FORCE_MBEDTLS,
+#ifdef __SWITCH__
+                             1,
+#else
+                             LUNARNX_CURL_VERIFY_SSL,
+#endif
                              LUNARNX_CURL_VERBOSE, LUNARNX_CURL_TIMEOUT_MS);
     });
     curl_handle_ = curl_easy_init();

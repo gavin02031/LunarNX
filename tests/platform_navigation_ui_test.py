@@ -22,7 +22,7 @@ def main():
             "tile->setFocusable" not in platform and
             "tile->registerClickAction" in platform and
             'img/platform/xbox.png' in platform and
-            'img/platform/playstation.png' in platform and
+            'img/platform/playstation.png' not in platform and
             "setImageFromRes" in platform,
             "platform selection must use whole-focus branded platform tiles")
     require("makeAppFrame" in platform and
@@ -35,8 +35,7 @@ def main():
             "StreamSettingsScope::Global" in platform,
             "platform selection must expose global settings without constructing a controller")
     require("savedFileExists(lunar::get_token_path())" in platform and
-            "savedFileExists(lunar::get_ps_credentials_path())" in platform and
-            "savedFileExists(lunar::get_psn_token_path())" in platform,
+            "get_ps_credentials_path" not in platform,
             "platform tiles must show conservative saved-account readiness without networking")
     require("content_title_ = new brls::Label()" not in ps and
             "content_subtitle_ = makeMutedLabel" not in ps,
@@ -45,7 +44,7 @@ def main():
     create = xbox.split("brls::View* MainActivity::createContentView()", 1)[1]
     back = create.split("workspace->registerAction", 1)[1].split(
         "workspace->registerAction", 1)[0]
-    require("BUTTON_B" in back and "popActivity" in back,
+    require("BUTTON_B" in back and "showHome()" in back and "popActivity" in back,
             "Xbox B action must return to platform selection")
     require("resetToAuthActivity" not in back and "signOut" not in back,
             "Xbox B action must preserve the signed-in account")

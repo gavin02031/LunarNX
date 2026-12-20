@@ -300,8 +300,10 @@ void runQueueWorker() {
             body = readDiskPoster(url);
             if (!body) {
                 lunar::api::HttpClient http;
-                auto resp = http.get(url, {{"Accept", "image/*"}}, []() {
-                    return g_shutting_down.load() ||
+                // Cancel the active transfer as well as queued covers when
+                // playback starts or the user changes pages on a slow link.
+                auto resp = http.get(url, {{"Accept", "image/*"}}, [batch]() {
+                    return !isBatchCurrent(batch) || g_shutting_down.load() ||
                         lunar::platform::networkWorkersShuttingDown();
                 });
                 if (g_shutting_down.load() ||

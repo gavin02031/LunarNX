@@ -28,12 +28,14 @@ public:
     void reset(webrtc::NetworkPathMode mode, int configured_max_kbps) {
         mode_ = mode;
         configured_max_kbps_ = std::max(1, configured_max_kbps);
-        minimum_kbps_ = std::min(kFloorKbps, configured_max_kbps_);
+        // The 720p cap used to equal the floor, disabling adaptation.
+        lite_ = mode == webrtc::NetworkPathMode::Cloud && configured_max_kbps_ <= 10000;
+        minimum_kbps_ = std::min(lite_ ? 3000 : kFloorKbps, configured_max_kbps_);
         // Home links normally have ample headroom and should start at the
         // selected cap. Cloud HQ starts at the ordinary 20 Mbps tier and
         // probes upward after two clean windows to avoid a rough startup.
         target_kbps_ = mode_ == webrtc::NetworkPathMode::Cloud
-            ? std::min(kCloudStartupKbps, configured_max_kbps_)
+            ? std::min(lite_ ? 6000 : kCloudStartupKbps, configured_max_kbps_)
             : configured_max_kbps_;
         congested_windows_ = 0;
         stable_windows_ = 0;
@@ -267,9 +269,12 @@ private:
                 : kHomeHardRecoveryCooldownWindows);
     }
 
+    bool lite_ = false;
+    int step() const { return lite_ ? 1000 : kStepKbps; }
+
     void lowerOneStep() {
         if (target_kbps_ <= minimum_kbps_) return;
-        target_kbps_ = std::max(minimum_kbps_, target_kbps_ - kStepKbps);
+        target_kbps_ = std::max(minimum_kbps_, target_kbps_ - step());
     }
 
     void raiseOneStep() {
@@ -277,16 +282,16 @@ private:
                                           receiver_ceiling_kbps_);
         if (target_kbps_ >= ceiling_kbps) return;
         target_kbps_ = std::min(ceiling_kbps,
-                                target_kbps_ + kStepKbps);
+                                target_kbps_ + step());
     }
 
     void lowerSeverely() {
         if (target_kbps_ <= minimum_kbps_) return;
         const int reduced = target_kbps_ * 70 / 100;
-        const int rounded = ((reduced + kStepKbps / 2) / kStepKbps) *
-            kStepKbps;
+        const int rounded = ((reduced + step() / 2) / step()) *
+            step();
         target_kbps_ = std::max(minimum_kbps_,
-                                std::min(target_kbps_ - kStepKbps, rounded));
+                                std::min(target_kbps_ - step(), rounded));
     }
 
     void recordCongestionReduction(int previous_target_kbps) {

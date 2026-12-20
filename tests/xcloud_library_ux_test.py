@@ -66,8 +66,8 @@ def main() -> None:
             "the controller must expose a cache-only cloud library restore")
     cloud_source_body = method_body(
         main_source,
-        "void MainActivity::setStreamSource",
-        "void MainActivity::highlightStreamSource")
+        "brls::View* MainActivity::createContentView",
+        "void MainActivity::onResume")
     require("restoreCloudTitlesFromCache" in cloud_source_body,
             "entering xCloud must restore the disk cache without networking")
     require("fetchCloudTitles(true)" in main_source,
@@ -80,9 +80,9 @@ def main() -> None:
             "recent and new title IDs must be known before catalog hydration")
     require("kMaxCatalogHydrate = 80" in api_source,
             "one catalog request should cover recent, new, and first-screen titles")
-    require("start += 4" in main_source and
+    require("start += 5" in main_source and
             "cloud_visible_limit_ = 20" in main_header,
-            "the cloud library must use a bounded four-column, 20-item grid")
+            "the cloud library must use a bounded five-column, 20-item grid")
     require("new CloudGameCard" in main_source and
             "PosterLoader::instance().load" in cloud_card,
             "cloud cards must own bounded poster loading")
@@ -223,8 +223,8 @@ def main() -> None:
             "destroying MainActivity must invalidate queued poster callbacks")
 
     for signature, next_signature in (
-        ("void MainActivity::refreshConsoles()",
-         "void MainActivity::setConsoleListMessage"),
+        ("void MainActivity::showHome()",
+         "void MainActivity::refreshShelf()"),
         ("void MainActivity::setConsoleListMessage",
          "void MainActivity::setListLoading"),
         ("void MainActivity::setListLoading",
@@ -240,6 +240,13 @@ def main() -> None:
             "cloud_navigation_rows_.clear()" in safe_replace_body,
             "centralized list replacement must clear views and stale navigation pointers")
 
+    shelf = method_body(main_source, "void MainActivity::refreshShelf()",
+                        "brls::View* MainActivity::createContentView")
+    require(0 <= shelf.find("beginBatch()") < shelf.find("shelf_->clearViews()"),
+            "Home must cancel pending images before releasing covers")
+    require("startConsoleStream" not in main_source and
+            "openPlayStation" not in read("src/ui/platform_activity.cpp"),
+            "only cloud games may be launched")
     print("xCloud library UX tests passed")
 
 

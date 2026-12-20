@@ -12,11 +12,10 @@ public:
 
     brls::View* createContentView() override;
     void onResume() override;
+    void openXbox();
 
 private:
     std::chrono::steady_clock::time_point exit_navigation_ready_at_{};
-    void openXbox();
-    void openPlayStation();
 };
 
 } // namespace lunar::ui

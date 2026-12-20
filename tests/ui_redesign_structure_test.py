@@ -50,9 +50,9 @@ def main() -> None:
             "Theme::getLightTheme" in style_source,
             "shared UI style must support Borealis light and dark themes")
     for color in (
-        "nvgRGB(27, 30, 35)", "nvgRGB(35, 39, 46)",
-        "nvgRGB(38, 43, 50)", "nvgRGB(0, 217, 195)",
-        "nvgRGB(72, 246, 223)", "nvgRGB(154, 163, 173)",
+        "nvgRGB(16, 17, 18)", "nvgRGB(32, 33, 34)",
+        "nvgRGB(38, 43, 50)", "nvgRGB(116, 210, 54)",
+        "nvgRGB(163, 230, 70)", "nvgRGB(154, 163, 173)",
         "nvgRGB(58, 65, 75)",
     ):
         require(color in style_source, f"approved UI token missing: {color}")
@@ -62,7 +62,7 @@ def main() -> None:
             "nvgRect(vg, x, y + 8, 4, height - 16)" in style_source,
             "active sidebar items need the approved four-pixel accent bar")
     require("enum class UiIcon" in style_header and
-            "UiIcon::Console" in main_source and "UiIcon::Cloud" in ps_source,
+            "UiIcon::Search" in main_source and "UiIcon::Cloud" in ps_source,
             "sidebar navigation must use local vector icons")
     require("ConsoleGlyphView" in style_header,
             "Remote Play cards need a code-native console identity view")
@@ -73,7 +73,7 @@ def main() -> None:
             '"lunarnx/auth/sign_in"' in auth_source,
             "authentication page must use the approved branded hierarchy")
     for name, source in (
-        ("platform", platform_source), ("Xbox", main_source),
+        ("platform", platform_source),
         ("PlayStation", ps_source), ("global settings", settings_source),
         ("PS settings", ps_settings_source), ("Xbox auth", auth_source),
         ("PSN login", psn_login_source), ("PS registration", registration_source),
@@ -97,7 +97,7 @@ def main() -> None:
             "ButtonMappingProfile::PlayStation" in ps_settings_source,
             "settings must keep Xbox and PlayStation mapping profiles separate")
     require("StreamSettingsScope::Global" in platform_source and
-            '"lunarnx/common/xbox_settings"' in main_source and
+            '"lunarnx/dashboard/stream"' in main_source and
             '"lunarnx/common/playstation_settings"' in ps_source,
             "navigation must make global Xbox and PlayStation settings scope explicit")
     require("StreamSettingsScope::Global" in platform_source and
@@ -124,8 +124,8 @@ def main() -> None:
             "video_backend_btn_" not in main_header + main_source and
             "region_btn_" not in main_header + main_source,
             "home content must no longer contain inline stream settings controls")
-    require("ConsoleGlyphView" in main_source and "makeUiCard" in main_source,
-            "home console content must use the new card hierarchy")
+    require("DashboardLink" in main_source and "refreshShelf()" in main_source,
+            "Home must provide a game shelf and dashboard links")
 
     require('#include "ui_style.h"' in loading_source,
             "stream startup page must share the LunarNX palette")
@@ -142,8 +142,8 @@ def main() -> None:
             "this->registerAction" not in stream_view,
             "stream actions must be registered on the available root view")
     require("setDetachedPosition" in stream_view and
-            "ORIGINAL_WINDOW_WIDTH - 520" in stream_view,
-            "stream quick menu must remain centered")
+            "quick_menu_->setDetachedPosition(50, 22)" in stream_view,
+            "stream quick menu must open as a left Guide panel")
 
     require("src/ui/ui_style.cpp" in switch_makefile and
             "src/ui/stream_settings_activity.cpp" in switch_makefile,

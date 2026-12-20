@@ -73,3 +73,7 @@ and the Xbox Sphere mark are trademarks of Microsoft. PlayStation and the
 PlayStation family mark are trademarks of Sony Interactive Entertainment.
 Their appearance identifies supported platforms and does not imply endorsement
 of LunarNX by either trademark owner.
+
+## Mozilla CA certificate bundle
+
+The Switch HTTP client uses the [curl CA extract](https://curl.se/docs/caextract.html) in `romfs/cacert.pem`. The source is Mozilla's [NSS certificate data](https://github.com/mozilla-firefox/firefox/blob/release/security/nss/lib/ckfw/builtins/certdata.txt), distributed under the [Mozilla Public License 2.0](https://www.mozilla.org/MPL/2.0/). The bundle was downloaded from https://curl.se/ca/cacert.pem and verified against the published SHA-256 checksum. Refresh it before distribution when the trust store changes.

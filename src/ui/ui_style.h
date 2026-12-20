@@ -57,6 +57,13 @@ void setSidebarButtonActive(brls::Button* button, bool active);
 brls::Box* makePageHeading(const std::string& title,
                            const std::string& subtitle = "");
 
+class GuidePanel final : public brls::Box {
+public:
+    GuidePanel() : Box(brls::Axis::COLUMN) {}
+    void draw(NVGcontext* vg, float x, float y, float width, float height,
+              brls::Style style, brls::FrameContext* ctx) override;
+};
+
 class ConsoleGlyphView : public brls::View {
 public:
     ConsoleGlyphView(std::string console_type, bool online);

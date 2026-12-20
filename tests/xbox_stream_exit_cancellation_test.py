@@ -43,7 +43,9 @@ require(
 require(
     derive.count(", cancel);\n") >= 3
     and derive.count("false, cancel)") >= 2
-    and "true, cancel)" in derive,
+    and "OFFERING_XHOME" not in derive
+    and "OFFERING_XGPUWEB," in derive
+    and "OFFERING_XGPUWEBF2P," in derive,
     "every RPS/XSTS/GSSV request in token derivation must be cancellable",
 )
 require(

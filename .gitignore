@@ -32,6 +32,7 @@ nacp.tmp
 # romfs build outputs (compiled shaders and generated data)
 romfs/*
 !romfs/i18n/
+!romfs/cacert.pem
 
 # Secrets
 token.json

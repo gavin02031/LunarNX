@@ -4,16 +4,12 @@
 #include <cstdlib>
 #include "diagnostics.h"
 #include "app/runtime_context.h"
-#include "ps/chiaki_crypto_init.h"
 #include "platform/network_worker.h"
 #include "ui/applet_mode_activity.h"
 #include "ui/platform_activity.h"
 #include "ui/poster_loader.h"
 #include "ui/i18n.h"
 #include "ui/ui_style.h"
-#if LUNARNX_PS_MOCK_AUTORUN
-#include "tools/ps_mock_lifecycle_activity.h"
-#endif
 
 namespace {
 
@@ -61,7 +57,6 @@ int main(int argc, char* argv[]) {
     if (argc > 0) lunar::app::setRunningNroPath(argv[0]);
     lunar::diagnosticLog("main", "begin argc=%d version=%s", argc, LUNARNX_VERSION);
 
-    lunar::ps::initializeChiakiCrypto();
 
     // Keep the Switch startup path aligned with Moonlight-Switch.
     appletInitializeGamePlayRecording();
@@ -98,18 +93,17 @@ int main(int argc, char* argv[]) {
     lunar::diagnosticLog("main", "createWindow done");
 
     lunar::diagnosticLog("main", "push root activity begin");
-#if LUNARNX_PS_MOCK_AUTORUN
-    brls::Application::pushActivity(new lunar::tools::PsMockLifecycleActivity());
-#else
     const AppletType applet_type = appletGetAppletType();
     if (hasFullApplicationResources(applet_type)) {
-        brls::Application::pushActivity(new lunar::ui::PlatformActivity());
+        // Keep a lightweight return screen for Back, cancelled login and sign-out.
+        auto* entry = new lunar::ui::PlatformActivity();
+        brls::Application::pushActivity(entry, brls::TransitionAnimation::NONE);
+        entry->openXbox();
     } else {
         lunar::diagnosticLog("main",
             "blocking limited launch mode applet_type=%d", applet_type);
         brls::Application::pushActivity(new lunar::ui::AppletModeActivity());
     }
-#endif
     lunar::diagnosticLog("main", "push root activity done");
 
     lunar::diagnosticLog("main", "mainLoop begin");

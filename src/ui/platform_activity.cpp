@@ -2,7 +2,7 @@
 #include "platform_activity.h"
 #include "auth_activity.h"
 #include "main_activity.h"
-#include "ps_activity.h"
+
 #include "about_activity.h"
 #include "stream_settings_activity.h"
 #include "grid_navigation.h"
@@ -150,15 +150,15 @@ brls::View* PlatformActivity::createContentView() {
     content->setAlignItems(brls::AlignItems::CENTER);
     content->setJustifyContent(brls::JustifyContent::CENTER);
     content->addView(makePageHeading(
-        brls::getStr("lunarnx/platform/subtitle")));
+        "Xbox Cloud Gaming"));
 
     auto* platforms = new brls::Box(brls::Axis::ROW);
     platforms->setHeight(250);
     platforms->setAlignItems(brls::AlignItems::CENTER);
     platforms->setJustifyContent(brls::JustifyContent::CENTER);
     const bool xbox_saved = savedFileExists(lunar::get_token_path());
-    auto* xbox_card = makePlatformTile(brls::getStr("lunarnx/platform/xbox_title"),
-        brls::getStr("lunarnx/platform/xbox_desc"),
+    auto* xbox_card = makePlatformTile("Xbox",
+        brls::getStr("lunarnx/auth/feature_cloud_detail"),
         brls::getStr(xbox_saved
             ? "lunarnx/common/signed_in_microsoft"
             : "lunarnx/common/not_signed_in"),
@@ -168,19 +168,6 @@ brls::View* PlatformActivity::createContentView() {
     });
     platforms->addView(xbox_card);
 
-    const bool ps_saved = savedFileExists(lunar::get_ps_credentials_path()) ||
-        savedFileExists(lunar::get_psn_token_path());
-    auto* ps_card = makePlatformTile(brls::getStr("lunarnx/platform/ps_title"),
-        brls::getStr("lunarnx/platform/ps_desc"),
-        brls::getStr(ps_saved
-            ? "lunarnx/ps/signed_in"
-            : "lunarnx/common/not_signed_in"),
-        "img/platform/playstation.png", [this]() {
-        diagnosticLog("ui-platform", "PlayStation Open clicked");
-        openPlayStation();
-    });
-    ps_card->setMarginLeft(24);
-    platforms->addView(ps_card);
     content->addView(platforms);
     auto* about_tile = makeUtilityTile(
         brls::getStr("lunarnx/about/home_entry_title"),
@@ -190,7 +177,7 @@ brls::View* PlatformActivity::createContentView() {
                 new AboutActivity(), brls::TransitionAnimation::NONE);
         });
     content->addView(about_tile);
-    wireVerticalGridNavigation({{xbox_card, ps_card}, {about_tile}});
+    wireVerticalGridNavigation({{xbox_card}, {about_tile}});
     workspace->addView(content);
 
     workspace->registerAction(brls::getStr("lunarnx/common/exit"),
@@ -219,7 +206,7 @@ void PlatformActivity::openXbox() {
     const bool saved = ctrl->isMockMode() ||
         (ctrl->loadTokens(lunar::get_token_path()) && ctrl->hasCredentials());
     if (saved) {
-        ctrl->loadConsoleCache();
+
         brls::Application::pushActivity(
             new MainActivity(ctrl), brls::TransitionAnimation::NONE);
     } else {
@@ -227,16 +214,6 @@ void PlatformActivity::openXbox() {
             new AuthActivity(ctrl), brls::TransitionAnimation::NONE);
     }
     diagnosticLog("ui-platform", "Xbox navigation complete");
-}
-
-void PlatformActivity::openPlayStation() {
-    diagnosticLog("ui-platform", "PlayStation navigation begin");
-    auto* ps_activity = new PsActivity();
-    diagnosticLog("ui-platform", "PsActivity constructed");
-    brls::Application::pushActivity(
-        ps_activity,
-        brls::TransitionAnimation::NONE);
-    diagnosticLog("ui-platform", "PlayStation navigation complete");
 }
 
 } // namespace lunar::ui
