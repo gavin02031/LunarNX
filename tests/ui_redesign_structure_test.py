@@ -51,9 +51,9 @@ def main() -> None:
             "shared UI style must support Borealis light and dark themes")
     for color in (
         "nvgRGB(16, 17, 18)", "nvgRGB(32, 33, 34)",
-        "nvgRGB(38, 43, 50)", "nvgRGB(116, 210, 54)",
+        "nvgRGB(39, 39, 39)", "nvgRGB(116, 210, 54)",
         "nvgRGB(163, 230, 70)", "nvgRGB(154, 163, 173)",
-        "nvgRGB(58, 65, 75)",
+        "nvgRGB(62, 62, 62)",
     ):
         require(color in style_source, f"approved UI token missing: {color}")
     require("makeFlatSection" in style_header and "addFlatRow" in style_header,

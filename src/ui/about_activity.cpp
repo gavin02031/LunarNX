@@ -385,6 +385,10 @@ brls::View* AboutActivity::createContentView() {
     auto* workspace = new brls::Box(brls::Axis::COLUMN);
     workspace->setPadding(10, 48, 14, 48);
     workspace->setBackgroundColor(p.background);
+    workspace->registerAction(brls::getStr("lunarnx/common/back"),
+        brls::ControllerButton::BUTTON_B, [](brls::View*) {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE);
+        });
     workspace->registerAction(brls::getStr("lunarnx/about/previous_tab"),
         brls::ControllerButton::BUTTON_LB,
         [this](brls::View*) -> bool {
@@ -403,23 +407,14 @@ brls::View* AboutActivity::createContentView() {
     auto* identity = new brls::Box(brls::Axis::ROW);
     identity->setHeight(64);
     identity->setAlignItems(brls::AlignItems::CENTER);
-    auto* logo = makeLabel("LN", 16, p.accent);
-    logo->setWidth(44);
-    logo->setHeight(44);
-    logo->setBackgroundColor(p.accent_soft);
-    logo->setCornerRadius(11);
-    logo->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-    logo->setVerticalAlign(brls::VerticalAlign::CENTER);
-    identity->addView(logo);
-
     auto* identity_copy = new brls::Box(brls::Axis::COLUMN);
     identity_copy->setGrow(1.0f);
-    identity_copy->setPadding(5, 16, 5, 16);
+    identity_copy->setPadding(5, 16, 5, 0);
     auto* product = makeLabel("LunarNX", 22, p.text);
     product->setHeight(28);
     identity_copy->addView(product);
     auto* subtitle = makeMutedLabel(
-        brls::getStr("lunarnx/about/subtitle"), 11);
+        brls::getStr("lunarnx/common/xbox_cloud_gaming"), 15);
     subtitle->setHeight(18);
     identity_copy->addView(subtitle);
     identity->addView(identity_copy);

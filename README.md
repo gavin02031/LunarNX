@@ -8,7 +8,7 @@ This unofficial Nintendo Switch homebrew client opens Xbox Cloud Gaming directly
 2. Copy the built NRO to `sdmc:/switch/LunarNX/LunarNX.nro`.
 3. Open hbmenu in full-memory mode using title override on a homebrew-capable Switch. Launch LunarNX and follow the Microsoft device-code sign-in on your phone.
 
-The app restores a cached catalog when available. Press **X** on Home to refresh it. Never share your sign-in code, token files or SD card data folder.
+The app restores a cached catalog when available. Press **X** on Home to refresh it and fetch square tile artwork. Older catalog entries and titles without a square tile use cropped posters. Never share your sign-in code, token files or SD card data folder.
 
 ## Dashboard
 
@@ -19,7 +19,8 @@ The app restores a cached catalog when available. Press **X** on Home to refresh
 | Y | Search the cloud catalog |
 | ZL / ZR | Change library categories |
 | B | Clear search, go back, or return to the account screen |
-| Swipe left from the right edge during play | Open the stream menu and performance display |
+| L + Minus or swipe left from the right edge during play | Open the local Guide for resume, performance, settings, controls and disconnect |
+| B while the Guide is open | Close the Guide |
 | L + R + Plus during play | Send the Xbox Guide button |
 | Minus + Plus twice within three seconds | Disconnect |
 

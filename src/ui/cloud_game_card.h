@@ -24,6 +24,7 @@ private:
     void updateChrome(bool focused);
 
     api::CloudTitle title_;
+    brls::Label* caption_ = nullptr;
 };
 
 } // namespace lunar::ui

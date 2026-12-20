@@ -12,47 +12,45 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
                              SelectHandler on_select)
     : brls::Box(brls::Axis::COLUMN), title_(std::move(title)) {
     const auto& palette = uiPalette();
-    setWidth(218);
-    setHeight(370);
-    setPadding(8, 8, 8, 8);
-    setMarginRight(10);
-    setMarginBottom(10);
-    setCornerRadius(10);
-    setBorderThickness(2);
-    setShadowType(brls::ShadowType::GENERIC);
+    setWidth(220);
+    setHeight(220);
+    setMarginRight(16);
+    setCornerRadius(5);
+    setHighlightCornerRadius(6);
     setFocusable(!title_.title_id.empty());
-    setHideHighlight(true);
+    setHideHighlightBackground(true);
 
     auto* image = new brls::Image();
-    image->setWidth(202);
-    image->setHeight(303);
-    image->setCornerRadius(7);
-    image->setMarginBottom(6);
+    image->setWidth(220);
+    image->setHeight(220);
+    image->setCornerRadius(5);
     image->setBackgroundColor(palette.surface_alt);
-    image->setScalingType(brls::ImageScalingType::FIT);
+    image->setScalingType(brls::ImageScalingType::FILL);
     image->setImageFromRes("img/platform/xbox.png");
     addView(image);
 
-    auto* name = new brls::Label();
-    name->setText(title_.name.empty() ? title_.title_id : title_.name);
-    name->setFontSize(16);
-    name->setTextColor(palette.text);
-    name->setSingleLine(true);
-    addView(name);
-
-    std::string metadata = title_.publisher;
-    if (title_.is_recent) {
-        metadata = metadata.empty()
-            ? brls::getStr("lunarnx/main/badge_recent")
-            : metadata + "  /  " + brls::getStr("lunarnx/main/badge_recent");
-    } else if (is_new) {
-        metadata = metadata.empty()
-            ? brls::getStr("lunarnx/main/badge_new")
-            : metadata + "  /  " + brls::getStr("lunarnx/main/badge_new");
+    caption_ = new brls::Label();
+    caption_->setText(title_.name.empty() ? title_.title_id : title_.name);
+    caption_->setFontSize(17);
+    caption_->setSingleLine(true);
+    caption_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+    caption_->setTextColor(palette.text);
+    caption_->setBackgroundColor(nvgRGBA(0, 0, 0, 212));
+    caption_->setWidth(220);
+    caption_->setHeight(38);
+    caption_->setVerticalAlign(brls::VerticalAlign::CENTER);
+    caption_->detach();
+    caption_->setDetachedPosition(0, 182);
+    addView(caption_);
+    if (is_new && !title_.is_recent) {
+        auto* badge = makeMutedLabel(brls::getStr("lunarnx/main/badge_new"), 13);
+        badge->setTextColor(palette.text);
+        badge->setBackgroundColor(nvgRGBA(10, 73, 23, 240));
+        badge->setHeight(24);
+        badge->detach();
+        badge->setDetachedPosition(8, 8);
+        addView(badge);
     }
-    auto* subtitle = makeMutedLabel(metadata, 12);
-    subtitle->setSingleLine(true);
-    addView(subtitle);
 
     if (!title_.image_url.empty()) {
         PosterLoader::instance().load(image, title_.image_url, poster_batch);
@@ -76,9 +74,8 @@ void CloudGameCard::onFocusLost() {
 }
 
 void CloudGameCard::updateChrome(bool focused) {
-    const auto& palette = uiPalette();
-    setBackgroundColor(focused ? palette.surface_alt : palette.surface);
-    setBorderColor(focused ? palette.accent : palette.border);
+    caption_->setVisibility(focused || title_.image_url.empty()
+        ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
 }
 
 } // namespace lunar::ui

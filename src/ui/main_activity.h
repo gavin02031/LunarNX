@@ -20,6 +20,7 @@ public:
 
 private:
     std::vector<brls::Image*> covers_;
+    brls::Box* library_ = nullptr;
     brls::Box* home_ = nullptr;
     brls::Box* shelf_ = nullptr;
     brls::Button* home_button_ = nullptr;

@@ -107,8 +107,8 @@ brls::View* AuthActivity::createContentView() {
     const auto& p = uiPalette();
     auto* root = new brls::Box(brls::Axis::ROW);
     root->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
-    root->setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
-    root->setPadding(48, 56, 48, 56);
+
+    root->setPadding(4, 56, 14, 56);
     root->setBackgroundColor(p.background);
     root->setAlignItems(brls::AlignItems::CENTER);
     root->registerAction(brls::getStr("lunarnx/auth/back_action"),
@@ -127,14 +127,14 @@ brls::View* AuthActivity::createContentView() {
 
     auto* story = new brls::Box(brls::Axis::COLUMN);
     story->setWidth(480);
-    story->setHeight(624);
+    story->setHeight(600);
     story->setPadding(38, 38, 38, 38);
-    story->setBackgroundColor(p.surface);
+    story->setBackgroundColor(nvgRGB(13, 64, 27));
     story->setBorderThickness(0);
     story->setCornerRadius(0);
 
     auto* brand = new brls::Label();
-    brand->setText("LUNARNX");
+    brand->setText("XBOX");
     brand->setFontSize(24);
     brand->setTextColor(p.accent);
     story->addView(brand);
@@ -189,11 +189,11 @@ brls::View* AuthActivity::createContentView() {
 
     auto* sign_in = new brls::Box(brls::Axis::COLUMN);
     sign_in->setWidth(660);
-    sign_in->setHeight(624);
+    sign_in->setHeight(600);
     sign_in->setMarginLeft(28);
     sign_in->setPadding(30, 36, 26, 36);
-    sign_in->setBackgroundColor(p.background);
-    sign_in->setBorderThickness(1);
+    sign_in->setBackgroundColor(p.surface);
+    sign_in->setBorderThickness(0);
     sign_in->setBorderColor(p.border);
     sign_in->setCornerRadius(0);
 
@@ -326,7 +326,7 @@ brls::View* AuthActivity::createContentView() {
     sign_in->addView(footer);
     root->addView(sign_in);
 
-    return makeAppFrame("Xbox", root);
+    return makeAppFrame(brls::getStr("lunarnx/common/xbox_cloud_gaming"), root);
 }
 
 void AuthActivity::onContentAvailable() {

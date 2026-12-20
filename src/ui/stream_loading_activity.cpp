@@ -114,28 +114,7 @@ brls::View* StreamLoadingActivity::createContentView() {
         root->registerAction("", button, acknowledge_error, true);
     }
 
-    auto* header = new brls::Box(brls::Axis::ROW);
-    header->setHeight(58);
-    header->setAlignItems(brls::AlignItems::CENTER);
-
-    auto* brand = new brls::Label();
-    brand->setText("LUNARNX");
-    brand->setFontSize(26);
-    brand->setTextColor(p.accent);
-    brand->setVerticalAlign(brls::VerticalAlign::CENTER);
-    header->addView(brand);
-
-    auto* product = new brls::Label();
-    product->setText(cloud
-        ? brls::getStr("lunarnx/common/xbox_cloud_gaming")
-        : brls::getStr("lunarnx/common/xbox_remote_play"));
-    product->setFontSize(15);
-    product->setTextColor(p.text_muted);
-    product->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
-    product->setVerticalAlign(brls::VerticalAlign::CENTER);
-    product->setGrow(1.0f);
-    header->addView(product);
-    root->addView(header);
+    root->addView(makeGuideHeader(brls::getStr("lunarnx/common/xbox_cloud_gaming")));
 
     auto* stage = new brls::Box(brls::Axis::COLUMN);
     stage->setGrow(1.0f);
@@ -146,7 +125,7 @@ brls::View* StreamLoadingActivity::createContentView() {
     loading_card_->setWidth(780);
     loading_card_->setHeight(430);
     loading_card_->setPadding(34, 46, 30, 46);
-    loading_card_->setBackgroundColor(p.card);
+    loading_card_->setBackgroundColor(nvgRGB(18, 42, 25));
     loading_card_->setBorderThickness(1);
     loading_card_->setBorderColor(p.border);
     loading_card_->setCornerRadius(8);
@@ -212,8 +191,8 @@ brls::View* StreamLoadingActivity::createContentView() {
 
     auto* wait_hint = new brls::Label();
     wait_hint->setWidth(688);
-    wait_hint->setText(brls::getStr("lunarnx/loading/first_connection"));
-    wait_hint->setFontSize(13);
+    wait_hint->setText(brls::getStr("lunarnx/stream/menu_hint"));
+    wait_hint->setFontSize(16);
     wait_hint->setTextColor(p.text_muted);
     wait_hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     loading_card_->addView(wait_hint);

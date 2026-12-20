@@ -81,6 +81,11 @@ GamepadState GamepadReader::read() {
         btns |= kButtonMappingCapture;
     }
 
+    // Local Guide shortcut. Keep the existing disconnect chord higher priority.
+    if ((btns & HidNpadButton_Minus) && (btns & HidNpadButton_L) &&
+        !(btns & HidNpadButton_Plus)) {
+        btns &= ~(HidNpadButton_Minus | HidNpadButton_L);
+    }
     const bool quick_menu_chord =
         (btns & HidNpadButton_Minus) && (btns & HidNpadButton_Plus);
     if (quick_menu_chord) {

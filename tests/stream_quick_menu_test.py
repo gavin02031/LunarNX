@@ -24,9 +24,12 @@ def main():
             "ORIGINAL_WINDOW_WIDTH - kQuickMenuEdgeWidth" in view and
             "distance <= -kQuickMenuSwipeDistance" in view,
             "stream menu must open from a deliberate right-edge left swipe")
-    require("(brls::Application::ORIGINAL_WINDOW_WIDTH - 520) / 2" in view and
-            "(brls::Application::ORIGINAL_WINDOW_HEIGHT - 620) / 2" in view,
-            "stream menu must use the approved centered dialog position")
+    require("quick_menu_->setDetachedPosition(50, 22)" in view and
+            "new GuidePanel()" in view, "stream Guide must open on the left")
+    reader = Path("src/input/gamepad_reader.cpp").read_text()
+    require("BUTTON_LB" in view and "BUTTON_BACK" in view and
+            "btns &= ~(HidNpadButton_Minus | HidNpadButton_L)" in reader,
+            "the local Guide chord must be handled locally in either order")
     require("menu_handle_" not in view and "menu_handle_" not in header,
             "stream view must not permanently cover video with a menu handle")
     require("quick_menu_->setVisibility" in view and
@@ -41,15 +44,14 @@ def main():
             "overlay_->setVisibility" in view and
             "perf_overlay_->setVisible(false)" in view,
             "menu must hide both compact and detailed performance overlays")
-    require("getStreamPlatform() == app::StreamPlatform::PlayStation" in view and
-            "menu_ps_button" in view and "menu_xbox_button" in view,
-            "platform home button must use PlayStation or Xbox labeling")
+    require("menu_xbox_button" in view and "requestPlatformHomeButton()" in view,
+            "the remote Xbox button must stay available")
     require("menu_stream_settings" in view and
-            "new PsSettingsActivity" in view and
+            "new PsSettingsActivity" not in view and
             "new StreamSettingsActivity" in view,
             "stream menu must open settings for the active platform")
     require("menu_button_mapping" in view and
-            "ButtonMappingProfile::PlayStation" in view and
+            "ButtonMappingProfile::PlayStation" not in view and
             "ButtonMappingProfile::Xbox" in view,
             "stream menu must open the active platform button mapping")
     require("menu_resume" in view and "setQuickMenuVisible(false)" in view,

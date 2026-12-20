@@ -10,14 +10,14 @@ namespace {
 const UiPalette kDarkPalette{
     .background = nvgRGB(16, 17, 18),
     .surface = nvgRGB(32, 33, 34),
-    .surface_alt = nvgRGB(48, 54, 63),
-    .card = nvgRGB(38, 43, 50),
-    .card_muted = nvgRGB(48, 54, 63),
+    .surface_alt = nvgRGB(54, 54, 54),
+    .card = nvgRGB(39, 39, 39),
+    .card_muted = nvgRGB(54, 54, 54),
     .accent = nvgRGB(116, 210, 54),
     .accent_soft = nvgRGBA(35, 65, 21, 220),
     .text = nvgRGB(244, 246, 248),
     .text_muted = nvgRGB(154, 163, 173),
-    .border = nvgRGB(58, 65, 75),
+    .border = nvgRGB(62, 62, 62),
     .success = nvgRGB(76, 195, 138),
     .warning = nvgRGB(224, 169, 75),
     .error = nvgRGB(229, 96, 90),
@@ -60,6 +60,33 @@ public:
         nvgLineJoin(vg, NVG_ROUND);
         nvgBeginPath(vg);
         switch (icon_) {
+            case UiIcon::Home:
+                nvgMoveTo(vg, cx-11, cy-1);
+                nvgLineTo(vg, cx, cy-11); nvgLineTo(vg, cx+11, cy-1);
+                nvgLineTo(vg, cx+11, cy+10); nvgLineTo(vg, cx+3, cy+10);
+                nvgLineTo(vg, cx+3, cy+3); nvgLineTo(vg, cx-3, cy+3);
+                nvgLineTo(vg, cx-3, cy+10); nvgLineTo(vg, cx-11, cy+10);
+                nvgClosePath(vg);
+                break;
+            case UiIcon::Library:
+                for (int i = 0; i < 4; ++i)
+                    nvgRect(vg, cx-10+(i%2)*12, cy-10+(i/2)*12, 8, 8);
+                break;
+            case UiIcon::Recent:
+                nvgCircle(vg, cx, cy, 10);
+                nvgMoveTo(vg, cx, cy-6); nvgLineTo(vg, cx, cy);
+                nvgLineTo(vg, cx+5, cy+3);
+                break;
+            case UiIcon::Controller:
+                nvgRoundedRect(vg, cx-12, cy-8, 24, 16, 6);
+                nvgMoveTo(vg, cx-8, cy); nvgLineTo(vg, cx-2, cy);
+                nvgMoveTo(vg, cx-5, cy-3); nvgLineTo(vg, cx-5, cy+3);
+                nvgCircle(vg, cx+4, cy+2, 1); nvgCircle(vg, cx+8, cy-2, 1);
+                break;
+            case UiIcon::Resume:
+                nvgMoveTo(vg, cx-6, cy-10); nvgLineTo(vg, cx+9, cy);
+                nvgLineTo(vg, cx-6, cy+10); nvgClosePath(vg);
+                break;
             case UiIcon::Console:
                 nvgRoundedRect(vg, cx - 10, cy - 7, 20, 14, 3);
                 nvgMoveTo(vg, cx - 5, cy + 7);
@@ -137,7 +164,7 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
     theme.addColor("brls/accent", p.accent);
     theme.addColor("brls/click_pulse", p.accent_soft);
     theme.addColor("brls/highlight/background", dark
-        ? nvgRGB(48, 54, 63)
+        ? nvgRGB(54, 54, 54)
         : nvgRGB(220, 235, 234));
     theme.addColor("brls/highlight/color1", dark
         ? p.accent
@@ -182,7 +209,7 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 10);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .43f, x, y + height,
-        nvgRGB(32, 32, 32), nvgRGB(91, 132, 24)));
+        nvgRGB(32, 32, 32), nvgRGB(40, 82, 25)));
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x + 18, y + 9, 58, 4, 2);
@@ -309,11 +336,36 @@ void styleQuietButton(brls::Button* button) {
     button->setHighlightCornerRadius(8);
 }
 
-brls::AppletFrame* makeAppFrame(const std::string& title,
-                                brls::View* content) {
-    auto* frame = new brls::AppletFrame(content);
-    frame->setTitle(title);
-    return frame;
+brls::Box* makeGuideHeader(const std::string& title) {
+    auto* row = new brls::Box(brls::Axis::ROW);
+    row->setHeight(68);
+    row->setAlignItems(brls::AlignItems::CENTER);
+    auto* logo = new brls::Image();
+    logo->setWidth(36);
+    logo->setHeight(36);
+    logo->setMarginRight(16);
+    logo->setCornerRadius(18);
+    logo->setImageFromRes("img/platform/xbox.png");
+    row->addView(logo);
+    auto* label = makeMutedLabel(title, 25);
+    label->setSingleLine(true);
+    label->setTextColor(uiPalette().text);
+    label->setGrow(1);
+    row->addView(label);
+    return row;
+}
+
+brls::Box* makeAppFrame(const std::string& title, brls::View* content) {
+    auto* page = new brls::Box(brls::Axis::COLUMN);
+    page->setBackgroundColor(uiPalette().background);
+    auto* header = makeGuideHeader(title);
+    header->setMarginLeft(52);
+    header->setMarginRight(52);
+    header->setMarginTop(10);
+    page->addView(header);
+    content->setGrow(1);
+    page->addView(content);
+    return page;
 }
 
 brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon icon) {
@@ -325,7 +377,7 @@ brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon ic
     button->setHighlightCornerRadius(8);
     button->setJustifyContent(brls::JustifyContent::FLEX_START);
     button->setPaddingLeft(icon == UiIcon::None ? 18 : 46);
-    button->setFontSize(16);
+    button->setFontSize(18);
     setSidebarButtonActive(button, active);
     return button;
 }

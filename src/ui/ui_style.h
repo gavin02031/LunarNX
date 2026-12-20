@@ -38,10 +38,15 @@ void stylePrimaryButton(brls::Button* button);
 void styleSecondaryButton(brls::Button* button);
 void styleQuietButton(brls::Button* button);
 
-brls::AppletFrame* makeAppFrame(const std::string& title,
+brls::Box* makeAppFrame(const std::string& title,
                                 brls::View* content);
 enum class UiIcon {
     None,
+    Home,
+    Library,
+    Recent,
+    Controller,
+    Resume,
     Console,
     Cloud,
     Search,
@@ -56,6 +61,8 @@ brls::Button* makeSidebarButton(const std::string& label, bool active = false,
 void setSidebarButtonActive(brls::Button* button, bool active);
 brls::Box* makePageHeading(const std::string& title,
                            const std::string& subtitle = "");
+
+brls::Box* makeGuideHeader(const std::string& title);
 
 class GuidePanel final : public brls::Box {
 public:

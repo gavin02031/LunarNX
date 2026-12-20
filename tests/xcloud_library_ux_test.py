@@ -88,10 +88,12 @@ def main() -> None:
             "cloud cards must own bounded poster loading")
     require('setImageFromRes("img/platform/xbox.png")' in cloud_card,
             "cloud cards must retain an Xbox placeholder when cover loading fails")
-    require("image->setWidth(202)" in cloud_card and
-            "image->setHeight(303)" in cloud_card and
-            "ImageScalingType::FIT" in cloud_card,
-            "portrait store covers must be shown at their full 2:3 aspect ratio")
+    require('"Image_Tile", "Image_Poster"' in api_source,
+            "catalog hydration must prefer square artwork and fall back to posters")
+    require("image->setWidth(220)" in cloud_card and
+            "image->setHeight(220)" in cloud_card and
+            "ImageScalingType::FILL" in cloud_card,
+            "library covers must fill square tiles")
     require('setImageFromRes("img/platform/xbox.png");\n    image->setFreeTexture(true)' not in cloud_card,
             "a card must not claim ownership of the shared Xbox placeholder texture")
     require("replacePosterTexture" in poster_source and
@@ -140,7 +142,7 @@ def main() -> None:
     require("posterThumbnailUrl" in poster_source and
             "store-images.s-microsoft.com" in poster_source,
             "Microsoft Store covers must use a bounded thumbnail URL")
-    for parameter in ("w=240", "h=360", "q=80", "format=jpg"):
+    for parameter in ("w=240", "h=240", "mode=crop", "q=80", "format=jpg"):
         require(parameter in poster_source,
                 f"poster thumbnail URL is missing {parameter}")
     require(poster_source.find("posterThumbnailUrl") <

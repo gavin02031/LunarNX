@@ -327,28 +327,65 @@ StreamSettingsActivity::StreamSettingsActivity(
       scope_(scope) {}
 
 brls::View* StreamSettingsActivity::createContentView() {
-    const auto& p = uiPalette();
-    auto* scroll = new brls::ScrollingFrame();
-    scroll->setBackgroundColor(p.background);
-    scroll->setScrollingBehavior(brls::ScrollingBehavior::CENTERED);
-    scroll->registerAction(brls::getStr("lunarnx/settings/back_action"),
-        brls::ControllerButton::BUTTON_B,
-        [this](brls::View*) -> bool {
+    auto* layout = new brls::Box(brls::Axis::ROW);
+    layout->setPadding(26, 52, 38, 52);
+    layout->registerAction(brls::getStr("lunarnx/settings/back_action"),
+        brls::ControllerButton::BUTTON_B, [this](brls::View*) {
             closeSettings();
             return true;
         });
+    auto* rail = new brls::Box(brls::Axis::COLUMN);
+    rail->setWidth(296);
+    rail->setMarginRight(42);
+    layout->addView(rail);
+    auto* sections = new brls::Box(brls::Axis::COLUMN);
+    sections->setWidth(838);
+    layout->addView(sections);
 
-    auto* root = new brls::Box(brls::Axis::COLUMN);
-    root->setPadding(18, 52, 32, 52);
-    root->setBackgroundColor(p.background);
-    scroll->setContentView(root);
+    // Sections retain their selector state while focus moves between categories.
+    auto section = [rail, sections](const std::string& title, const std::string& subtitle,
+                                    UiIcon icon, brls::Box* controls) {
+        const size_t index = sections->getChildren().size();
+        auto* button = makeSidebarButton(title, index == 0, icon);
+        button->setHeight(68);
+        button->setMarginBottom(6);
+        rail->addView(button);
+        auto* pane = new brls::Box(brls::Axis::COLUMN);
+        pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        auto* heading = makeMutedLabel(title, 32);
+        heading->setTextColor(uiPalette().text);
+        heading->setHeight(50);
+        pane->addView(heading);
+        auto* detail = makeMutedLabel(subtitle, 18);
+        detail->setHeight(54);
+        pane->addView(detail);
+        controls->setPadding(0, 0, 0, 0);
+        controls->setBorderThickness(0);
+        for (auto* cell : controls->getChildren()) {
+            cell->setHeight(76);
+            cell->setMarginBottom(5);
+            cell->setBackgroundColor(uiPalette().surface_alt);
+            cell->setCustomNavigationRoute(brls::FocusDirection::LEFT, button);
+        }
+        pane->addView(controls);
+        sections->addView(pane);
+        button->getFocusEvent()->subscribe([index, rail, sections](brls::View*) {
+            for (size_t i = 0; i < sections->getChildren().size(); ++i) {
+                sections->getChildren()[i]->setVisibility(
+                    index == i ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+                setSidebarButtonActive(static_cast<brls::Button*>(rail->getChildren()[i]), i == index);
+            }
+        });
+        button->registerClickAction([controls](brls::View*) {
+            brls::Application::giveFocus(controls);
+            return true;
+        });
+        button->setCustomNavigationRoute(brls::FocusDirection::RIGHT, controls);
+    };
 
     const bool addGlobalSettings = scope_ == StreamSettingsScope::Global;
     const bool addXboxSettings = scope_ == StreamSettingsScope::Xbox;
     if (scope_ == StreamSettingsScope::Global) {
-    root->addView(makeSectionHeader(
-        brls::getStr("lunarnx/settings/app_section"),
-        brls::getStr("lunarnx/settings/app_section_detail")));
     auto* app_card = makeUiCard();
     app_card->setPadding(4, 8, 4, 8);
     std::vector<std::string> language_labels;
@@ -371,12 +408,11 @@ brls::View* StreamSettingsActivity::createContentView() {
             }
         });
     app_card->addView(language);
-    root->addView(app_card);
+    section(brls::getStr("lunarnx/settings/app_section"),
+            brls::getStr("lunarnx/settings/app_section_detail"),
+            UiIcon::Settings, app_card);
     }
 
-    root->addView(makeSectionHeader(
-        brls::getStr("lunarnx/settings/video_section"),
-        brls::getStr("lunarnx/settings/video_section_detail")));
     auto* video_card = makeUiCard();
     video_card->setPadding(4, 8, 4, 8);
 
@@ -432,12 +468,11 @@ brls::View* StreamSettingsActivity::createContentView() {
         });
     video_card->addView(decoder);
     }
-    root->addView(video_card);
+    section(brls::getStr("lunarnx/settings/video_section"),
+            brls::getStr("lunarnx/settings/video_section_detail"),
+            UiIcon::Console, video_card);
 
     if (addGlobalSettings) {
-    root->addView(makeSectionHeader(
-        brls::getStr("lunarnx/settings/image_section"),
-        brls::getStr("lunarnx/settings/image_section_detail")));
     auto* image_card = makeUiCard();
     image_card->setPadding(4, 8, 4, 8);
 
@@ -471,13 +506,12 @@ brls::View* StreamSettingsActivity::createContentView() {
             settings_.dithering_enabled = enabled;
         });
     image_card->addView(dithering);
-    root->addView(image_card);
+    section(brls::getStr("lunarnx/settings/image_section"),
+            brls::getStr("lunarnx/settings/image_section_detail"),
+            UiIcon::Library, image_card);
     }
 
     if (scope_ == StreamSettingsScope::Xbox) {
-    root->addView(makeSectionHeader(
-        brls::getStr("lunarnx/settings/controller_section"),
-        brls::getStr("lunarnx/settings/controller_section_detail")));
     auto* controller_card = makeUiCard();
     controller_card->setPadding(4, 8, 4, 8);
 
@@ -513,11 +547,10 @@ brls::View* StreamSettingsActivity::createContentView() {
         return true;
     });
     controller_card->addView(button_mapping);
-    root->addView(controller_card);
+    section(brls::getStr("lunarnx/settings/controller_section"),
+            brls::getStr("lunarnx/settings/controller_section_detail"),
+            UiIcon::Controller, controller_card);
 
-    root->addView(makeSectionHeader(
-        brls::getStr("lunarnx/settings/region_section"),
-        brls::getStr("lunarnx/settings/region_section_detail")));
     auto* cloud_card = makeUiCard();
     cloud_card->setPadding(4, 8, 4, 8);
     std::vector<std::string> game_language_labels;
@@ -561,7 +594,9 @@ brls::View* StreamSettingsActivity::createContentView() {
                                      : "(native)");
         });
     cloud_card->addView(region);
-    root->addView(cloud_card);
+    section(brls::getStr("lunarnx/settings/region_section"),
+            brls::getStr("lunarnx/settings/region_section_detail"),
+            UiIcon::Cloud, cloud_card);
     }
 
     auto* close = new brls::Button();
@@ -572,15 +607,15 @@ brls::View* StreamSettingsActivity::createContentView() {
         closeSettings();
         return true;
     });
-    root->addView(close);
+    rail->addView(close);
 
     auto* hint = makeMutedLabel(brls::getStr("lunarnx/settings/footer_back"), 13);
     hint->setHeight(34);
     hint->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
-    root->addView(hint);
+    rail->addView(hint);
     return makeAppFrame(brls::getStr(scope_ == StreamSettingsScope::Global
         ? "lunarnx/common/global_settings"
-        : "lunarnx/common/xbox_settings"), scroll);
+        : "lunarnx/common/xbox_settings"), layout);
 }
 
 void StreamSettingsActivity::closeSettings() {

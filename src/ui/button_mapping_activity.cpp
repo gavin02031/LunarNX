@@ -221,7 +221,9 @@ void ButtonMappingActivity::pollCaptureInput() {
 
 void ButtonMappingActivity::finishCapture() {
     const uint64_t quick_menu = HidNpadButton_Minus | HidNpadButton_Plus;
-    if ((peak_buttons_ & quick_menu) == quick_menu) {
+    const uint64_t local_guide = HidNpadButton_Minus | HidNpadButton_L;
+    if ((peak_buttons_ & quick_menu) == quick_menu ||
+        (peak_buttons_ & local_guide) == local_guide) {
         peak_buttons_ = 0;
         saw_button_ = false;
         release_frames_ = 0;

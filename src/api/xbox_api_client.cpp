@@ -1158,17 +1158,15 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
                 title.title_id = jsonString(child, "titleId");
                 if (title.title_id.empty()) title.title_id = jsonString(child, "XCloudTitleId");
 
-                cJSON* poster = cJSON_GetObjectItem(child, "Image_Poster");
-                if (!poster || !cJSON_IsObject(poster)) {
-                    poster = cJSON_GetObjectItem(child, "Image_Tile");
-                }
-                if (poster && cJSON_IsObject(poster)) {
-                    std::string url_field = jsonString(poster, "URL");
-                    if (url_field.empty()) url_field = jsonString(poster, "url");
-                    if (!url_field.empty()) {
-                        if (url_field.rfind("//", 0) == 0) url_field = "https:" + url_field;
-                        title.image_url = url_field;
-                    }
+                // Some catalog records contain an empty tile object.
+                for (const char* field : {"Image_Tile", "Image_Poster"}) {
+                    auto* image = cJSON_GetObjectItem(child, field);
+                    if (!cJSON_IsObject(image)) continue;
+                    auto url = jsonString(image, "URL");
+                    if (url.empty()) url = jsonString(image, "url");
+                    if (url.empty()) continue;
+                    title.image_url = url.rfind("//", 0) == 0 ? "https:" + url : url;
+                    break;
                 }
 
                 auto it = v2_by_product.find(title.product_id);

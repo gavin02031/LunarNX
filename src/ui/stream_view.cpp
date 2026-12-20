@@ -19,13 +19,12 @@
 namespace lunar::ui {
 namespace {
 
-bool isExitComboPressed() {
+u64 heldButtons() {
     PadState pad{};
     padConfigureInput(1, HidNpadStyleSet_NpadStandard);
     padInitializeDefault(&pad);
     padUpdate(&pad);
-    u64 buttons = padGetButtons(&pad);
-    return (buttons & HidNpadButton_Minus) && (buttons & HidNpadButton_Plus);
+    return padGetButtons(&pad);
 }
 
 constexpr float kQuickMenuEdgeWidth = 96.0f;
@@ -237,8 +236,14 @@ brls::View* StreamView::createContentView() {
         brls::PanAxis::HORIZONTAL));
 
     // Minus + Plus: stop with double-press confirmation. Keep single Minus as Xbox View.
-    auto stop_handler = [this](brls::View*) -> bool {
-        if (!isExitComboPressed()) return false;
+    auto shortcut = [this](brls::View*) -> bool {
+        const auto buttons = heldButtons();
+        if (!(buttons & HidNpadButton_Minus)) return false;
+        if (!(buttons & HidNpadButton_Plus)) {
+            if (!(buttons & HidNpadButton_L)) return false;
+            if (!exit_pending_.load() && !stop_started_.load()) setQuickMenuVisible(true);
+            return true;
+        }
         auto now = std::chrono::steady_clock::now();
         const bool confirmed = exit_pending_.load() &&
             std::chrono::duration_cast<std::chrono::seconds>(
@@ -255,9 +260,18 @@ brls::View* StreamView::createContentView() {
         return true;
     };
     root->registerAction(brls::getStr("lunarnx/stream/stop_action_plus"),
-        brls::ControllerButton::BUTTON_START, stop_handler);
+        brls::ControllerButton::BUTTON_START, shortcut);
     root->registerAction(brls::getStr("lunarnx/stream/stop_action_minus"),
-        brls::ControllerButton::BUTTON_BACK, stop_handler);
+        brls::ControllerButton::BUTTON_BACK, shortcut);
+
+    // Listen to either press order without taking away single-button View or LB.
+    root->registerAction("", brls::ControllerButton::BUTTON_LB,
+        [this](brls::View*) {
+            const auto buttons = heldButtons();
+            if (!(buttons & HidNpadButton_Minus) || (buttons & HidNpadButton_Plus)) return false;
+            if (!exit_pending_.load() && !stop_started_.load()) setQuickMenuVisible(true);
+            return true;
+        }, true);
 
     if (stream::usesZeroCopyRender(runtime_->getDefaultVideoBackend())) {
         auto* hardware_video = new HardwareVideoView(runtime_, terminal_stop_);
@@ -305,25 +319,31 @@ brls::View* StreamView::createContentView() {
             return true;
         });
 
-    auto* menu_title = new brls::Label();
-    menu_title->setText(brls::getStr("lunarnx/stream/menu_title"));
-    menu_title->setFontSize(25);
-    menu_title->setTextColor(p.accent);
-    menu_title->setHeight(52);
-    quick_menu_->addView(menu_title);
+    quick_menu_->addView(makeGuideHeader(brls::getStr("lunarnx/dashboard/guide")));
 
     auto* menu_hint = new brls::Label();
     menu_hint->setText(brls::getStr("lunarnx/stream/menu_hint"));
-    menu_hint->setFontSize(13);
+    menu_hint->setFontSize(16);
+    menu_hint->setIsWrapping(true);
     menu_hint->setTextColor(p.text_muted);
     menu_hint->setHeight(58);
     quick_menu_->addView(menu_hint);
 
-    performance_button_ = new brls::Button();
-    performance_button_->setHeight(64);
-    performance_button_->setStyle(&brls::BUTTONSTYLE_DEFAULT);
-    performance_button_->setCornerRadius(0);
-    performance_button_->setHighlightCornerRadius(3);
+    resume_button_ = makeSidebarButton("", false, UiIcon::Resume);
+    resume_button_->setHeight(60);
+    resume_button_->setMarginBottom(4);
+    resume_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
+    resume_button_->setText(brls::getStr("lunarnx/stream/menu_resume"));
+    resume_button_->registerClickAction([this](brls::View*) -> bool {
+        setQuickMenuVisible(false);
+        return true;
+    });
+    quick_menu_->addView(resume_button_);
+
+    performance_button_ = makeSidebarButton("", false, UiIcon::Info);
+    performance_button_->setHeight(60);
+    performance_button_->setMarginBottom(4);
+    performance_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     performance_button_->registerClickAction([this](brls::View*) -> bool {
         performance_visible_ = !performance_visible_;
         updatePerformanceVisibility();
@@ -331,11 +351,10 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(performance_button_);
 
-    auto* settings_button = new brls::Button();
-    settings_button->setHeight(64);
-    settings_button->setStyle(&brls::BUTTONSTYLE_DEFAULT);
-    settings_button->setCornerRadius(0);
-    settings_button->setHighlightCornerRadius(3);
+    auto* settings_button = makeSidebarButton("", false, UiIcon::Settings);
+    settings_button->setHeight(60);
+    settings_button->setMarginBottom(4);
+    settings_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     settings_button->setText(
         brls::getStr("lunarnx/stream/menu_stream_settings"));
     settings_button->registerClickAction([this](brls::View*) -> bool {
@@ -350,11 +369,10 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(settings_button);
 
-    auto* mapping_button = new brls::Button();
-    mapping_button->setHeight(64);
-    mapping_button->setStyle(&brls::BUTTONSTYLE_DEFAULT);
-    mapping_button->setCornerRadius(0);
-    mapping_button->setHighlightCornerRadius(3);
+    auto* mapping_button = makeSidebarButton("", false, UiIcon::Controller);
+    mapping_button->setHeight(60);
+    mapping_button->setMarginBottom(4);
+    mapping_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     mapping_button->setText(brls::getStr("lunarnx/stream/menu_button_mapping"));
     mapping_button->registerClickAction([this](brls::View*) -> bool {
         child_activity_visible_ = true;
@@ -367,11 +385,10 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(mapping_button);
 
-    auto* platform_button = new brls::Button();
-    platform_button->setHeight(64);
-    platform_button->setStyle(&brls::BUTTONSTYLE_DEFAULT);
-    platform_button->setCornerRadius(0);
-    platform_button->setHighlightCornerRadius(3);
+    auto* platform_button = makeSidebarButton("", false, UiIcon::Console);
+    platform_button->setHeight(60);
+    platform_button->setMarginBottom(4);
+    platform_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     platform_button->setText(brls::getStr(
             "lunarnx/stream/menu_xbox_button"));
     platform_button->registerClickAction([this](brls::View*) -> bool {
@@ -381,27 +398,14 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(platform_button);
 
-    resume_button_ = new brls::Button();
-    resume_button_->setHeight(64);
-    resume_button_->setStyle(&brls::BUTTONSTYLE_DEFAULT);
-    resume_button_->setCornerRadius(0);
-    resume_button_->setHighlightCornerRadius(3);
-    resume_button_->setText(brls::getStr("lunarnx/stream/menu_resume"));
-    resume_button_->registerClickAction([this](brls::View*) -> bool {
-        setQuickMenuVisible(false);
-        return true;
-    });
-    quick_menu_->addView(resume_button_);
-
     auto* spacer = new brls::Box(brls::Axis::COLUMN);
     spacer->setGrow(1.0f);
     quick_menu_->addView(spacer);
 
-    disconnect_button_ = new brls::Button();
-    disconnect_button_->setHeight(64);
-    disconnect_button_->setStyle(&brls::BUTTONSTYLE_BORDERED);
-    disconnect_button_->setCornerRadius(0);
-    disconnect_button_->setHighlightCornerRadius(3);
+    disconnect_button_ = makeSidebarButton("", false, UiIcon::SignOut);
+    disconnect_button_->setHeight(60);
+    disconnect_button_->setMarginBottom(4);
+    disconnect_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     disconnect_button_->setTextColor(p.error);
     disconnect_button_->registerClickAction([this](brls::View*) -> bool {
         handleQuickDisconnect();
@@ -411,7 +415,7 @@ brls::View* StreamView::createContentView() {
 
     auto* close_hint = new brls::Label();
     close_hint->setText(brls::getStr("lunarnx/stream/menu_close_hint"));
-    close_hint->setFontSize(12);
+    close_hint->setFontSize(16);
     close_hint->setTextColor(p.text_muted);
     close_hint->setHeight(36);
     close_hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
@@ -630,8 +634,8 @@ void StreamView::setQuickMenuVisible(bool visible) {
     if (disconnect_button_) {
         disconnect_button_->setText(brls::getStr("lunarnx/stream/menu_disconnect"));
     }
-    if (visible && performance_button_) {
-        brls::Application::giveFocus(performance_button_);
+    if (visible && resume_button_) {
+        brls::Application::giveFocus(resume_button_);
     } else if (!visible && content_root_) {
         brls::Application::giveFocus(content_root_);
     }
