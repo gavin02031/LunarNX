@@ -429,14 +429,20 @@ void MainActivity::applyWallpaper(PosterLoader::BatchId batch) {
 
 void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title) {
     const auto url = artworkSource(title.product_id, title.hero_url, title.image_url);
-    tile->registerAction(brls::getStr("lunarnx/dashboard/wallpaper"),
-        brls::ControllerButton::BUTTON_BACK, [this, url](brls::View*) {
-            if (url.empty() || !saveAppearance(accentIndex(), url)) {
-                brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
-                return true;
-            }
-            showHome();
-            brls::Application::notify(brls::getStr("lunarnx/dashboard/saved"));
+    tile->registerAction("Game options",
+        brls::ControllerButton::BUTTON_START, [this, url, title](brls::View*) {
+            auto* menu = new brls::Dialog(title.name);
+            menu->addButton("Play", [this, title]() { startCloudTitleStream(title); });
+            menu->addButton(brls::getStr("lunarnx/dashboard/wallpaper"), [this, url]() {
+                if (url.empty() || !saveAppearance(accentIndex(), url)) {
+                    brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+                    return;
+                }
+                showHome();
+                brls::Application::notify(brls::getStr("lunarnx/dashboard/saved"));
+            });
+            menu->addButton(brls::getStr("lunarnx/common/cancel"), []() {});
+            menu->open();
             return true;
         });
 }
@@ -712,7 +718,7 @@ brls::View* MainActivity::createContentView() {
     link(brls::getStr("lunarnx/main/filter_new"), [this] { browse(CloudLibraryFilter::New); });
     link(brls::getStr("lunarnx/dashboard/stream"), [this] { openStreamSettings(); });
     home_->addView(links);
-    workspace->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_START,
+    workspace->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK,
         [this](brls::View*) { openGuide(); return true; });
 
     library_ = new brls::Box(brls::Axis::COLUMN);
