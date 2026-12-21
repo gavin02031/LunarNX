@@ -50,14 +50,14 @@ const UiPalette kLightPalette{
 
 class SidebarButton final : public brls::Button {
 public:
-    explicit SidebarButton(UiIcon icon) : icon_(icon) {}
+    explicit SidebarButton(UiIcon icon, bool icon_only) : icon_(icon), icon_only_(icon_only) {}
     void setActive(bool active) { active_ = active; }
 
     void draw(NVGcontext* vg, float x, float y, float width, float height,
               brls::Style style, brls::FrameContext* ctx) override {
         brls::Button::draw(vg, x, y, width, height, style, ctx);
         const auto color = active_ ? uiPalette().accent : uiPalette().text;
-        const float cx = x + (width <= 60 ? width * .5f : 25.0f);
+        const float cx = x + (icon_only_ || width <= 60 ? width * .5f : 25.0f);
         const float cy = y + height * 0.5f;
         nvgSave(vg);
         nvgStrokeWidth(vg, 2.0f);
@@ -118,7 +118,8 @@ public:
                 nvgBeginPath(vg); nvgCircle(vg, cx, cy, 3); nvgStroke(vg);
                 nvgRestore(vg);
                 if (active_) {
-                    nvgBeginPath(vg); nvgRect(vg, x, y + 8, 4, height - 16);
+                    nvgBeginPath(vg); if (icon_only_) nvgRoundedRect(vg, x + width * .3f, y + height - 4, width * .4f, 3, 1.5f);
+        else nvgRect(vg, x, y + 8, 4, height - 16);
                     nvgFillColor(vg, uiPalette().accent); nvgFill(vg);
                 }
                 return;
@@ -154,7 +155,8 @@ public:
         nvgRestore(vg);
         if (!active_) return;
         nvgBeginPath(vg);
-        nvgRect(vg, x, y + 8, 4, height - 16);
+        if (icon_only_) nvgRoundedRect(vg, x + width * .3f, y + height - 4, width * .4f, 3, 1.5f);
+        else nvgRect(vg, x, y + 8, 4, height - 16);
         nvgFillColor(vg, uiPalette().accent);
         nvgFill(vg);
     }
@@ -162,6 +164,7 @@ public:
 private:
     bool active_ = false;
     UiIcon icon_ = UiIcon::None;
+    bool icon_only_ = false;
 };
 
 void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
@@ -216,7 +219,7 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 10);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .43f, x, y + height,
-        nvgRGB(32, 32, 32), nvgLerpRGBA(nvgRGB(12, 12, 12), uiPalette().accent, .35f)));
+        nvgRGB(17, 20, 26), nvgRGB(28, 32, 40)));
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x + 18, y + 9, 58, 4, 2);
@@ -428,7 +431,7 @@ brls::Box* makeAppFrame(const std::string& title, brls::View* content) {
 }
 
 brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon icon) {
-    auto* button = new SidebarButton(icon);
+    auto* button = new SidebarButton(icon, label.empty());
     button->setText(label);
     button->setStyle(&brls::BUTTONSTYLE_BORDERLESS);
     button->setHeight(52);

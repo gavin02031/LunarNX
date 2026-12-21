@@ -8,11 +8,14 @@
 namespace lunar::api {
 enum class AccountPage { Profile, Friends, Achievements };
 
+struct DashboardAccountRow { std::string name, detail; };
+
 struct DashboardAccount {
     bool available = false;
     std::string picture;
     std::string xuid;
-    std::vector<std::string> rows;
+    std::vector<DashboardAccountRow> rows;
+    int http_status = 0;
 };
 
 inline DashboardAccount parseDashboardAccount(AccountPage page, const std::string& body) {
@@ -44,7 +47,19 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         if (name.empty()) continue;
         auto detail = page == AccountPage::Friends ? field(entry, "presenceState") :
             field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
-        out.rows.push_back(detail.empty() ? name : name + "  ·  " + detail);
+        if (page == AccountPage::Friends) {
+            const auto presence = field(entry, "presenceText");
+            if (!presence.empty()) detail = presence;
+        } else {
+            const cJSON* reward;
+            cJSON_ArrayForEach(reward, cJSON_GetObjectItemCaseSensitive(entry, "rewards")) {
+                if (field(reward, "type") != "Gamerscore") continue;
+                auto score = field(reward, "value");
+                if (!score.empty()) detail += (detail.empty() ? "" : "  ·  ") + score + " G";
+                break;
+            }
+        }
+        out.rows.push_back({name, detail});
     }
     return out;
 }

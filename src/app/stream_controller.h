@@ -53,6 +53,7 @@ public:
     std::string getConsoleFetchError() const;
     bool hasCloudAccess() const;
     bool restoreCloudTitlesFromCache();
+    bool cloudArtworkRefreshNeeded() const { return cloud_artwork_refresh_needed_.load(); }
     bool loadConsoleCache();
     bool fetchCloudTitles(bool force_refresh = false);
     std::vector<api::CloudTitle> getCloudTitles() const;          // full library
@@ -145,6 +146,7 @@ private:
     StateCallback state_cb_;
     mutable std::mutex state_callback_mutex_;
     std::vector<api::XboxConsole> consoles_;
+    std::atomic<bool> cloud_artwork_refresh_needed_{false};
     std::vector<api::CloudTitle> cloud_titles_;
     std::vector<api::CloudTitle> recent_cloud_titles_;
     std::vector<api::CloudTitle> new_cloud_titles_;

@@ -162,6 +162,8 @@ jobs:
           python3 tests/platform_settings_scope_test.py
           g++ -std=c++17 -Ilib tests/dashboard_account_test.cpp lib/cJSON.c -o /tmp/dashboard-account-test
           /tmp/dashboard-account-test
+          g++ -std=c++17 -Ilib tests/catalog_artwork_test.cpp lib/cJSON.c -o /tmp/catalog-artwork-test
+          /tmp/catalog-artwork-test
           git diff --check
 
       - name: Package build artifact

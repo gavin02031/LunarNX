@@ -1,5 +1,6 @@
 #include "xbox_api_client.h"
 #include "api_constants.h"
+#include "catalog_artwork.h"
 #include "../diagnostics.h"
 #include <cJSON.h>
 #include <cstdlib>
@@ -1168,16 +1169,7 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
                     title.hero_url = art.rfind("//", 0) == 0 ? "https:" + art : art;
                     break;
                 }
-                // Some catalog records contain an empty tile object.
-                for (const char* field : {"Image_Tile", "Image_Poster"}) {
-                    auto* image = cJSON_GetObjectItem(child, field);
-                    if (!cJSON_IsObject(image)) continue;
-                    auto url = jsonString(image, "URL");
-                    if (url.empty()) url = jsonString(image, "url");
-                    if (url.empty()) continue;
-                    title.image_url = url.rfind("//", 0) == 0 ? "https:" + url : url;
-                    break;
-                }
+                title.image_url = selectCatalogTile(child);
 
                 auto it = v2_by_product.find(title.product_id);
                 if (it != v2_by_product.end()) {

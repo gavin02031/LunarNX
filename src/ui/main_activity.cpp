@@ -379,10 +379,10 @@ public:
 
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 160));
-        shade->setPadding(22, 50, 22, 50);
+        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 180));
+        shade->setPadding(26, 32, 26, 32);
         auto* panel = new GuidePanel();
-        panel->setWidth(456);
+        panel->setWidth(440);
         panel->setPadding(24, 18, 20, 18);
         auto* profile = new brls::Box(brls::Axis::ROW);
         profile->setHeight(68);
@@ -400,6 +400,7 @@ public:
         }
         profile->addView(image);
         auto* name = makeMutedLabel(account, 24);
+        name->setTextColor(nvgRGB(244, 246, 248));
         name->setSingleLine(true);
         name->setGrow(1);
         profile->addView(name);
@@ -408,7 +409,8 @@ public:
         const UiIcon icons[] = {UiIcon::Home, UiIcon::Account, UiIcon::Controller, UiIcon::Settings};
         for (int i = 0; i < 4; ++i) {
             auto* tab = makeSidebarButton("", i == 0, icons[i]);
-            tab->setWidth(96);
+            tab->setWidth(94);
+            tab->setHideHighlightBackground(true);
             tab->setMarginRight(8);
             tabs_.push_back(tab);
             tab->getFocusEvent()->subscribe([this, i](brls::View*) { select(i); });
@@ -421,7 +423,8 @@ public:
         }
         panel->addView(strip);
         heading_ = makeMutedLabel("", 26);
-        heading_->setHeight(62);
+        heading_->setHeight(58);
+        heading_->setTextColor(nvgRGB(244, 246, 248));
         heading_->setVerticalAlign(brls::VerticalAlign::CENTER);
         panel->addView(heading_);
         body_ = new brls::Box(brls::Axis::COLUMN);
@@ -452,7 +455,10 @@ private:
         if (request_) request_->store(false);
         selected_ = index;
         body_->clearViews();
-        for (int i = 0; i < 4; ++i) setSidebarButtonActive(tabs_[i], i == index);
+        for (int i = 0; i < 4; ++i) {
+            setSidebarButtonActive(tabs_[i], i == index);
+            tabs_[i]->setBackgroundColor(i == index ? nvgRGB(43, 47, 57) : nvgRGB(21, 24, 31));
+        }
         const char* names[] = {"lunarnx/dashboard/home", "lunarnx/dashboard/friends",
             "lunarnx/dashboard/achievements", "lunarnx/dashboard/system"};
         heading_->setText(brls::getStr(names[index]));
@@ -463,6 +469,7 @@ private:
             scroll->setContentView(list);
             body_->addView(scroll);
             auto* state = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
+            state->setTextColor(nvgRGB(175, 185, 198));
             list->addView(state);
             request_ = std::make_shared<std::atomic<bool>>(true);
             auto request = request_;
@@ -474,15 +481,29 @@ private:
                     brls::sync([alive, request, list, state, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
                         if (!result.available || result.rows.empty()) {
-                            state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable"));
+                            state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
+                                (result.http_status > 0 ? " (" + std::to_string(result.http_status) + ")" : ""));
+                            state->setTextColor(nvgRGB(175, 185, 198));
                             return;
                         }
                         state->setVisibility(brls::Visibility::GONE);
                         for (const auto& value : result.rows) {
-                            auto* item = makeMutedLabel(value, 18);
-                            item->setSingleLine(true);
-                            item->setHeight(48);
+                            auto* item = new brls::Box(brls::Axis::COLUMN);
+                            item->setPadding(8, 12, 8, 12);
+                            item->setMarginBottom(5);
+                            item->setBackgroundColor(nvgRGB(35, 39, 48));
+                            auto* title = makeMutedLabel(value.name, 19);
+                            title->setTextColor(nvgRGB(244, 246, 248));
+                            title->setSingleLine(true);
+                            item->addView(title);
+                            if (!value.detail.empty()) {
+                                auto* detail = makeMutedLabel(value.detail, 15);
+                                detail->setTextColor(nvgRGB(175, 185, 198));
+                                detail->setSingleLine(true);
+                                item->addView(detail);
+                            }
                             item->setFocusable(true);
+                            item->setHideHighlightBackground(true);
                             list->addView(item);
                         }
                     });
@@ -492,7 +513,11 @@ private:
         }
         for (const auto& entry : index == 0 ? home : system) {
             auto* button = makeSidebarButton(entry.label, false, entry.icon);
-            button->setMarginBottom(4);
+            button->setTextColor(nvgRGB(244, 246, 248));
+            button->setBackgroundColor(nvgRGB(35, 39, 48));
+            button->setHideHighlightBackground(true);
+            button->setCornerRadius(5);
+            button->setMarginBottom(5);
             button->registerClickAction([action = entry.action](brls::View*) {
                 return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
             });
@@ -620,6 +645,7 @@ void MainActivity::refreshShelf() {
         if (game.title_id.empty()) continue;
         auto* tile = new brls::Box(brls::Axis::COLUMN);
         tile->setFocusable(true);
+        tile->setHideHighlightBackground(true);
         tile->setWidth(lead ? 168 : 104);
         tile->setHeight(lead ? 168 : 104);
         tile->setMarginRight(covers_.size() == 8 ? 0 : 18);
@@ -628,7 +654,7 @@ void MainActivity::refreshShelf() {
         auto* cover = new brls::Image();
         cover->setWidth(lead ? 168 : 104);
         cover->setHeight(lead ? 168 : 104);
-        cover->setScalingType(brls::ImageScalingType::FILL);
+        cover->setScalingType(brls::ImageScalingType::FIT);
         cover->setCornerRadius(5);
         cover->setImageFromRes("img/platform/xbox.png");
         tile->addView(cover);
@@ -640,19 +666,6 @@ void MainActivity::refreshShelf() {
             home_status_->setText("");
         });
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
-        if (lead) {
-            auto* label = makeMutedLabel(game.name, 17);
-            label->setSingleLine(true);
-            label->setTextColor(uiPalette().text);
-            label->setBackgroundColor(nvgRGBA(0, 0, 0, 194));
-            label->setWidth(168);
-            label->setHeight(34);
-            label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-            label->setVerticalAlign(brls::VerticalAlign::CENTER);
-            label->detach();
-            label->setDetachedPosition(0, 134);
-            tile->addView(label);
-        }
         tile->registerClickAction([this, game](brls::View*) {
             startCloudTitleStream(game);
             return true;
@@ -967,9 +980,10 @@ brls::View* MainActivity::createContentView() {
     installStateCallback();
 
     library_->setVisibility(brls::Visibility::GONE);
-    if (!ctrl_->getCloudTitles().empty() || ctrl_->restoreCloudTitlesFromCache())
-        refreshShelf();
-    else
+    if (!ctrl_->getCloudTitles().empty() || ctrl_->restoreCloudTitlesFromCache()) {
+        if (ctrl_->cloudArtworkRefreshNeeded()) refreshCurrentSource();
+        else refreshShelf();
+    } else
         refreshCurrentSource();
     return workspace;
 }

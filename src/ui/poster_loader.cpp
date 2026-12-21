@@ -209,7 +209,7 @@ std::string posterThumbnailUrl(const std::string& url, bool landscape = false) {
     }
     const char separator = url.find('?') == std::string::npos ? '?' : '&';
     if (landscape) return url + separator + "w=1280&h=720&mode=crop&q=83&format=jpg";
-    return url + separator + "w=240&h=240&mode=crop&q=80&format=jpg";
+    return url + separator + "w=240&q=80&format=jpg";
 }
 
 bool isBatchCurrent(PosterLoader::BatchId batch) {

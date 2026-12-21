@@ -25,7 +25,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     image->setHeight(cover_size);
     image->setCornerRadius(5);
     image->setBackgroundColor(palette.surface_alt);
-    image->setScalingType(brls::ImageScalingType::FILL);
+    image->setScalingType(brls::ImageScalingType::FIT);
     image->setImageFromRes("img/platform/xbox.png");
     addView(image);
 

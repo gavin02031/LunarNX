@@ -2,6 +2,14 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.4.1 (2026-12-20)
+
+- Prefer genuine square catalog artwork using asset dimensions, with aspect-preserving fallbacks when square art is unavailable.
+- Refresh legacy artwork metadata on startup and retain the cached library on network failure.
+- Rework the Guide with a dark neutral panel, centered tab icons, restrained accent indicators and structured achievement rows.
+- Use the Xbox PeopleHub social decorations request and show HTTP status when social access fails.
+- Preserve instant A-button game launch and show unobstructed Home artwork.
+
 ## 0.4.0 (2026-12-20)
 
 LunarNX's cloud dashboard update brings a unified Settings screen, a signed-in Xbox profile and expanded controller navigation to Nintendo Switch.

@@ -254,7 +254,7 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
     };
     std::string endpoint = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw";
     if (page == api::AccountPage::Friends) {
-        endpoint = "https://peoplehub.xboxlive.com/users/me/people/social/decoration/presencedetail";
+        endpoint = "https://peoplehub.xboxlive.com/users/me/people/social/decoration/preferredcolor,detail,multiplayersummary,presencedetail";
     } else if (page == api::AccountPage::Achievements) {
         const auto profile = fetch(endpoint, "2");
         if (profile.network_error || profile.status_code != 200 || cancel()) return {};
@@ -263,8 +263,13 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
     }
-    const auto response = fetch(endpoint, page == api::AccountPage::Friends ? "3" : "2");
-    if (response.network_error || response.status_code != 200 || cancel()) return {};
+    const auto response = fetch(endpoint, "2");
+    if (cancel()) return {};
+    if (response.network_error || response.status_code != 200) {
+        api::DashboardAccount result;
+        result.http_status = response.status_code;
+        return result;
+    }
     return api::parseDashboardAccount(page, response.body);
 }
 
@@ -561,6 +566,7 @@ bool StreamController::fetchCloudTitles(bool force_refresh) {
             return false;
         }
     }
+    cloud_artwork_refresh_needed_.store(false);
     saveCloudLibraryCache();
     return true;
 }
@@ -717,6 +723,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
         return false;
     }
 
+    const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr;
     auto library = parseCloudTitleArray(cJSON_GetObjectItem(root, "library"));
     auto recent = parseCloudTitleArray(cJSON_GetObjectItem(root, "recent"));
     auto newly = parseCloudTitleArray(cJSON_GetObjectItem(root, "new_titles"));
@@ -724,6 +731,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
     if (library.empty()) return false;
 
     std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
+    cloud_artwork_refresh_needed_.store(legacy_artwork);
     cloud_titles_ = std::move(library);
     recent_cloud_titles_ = std::move(recent);
     new_cloud_titles_ = std::move(newly);
@@ -754,6 +762,7 @@ void StreamController::saveCloudLibraryCache() const {
         std::chrono::duration_cast<std::chrono::milliseconds>(
             std::chrono::system_clock::now().time_since_epoch()).count());
     cJSON_AddNumberToObject(root, "cache_time_ms", now_ms);
+    cJSON_AddNumberToObject(root, "artwork_version", 1);
     cJSON_AddStringToObject(root, "locale", locale.c_str());
     cJSON* lib_arr = cJSON_CreateArray();
     cJSON* recent_arr = cJSON_CreateArray();
