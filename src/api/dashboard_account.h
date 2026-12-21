@@ -2,6 +2,7 @@
 
 #include <cJSON.h>
 #include <algorithm>
+#include <cctype>
 #include <memory>
 #include <string>
 #include <vector>
@@ -30,19 +31,34 @@ struct DashboardAccount {
 };
 
 inline std::string dashboardImageUrl(std::string url) {
+    if (url.rfind("//", 0) == 0) url = "https:" + url;
     if (url.rfind("http://", 0) == 0) url.replace(0, 7, "https://");
     if (url.rfind("https://", 0) != 0 || url.size() > 4096 ||
         url.find_first_of("\r\n\t ") != std::string::npos) return {};
     const auto end = url.find_first_of("/?#", 8);
-    const auto host = url.substr(8, end == std::string::npos ? end : end - 8);
+    auto host = url.substr(8, end == std::string::npos ? end : end - 8);
+    std::transform(host.begin(), host.end(), host.begin(), [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
     auto domain = [&host](const std::string& suffix) {
         return host == suffix || (host.size() > suffix.size() &&
             host.compare(host.size() - suffix.size(), suffix.size(), suffix) == 0 &&
             host[host.size() - suffix.size() - 1] == '.');
     };
     if (host.find_first_of("@:\\") != std::string::npos ||
-        !(domain("xboxlive.com") || domain("s-microsoft.com") || domain("xbox.com"))) return {};
+        !(domain("xboxlive.com") || domain("s-microsoft.com") || domain("xbox.com") || domain("xboxservices.com") || host == "store-images.microsoft.com")) return {};
     return url;
+}
+
+inline bool dashboardSupportedImage(const std::string& bytes) {
+    return (bytes.size() >= 3 && bytes.compare(0, 3, "\xff\xd8\xff", 3) == 0) ||
+           (bytes.size() >= 8 && bytes.compare(0, 8, "\x89PNG\r\n\x1a\n", 8) == 0);
+}
+
+inline std::string dashboardThumbnailUrl(const std::string& raw) {
+    const auto url = dashboardImageUrl(raw);
+    if (url.empty()) return {};
+    if (url.find("images-eds") == std::string::npos && url.find("images.xboxlive.com") == std::string::npos)
+        return url;
+    return url + (url.find('?') == std::string::npos ? "?" : "&") + "w=256&h=256&format=png";
 }
 
 inline bool dashboardXuid(const std::string& value) {
@@ -150,7 +166,7 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         cJSON_ArrayForEach(setting, settings) {
             const auto id = field(setting, "id");
             const auto value = field(setting, "value");
-            if (id == "GameDisplayPicRaw") out.picture = value;
+            if (id == "GameDisplayPicRaw" || (id == "GameDisplayPic" && out.picture.empty())) out.picture = value;
             else if (id == "Gamertag") out.gamertag = value;
             else if (id == "Gamerscore") out.gamerscore = value;
             else if (id == "AccountTier") out.account_tier = value;
@@ -170,7 +186,7 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 const auto id = field(setting, "id");
                 const auto value = field(setting, "value");
                 if (id == "Gamertag") row.name = value;
-                else if (id == "GameDisplayPicRaw") row.image = value;
+                else if (id == "GameDisplayPicRaw" || (id == "GameDisplayPic" && row.image.empty())) row.image = value;
                 else if (id == "Gamerscore") row.score = value;
             }
             if (!row.name.empty()) out.rows.push_back(std::move(row));
@@ -193,6 +209,8 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             const auto presence = field(entry, "presenceText");
             if (!presence.empty()) detail = presence;
             image = field(entry, "displayPicRaw");
+            if (image.empty()) image = field(entry, "displayPic");
+            if (image.empty()) image = field(entry, "gamerpic");
             score = field(entry, "gamerScore");
             const auto* numeric_score = cJSON_GetObjectItemCaseSensitive(entry, "gamerScore");
             if (score.empty() && cJSON_IsNumber(numeric_score) && numeric_score->valuedouble >= 0 &&
@@ -201,11 +219,14 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         } else {
             const cJSON* asset;
             cJSON_ArrayForEach(asset, cJSON_GetObjectItemCaseSensitive(entry, "mediaAssets")) {
-                if (field(asset, "type") == "Icon") {
-                    image = field(asset, "url");
-                    break;
-                }
+                const auto kind = field(asset, "type");
+                auto candidate = field(asset, "url");
+                if (candidate.empty()) candidate = field(asset, "uri");
+                if (dashboardImageUrl(candidate).empty()) continue;
+                if (kind == "Icon" || kind == "icon") { image = candidate; break; }
+                if (image.empty() && (kind == "Image" || kind == "Art")) image = candidate;
             }
+            if (image.empty()) image = field(entry, "imageUrl");
             const cJSON* reward;
             cJSON_ArrayForEach(reward, cJSON_GetObjectItemCaseSensitive(entry, "rewards")) {
                 if (field(reward, "type") != "Gamerscore") continue;

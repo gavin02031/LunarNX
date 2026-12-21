@@ -102,6 +102,15 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+    "owned_games": "Owned games",
+    "no_owned_games": "No direct licenses confirmed. Refresh the library or browse Cloud catalog.",
+    "access_direct": "Direct license",
+    "access_subscription": "Subscription",
+    "access_free": "Free access",
+    "access_entitled": "Entitled",
+    "access_unavailable": "Access required",
+    "access_unknown": "Access unknown",
+
     "play_later": "Play later",
     "catalog": "Cloud catalog",
     "play_later_added": "Added to Play later",

@@ -102,6 +102,15 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+    "owned_games": "擁有的遊戲",
+    "no_owned_games": "未確認直接授權。請重新整理遊戲庫或瀏覽雲端遊戲目錄。",
+    "access_direct": "直接授權",
+    "access_subscription": "訂閱",
+    "access_free": "免費存取",
+    "access_entitled": "已有權限",
+    "access_unavailable": "需要權限",
+    "access_unknown": "權限未知",
+
     "play_later": "稍後遊玩",
     "catalog": "雲端遊戲目錄",
     "play_later_added": "已新增至稍後遊玩",

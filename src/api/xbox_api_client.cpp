@@ -1021,15 +1021,15 @@ std::vector<CloudTitle> XboxApiClient::parseCloudTitleList(const std::string& bo
         if (cJSON_IsArray(root)) results = root;
     }
     if (results && cJSON_IsArray(results)) {
-        const int count = cJSON_GetArraySize(results);
-        for (int i = 0; i < count; ++i) {
-            cJSON* item = cJSON_GetArrayItem(results, i);
+        cJSON* item;
+        cJSON_ArrayForEach(item, results) {
             if (!item) continue;
             CloudTitle title;
             title.title_id = jsonString(item, "titleId");
             if (title.title_id.empty()) title.title_id = jsonString(item, "TitleId");
             cJSON* details = cJSON_GetObjectItem(item, "details");
             if (details && cJSON_IsObject(details)) {
+                title.access = classifyCloudAccess(details);
                 title.product_id = jsonString(details, "productId");
                 if (title.product_id.empty()) title.product_id = jsonString(details, "ProductId");
             }
@@ -1194,17 +1194,35 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
     std::sort(out.begin(), out.end(), [](const CloudTitle& a, const CloudTitle& b) {
         return a.name < b.name;
     });
-    // Dedupe by ProductTitle
+    // Dedupe by product identity, preserving distinct editions with the same name.
     std::vector<CloudTitle> deduped;
     deduped.reserve(out.size());
+    std::set<std::string> seen;
     for (auto& title : out) {
-        bool exists = false;
-        for (const auto& kept : deduped) {
-            if (kept.name == title.name) { exists = true; break; }
-        }
-        if (!exists) deduped.push_back(std::move(title));
+        const auto key = title.product_id.empty() ? title.title_id : title.product_id;
+        if (seen.insert(key).second) deduped.push_back(std::move(title));
     }
     return deduped;
+}
+
+std::vector<CloudTitle> XboxApiClient::hydrateVisibleCloudTitles(
+    const std::vector<CloudTitle>& titles, HttpClient::CancelCallback cancel) {
+    std::map<std::string, CloudTitle> source;
+    std::vector<std::string> ids;
+    for (const auto& item : titles) {
+        if (ids.size() >= 20) break;
+        if (item.product_id.size() != 12 || item.product_id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") != std::string::npos) continue;
+        if (source.emplace(normalizeProductId(item.product_id), item).second)
+            ids.push_back(normalizeProductId(item.product_id));
+    }
+    auto results = hydrateCatalogProducts(ids, source, cancel);
+    for (auto& item : results) {
+        const auto it = source.find(normalizeProductId(item.product_id));
+        if (it == source.end()) continue;
+        item.access = it->second.access;
+        item.is_recent = it->second.is_recent;
+    }
+    return results;
 }
 
 std::vector<CloudTitle> XboxApiClient::getRecentCloudTitles(HttpClient::CancelCallback cancel) {
@@ -1402,6 +1420,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
         }
     };
     for (const auto& title : recent_raw) append_hydrate_id(title.product_id);
+    for (const auto& title : v2_titles) if (title.access == CloudAccess::Direct) append_hydrate_id(title.product_id);
     for (const auto& id : new_ids) append_hydrate_id(id);
     for (const auto& id : product_ids) append_hydrate_id(id);
     if (product_ids.size() > hydrate_ids.size()) {
@@ -1435,6 +1454,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     auto merged = it->second;
                     if (merged.title_id.empty()) merged.title_id = title.title_id;
                     if (merged.name.empty()) merged.name = title.name;
+                    merged.access = title.access;
                     title = std::move(merged);
                 }
             } else if (!title.title_id.empty()) {
@@ -1443,6 +1463,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     auto merged = it->second;
                     if (merged.title_id.empty()) merged.title_id = title.title_id;
                     if (merged.name.empty()) merged.name = title.name;
+                    merged.access = title.access;
                     title = std::move(merged);
                 }
             }

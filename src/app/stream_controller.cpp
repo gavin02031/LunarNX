@@ -218,6 +218,9 @@ void StreamController::signOut() {
         std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
         mock_mode_ = false;
         consoles_.clear();
+        cloud_titles_.clear();
+        recent_cloud_titles_.clear();
+        new_cloud_titles_.clear();
         last_console_error_.clear();
         last_stream_error_.clear();
         session_id_.clear();
@@ -225,6 +228,8 @@ void StreamController::signOut() {
         input_router_.setOwner(input::StreamInputOwner::Game);
         guide_button_requested_ = false;
     }
+    std::remove(lunar::get_cloud_library_cache_path());
+    std::remove((std::string(lunar::get_cloud_library_cache_path()) + ".bak").c_str());
     std::remove(lunar::get_token_path());
     std::remove(lunar::get_xbox_console_cache_path());
     std::remove(lunar::get_xbox_ice_preferences_path());
@@ -653,6 +658,38 @@ bool StreamController::fetchCloudTitles(bool force_refresh) {
     return true;
 }
 
+std::vector<api::CloudTitle> StreamController::hydrateCloudPage(
+    const std::vector<api::CloudTitle>& titles, api::HttpClient::CancelCallback cancel) {
+    if (mock_mode_.load() || (cancel && cancel())) return {};
+    const auto locale = getPreferredGameLanguage();
+    api::HttpClient http;
+    api::XboxApiClient public_catalog(http, "", "", "");
+    public_catalog.setCatalogLanguage(locale);
+    auto result = public_catalog.hydrateVisibleCloudTitles(titles, cancel);
+    if (result.empty() || (cancel && cancel())) return {};
+    std::lock_guard<std::mutex> auth_lock(auth_operation_mutex_);
+    if (signing_out_.load() || (cancel && cancel()) || getPreferredGameLanguage() != locale) return {};
+    {
+        std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
+        for (auto& item : cloud_titles_) {
+            for (const auto& metadata : result) {
+                if (item.product_id != metadata.product_id) continue;
+                // Metadata only: never overwrite account access or launch IDs.
+                if (!metadata.name.empty()) item.name = metadata.name;
+                if (!metadata.image_url.empty()) item.image_url = metadata.image_url;
+                if (!metadata.hero_url.empty()) item.hero_url = metadata.hero_url;
+                if (!metadata.publisher.empty()) item.publisher = metadata.publisher;
+                if (!metadata.description.empty()) item.description = metadata.description;
+                if (!metadata.genre.empty()) item.genre = metadata.genre;
+                break;
+            }
+        }
+    }
+    // Page metadata stays in memory; the artwork cache persists separately.
+    // Do not renew the timestamp of account entitlement data on a metadata fetch.
+    return result;
+}
+
 std::vector<api::CloudTitle> StreamController::getCloudTitles() const {
     std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
     return cloud_titles_;
@@ -724,6 +761,7 @@ void appendCloudTitleJson(cJSON* arr, const api::CloudTitle& title) {
     cJSON_AddStringToObject(obj, "publisher", title.publisher.c_str());
     if (!title.description.empty()) cJSON_AddStringToObject(obj, "description", title.description.c_str());
     if (!title.genre.empty()) cJSON_AddStringToObject(obj, "genre", title.genre.c_str());
+    cJSON_AddNumberToObject(obj, "access", static_cast<int>(title.access));
     cJSON_AddBoolToObject(obj, "is_recent", title.is_recent);
     cJSON_AddItemToArray(arr, obj);
 }
@@ -733,8 +771,8 @@ std::vector<api::CloudTitle> parseCloudTitleArray(cJSON* arr) {
     if (!arr || !cJSON_IsArray(arr)) return out;
     const int n = cJSON_GetArraySize(arr);
     out.reserve(static_cast<size_t>(n));
-    for (int i = 0; i < n; ++i) {
-        cJSON* item = cJSON_GetArrayItem(arr, i);
+    cJSON* item;
+    cJSON_ArrayForEach(item, arr) {
         if (!item) continue;
         api::CloudTitle title;
         cJSON* v;
@@ -756,6 +794,8 @@ std::vector<api::CloudTitle> parseCloudTitleArray(cJSON* arr) {
             title.genre = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "is_recent")) && cJSON_IsBool(v))
             title.is_recent = cJSON_IsTrue(v);
+        if ((v = cJSON_GetObjectItem(item, "access")) && cJSON_IsNumber(v) && v->valueint >= 0 && v->valueint <= static_cast<int>(api::CloudAccess::Entitled))
+            title.access = static_cast<api::CloudAccess>(v->valueint);
         if (!title.title_id.empty()) out.push_back(std::move(title));
     }
     return out;
@@ -811,12 +851,23 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
         return false;
     }
 
-    const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr;
+    const auto* schema = cJSON_GetObjectItem(root, "access_version");
+    const auto* owner = cJSON_GetObjectItem(root, "account");
+    const auto account = getGamertag();
+    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 1 &&
+        cJSON_IsString(owner) && !account.empty() && account == owner->valuestring;
+    const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr || !access_valid || stale;
+    if (!access_valid && !allow_stale) { cJSON_Delete(root); return false; }
     auto library = parseCloudTitleArray(cJSON_GetObjectItem(root, "library"));
     auto recent = parseCloudTitleArray(cJSON_GetObjectItem(root, "recent"));
     auto newly = parseCloudTitleArray(cJSON_GetObjectItem(root, "new_titles"));
     cJSON_Delete(root);
     if (library.empty()) return false;
+    if (!access_valid) {
+        for (auto& title : library) { title.access = api::CloudAccess::Unknown; title.is_recent = false; }
+        recent.clear();
+        newly.clear();
+    }
 
     std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
     cloud_artwork_refresh_needed_.store(legacy_artwork);
@@ -851,6 +902,8 @@ void StreamController::saveCloudLibraryCache() const {
             std::chrono::system_clock::now().time_since_epoch()).count());
     cJSON_AddNumberToObject(root, "cache_time_ms", now_ms);
     cJSON_AddNumberToObject(root, "artwork_version", 1);
+    cJSON_AddNumberToObject(root, "access_version", 1);
+    cJSON_AddStringToObject(root, "account", getGamertag().c_str());
     cJSON_AddStringToObject(root, "locale", locale.c_str());
     cJSON* lib_arr = cJSON_CreateArray();
     cJSON* recent_arr = cJSON_CreateArray();

@@ -1,4 +1,5 @@
 #pragma once
+#include "cloud_access.h"
 
 #include "../common.h"
 #include "http_client.h"
@@ -35,6 +36,7 @@ struct CloudTitle {
     std::string hero_url;   // Landscape key art when supplied by the catalog
     std::string description; // Optional catalog metadata
     std::string genre;
+    CloudAccess access = CloudAccess::Unknown;
 };
 
 struct SessionConfig {
@@ -86,6 +88,8 @@ public:
         std::vector<CloudTitle>* recent_out = nullptr,
         std::vector<CloudTitle>* new_out = nullptr,
         HttpClient::CancelCallback cancel = {});
+    // Bounded public metadata lookup, no account tokens or entitlement changes.
+    std::vector<CloudTitle> hydrateVisibleCloudTitles(const std::vector<CloudTitle>& titles, HttpClient::CancelCallback cancel = {});
     // product ids from Game Pass "new" sigls feed
     std::vector<std::string> getNewCloudProductIds(HttpClient::CancelCallback cancel = {});
 

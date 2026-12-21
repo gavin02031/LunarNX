@@ -16,6 +16,7 @@ enum class CloudLibraryFilter {
     Favorites,
     PlayLater,
     Catalog,
+    Playable, // Home only: no ownership claim
 };
 
 enum class CloudLibrarySort {

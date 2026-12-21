@@ -14,6 +14,14 @@ std::string lower(std::string value) {
     return value;
 }
 
+std::string compact(std::string value) {
+    value = lower(std::move(value));
+    value.erase(std::remove_if(value.begin(), value.end(), [](unsigned char c) {
+        return c < 128 && !std::isalnum(c);
+    }), value.end());
+    return value;
+}
+
 std::string identity(const api::CloudTitle& title) {
     if (!title.product_id.empty()) return "p:" + lower(title.product_id);
     if (!title.title_id.empty()) return "t:" + lower(title.title_id);
@@ -77,6 +85,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         recent_rank.emplace(identity(recent[index]), index);
     }
     const std::string normalized_query = lower(query);
+    const std::string compact_query = compact(query);
 
     CloudLibraryViewModel result;
     result.items.reserve(std::min(library.size(), visible_limit));
@@ -88,14 +97,16 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         const bool is_recent = title.is_recent || recent_ids.count(id) != 0;
         const bool is_new = new_ids.count(id) != 0;
         const bool filter_match =
-            filter == CloudLibraryFilter::All || filter == CloudLibraryFilter::Catalog ||
+            (filter == CloudLibraryFilter::All && title.access == api::CloudAccess::Direct) ||
+            filter == CloudLibraryFilter::Catalog ||
+            (filter == CloudLibraryFilter::Playable && (is_recent || title.access == api::CloudAccess::Direct || title.access == api::CloudAccess::Subscription || title.access == api::CloudAccess::Free || title.access == api::CloudAccess::Entitled) && api::canAttemptCloudLaunch(title.access)) ||
             (filter == CloudLibraryFilter::Recent && is_recent) ||
             (filter == CloudLibraryFilter::New && is_new) ||
             (filter == CloudLibraryFilter::Favorites && favorites.count(cloudFavoriteKey(title)) != 0) ||
             (filter == CloudLibraryFilter::PlayLater && play_later.count(cloudFavoriteKey(title)) != 0);
         const bool query_match = normalized_query.empty() ||
             lower(title.name + " " + title.publisher + " " + title.genre).find(normalized_query) !=
-                std::string::npos;
+                std::string::npos || (!compact_query.empty() && compact(title.title_id).find(compact_query) != std::string::npos);
         if (!filter_match || !query_match) continue;
 
         auto item = title;

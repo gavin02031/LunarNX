@@ -83,6 +83,7 @@ private:
     size_t cloud_page_start_ = 0;
     size_t cloud_rendered_count_ = 0;
     PosterLoader::BatchId cloud_poster_batch_ = 0;
+    std::shared_ptr<std::atomic<bool>> page_request_;
     std::vector<std::vector<brls::View*>> cloud_navigation_rows_;
 
     int stream_width_ = 1280;

@@ -21,7 +21,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setFocusable(!title_.title_id.empty() || (catalog_mode && !officialStoreUrl(title_.product_id).empty()));
     setHideHighlightBackground(true);
 
-    auto* image = new brls::Image();
+    auto* image = image_ = new brls::Image();
     image->setWidth(cover_size);
     image->setHeight(cover_size);
     image->setCornerRadius(5);
@@ -43,7 +43,15 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     caption_->detach();
     caption_->setDetachedPosition(0, cover_size - 38);
     addView(caption_);
-    if (is_new && !title_.is_recent) {
+    if (catalog_mode) {
+        auto* badge = makeMutedLabel(brls::getStr(api::cloudAccessKey(title_.access)), 12);
+        badge->setTextColor(palette.text);
+        badge->setBackgroundColor(nvgRGBA(0,0,0,210));
+        badge->setHeight(22);
+        badge->detach();
+        badge->setDetachedPosition(5, 5);
+        addView(badge);
+    } else if (is_new && !title_.is_recent) {
         auto* badge = makeMutedLabel(brls::getStr("lunarnx/main/badge_new"), 13);
         badge->setTextColor(palette.text);
         badge->setBackgroundColor(palette.accent_soft);
@@ -62,6 +70,20 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
         return true;
     });
     updateChrome(false);
+}
+
+void CloudGameCard::applyMetadata(const api::CloudTitle& metadata, PosterLoader::BatchId batch) {
+    if (metadata.product_id != title_.product_id) return;
+    if (!metadata.name.empty()) { title_.name = metadata.name; caption_->setText(title_.name); }
+    if (!metadata.publisher.empty()) title_.publisher = metadata.publisher;
+    if (!metadata.hero_url.empty()) title_.hero_url = metadata.hero_url;
+    if (!metadata.description.empty()) title_.description = metadata.description;
+    if (!metadata.genre.empty()) title_.genre = metadata.genre;
+    if (!metadata.image_url.empty() && metadata.image_url != title_.image_url) {
+        title_.image_url = metadata.image_url;
+        PosterLoader::instance().load(image_, title_.image_url, batch);
+        // Don't mutate layout or focus while the page is being hydrated.
+    }
 }
 
 void CloudGameCard::onFocusGained() {

@@ -2,6 +2,7 @@
 #include "artwork_source.h"
 
 #include "../api/http_client.h"
+#include "../api/dashboard_account.h"
 #include "../common.h"
 #include "../diagnostics.h"
 #include "../platform/network_worker.h"
@@ -84,17 +85,7 @@ std::string cachedPosterPath(const std::string& url) {
 }
 
 bool hasImageSignature(const std::string& bytes) {
-    if (bytes.size() >= 3 &&
-        static_cast<unsigned char>(bytes[0]) == 0xff &&
-        static_cast<unsigned char>(bytes[1]) == 0xd8 &&
-        static_cast<unsigned char>(bytes[2]) == 0xff) return true;
-    static constexpr unsigned char png[] =
-        {0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a};
-    if (bytes.size() >= sizeof(png) &&
-        std::equal(std::begin(png), std::end(png),
-                   reinterpret_cast<const unsigned char*>(bytes.data()))) return true;
-    return bytes.size() >= 12 && bytes.compare(0, 4, "RIFF") == 0 &&
-           bytes.compare(8, 4, "WEBP") == 0;
+    return api::dashboardSupportedImage(bytes);
 }
 
 void ensurePosterCacheDirectory() {
@@ -205,7 +196,7 @@ void cachePosterLocked(const std::string& url,
 
 std::string posterThumbnailUrl(const std::string& url, bool landscape = false) {
     if (url.find("store-images.s-microsoft.com") == std::string::npos) {
-        return url;
+        return lunar::api::dashboardThumbnailUrl(url).empty() ? url : lunar::api::dashboardThumbnailUrl(url);
     }
     const char separator = url.find('?') == std::string::npos ? '?' : '&';
     if (landscape) return url + separator + "w=1280&h=720&mode=crop&q=83&format=jpg";
@@ -319,20 +310,23 @@ void runQueueWorker() {
                 }
                 lunar::api::HttpResponse resp{};
                 if (!download.empty() && !cancelled())
-                    resp = http.get(download, {{"Accept", "image/*"}}, cancelled);
+                    resp = http.getSensitive(download, "cover artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
+                if (!job.landscape && download != job.url && !cancelled() &&
+                    (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
+                    resp = http.getSensitive(job.url, "original artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
                 if (job.landscape && !job.fallback.empty() && !cancelled() &&
                     (resp.status_code != 200 || !hasImageSignature(resp.body) ||
                      resp.body.size() > kMaximumPosterBytes)) {
                     const auto fallback = posterThumbnailUrl(job.fallback, true);
                     if (fallback != download)
-                        resp = http.get(fallback, {{"Accept", "image/*"}}, cancelled);
+                        resp = http.getSensitive(fallback, "fallback artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
                 }
                 if (g_shutting_down.load() ||
                     lunar::platform::networkWorkersShuttingDown()) {
                     markWorkerIdle();
                     return;
                 }
-                if (resp.status_code != 200 || resp.body.empty()) {
+                if (resp.network_error || resp.status_code != 200 || resp.body.empty()) {
                     lunar::diagnosticLog("poster", "download fail seq=%u status=%d",
                                          seq, resp.status_code);
                     if (!runOnUiAndWait([image]() { image->ptrUnlock(); })) {
@@ -451,6 +445,13 @@ void PosterLoader::preview(brls::Image* view, const std::string& tile) {
 void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch,
                         bool landscape, const std::string& fallback) {
     if (!view || url.empty()) return;
+    std::shared_ptr<const std::string> cached;
+    {
+        std::lock_guard<std::mutex> lock(g_mutex);
+        if (!g_shutting_down.load() && batch != 0 && batch == g_batch)
+            cached = findCachedPosterLocked(posterThumbnailUrl(url, landscape));
+    }
+    if (cached) { replacePosterTexture(view, cached); return; }
     const uint32_t seq = ++g_seq;
     bool start_worker = false;
     {

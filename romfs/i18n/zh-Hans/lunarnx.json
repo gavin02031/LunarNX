@@ -102,6 +102,15 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+    "owned_games": "拥有的游戏",
+    "no_owned_games": "未确认直接授权。请刷新游戏库或浏览云游戏目录。",
+    "access_direct": "直接授权",
+    "access_subscription": "订阅",
+    "access_free": "免费访问",
+    "access_entitled": "已有权限",
+    "access_unavailable": "需要权限",
+    "access_unknown": "权限未知",
+
     "play_later": "稍后游玩",
     "catalog": "云游戏目录",
     "play_later_added": "已添加到稍后游玩",

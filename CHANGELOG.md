@@ -2,6 +2,18 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.1 (2026-12-21)
+
+- Split Owned games (conservative direct-license inference from account entitlement metadata) from the full cloud catalog; label subscription, free, unknown and unavailable access rather than guessing purchase status.
+- Retain every service-returned catalog title, including inaccessible ones; prioritize direct licenses during metadata hydration and resolve missing artwork/names for visible pages in cancellable bounded requests.
+- Search raw title IDs with normalized punctuation and spacing, so unhydrated catalog titles remain discoverable.
+- Persist account-scoped entitlement cache, invalidate legacy access data and clear cached account data on sign-out.
+- Restore Home focus enlargement with fixed layout slots and draw-only animation; use actual recent and available titles rather than unowned catalog entries.
+- Improve account image URL/field parsing, retry failed focused artwork, load the first 24 rows, request JPEG/PNG with bounded downloads, and independently load the profile picture.
+- Fix false gamerpic load success and avoid redundant cached artwork download jobs.
+- Remember library sort and cover density; use recoverable atomic saves for Favorites and Play later.
+- Correct release ZIP folder names, linearize large catalog iteration/deduplication, and preserve the existing launch and streaming path.
+
 ## 0.8.0 (2026-12-20)
 
 - Add Play later as a persistent local collection alongside Favorites, with contextual actions.

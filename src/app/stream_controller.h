@@ -59,6 +59,7 @@ public:
     bool cloudArtworkRefreshNeeded() const { return cloud_artwork_refresh_needed_.load(); }
     bool loadConsoleCache();
     bool fetchCloudTitles(bool force_refresh = false);
+    std::vector<api::CloudTitle> hydrateCloudPage(const std::vector<api::CloudTitle>& titles, api::HttpClient::CancelCallback cancel);
     std::vector<api::CloudTitle> getCloudTitles() const;          // full library
     std::vector<api::CloudTitle> getRecentCloudTitles() const;    // recent subset
     std::vector<api::CloudTitle> getNewCloudTitles() const;       // newly added

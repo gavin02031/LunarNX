@@ -163,7 +163,7 @@ jobs:
           python3 tests/platform_settings_scope_test.py
           g++ -std=c++17 -Ilib tests/dashboard_account_test.cpp lib/cJSON.c -o /tmp/dashboard-account-test
           /tmp/dashboard-account-test
-          g++ -std=c++17 -Ilib tests/cloud_library_model_test.cpp src/ui/cloud_library_model.cpp -o /tmp/cloud-library-model-test
+          g++ -std=c++17 -Ilib tests/cloud_library_model_test.cpp src/ui/cloud_library_model.cpp lib/cJSON.c -o /tmp/cloud-library-model-test
           /tmp/cloud-library-model-test
           g++ -std=c++17 -Ilib tests/catalog_artwork_test.cpp lib/cJSON.c -o /tmp/catalog-artwork-test
           /tmp/catalog-artwork-test
@@ -208,12 +208,14 @@ jobs:
 
       - name: Prepare release assets
         shell: bash
+        env:
+          APP_VERSION: ${{ needs.build-switch.outputs.app_version }}
         run: |
           set -euo pipefail
 
           release_root="$RUNNER_TEMP/release"
           package_dir="$release_root/LunarNX"
-          package_root="$release_root/LunarNX-0.3.0"
+          package_root="$release_root/LunarNX-$APP_VERSION"
           test -f "$package_dir/LunarNX.nro"
           test -f "$package_dir/LICENSE"
           test -f "$package_dir/THIRD_PARTY_NOTICES.md"
@@ -223,7 +225,7 @@ jobs:
           cp "$package_root/LunarNX.nro" "$release_root/LunarNX.nro"
           (
             cd "$release_root"
-            zip -qr "LunarNX.zip" "LunarNX-0.3.0"
+            zip -qr "LunarNX.zip" "LunarNX-$APP_VERSION"
             sha256sum \
               "LunarNX.nro" \
               "LunarNX.zip" > SHA256SUMS

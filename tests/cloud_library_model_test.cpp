@@ -16,6 +16,7 @@ CloudTitle title(const char* id, const char* name, const char* publisher) {
     value.product_id = id;
     value.name = name;
     value.publisher = publisher;
+    value.access = lunar::api::CloudAccess::Direct;
     return value;
 }
 
@@ -95,6 +96,32 @@ int main() {
     auto filter = CloudLibraryFilter::All;
     for (int i = 0; i < 6; ++i) filter = lunar::ui::nextCloudLibraryFilter(filter);
     assert(filter == CloudLibraryFilter::All);
+
+    auto access_library = library;
+    access_library[1].access = lunar::api::CloudAccess::Subscription;
+    access_library[2].access = lunar::api::CloudAccess::Unavailable;
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::All,
+        CloudLibrarySort::Title, 20).total_matches == 1);
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Catalog,
+        CloudLibrarySort::Title, 20).total_matches == 3);
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Playable,
+        CloudLibrarySort::Title, 20).total_matches == 2);
+    access_library[1].title_id = "FORZAHORIZON5";
+    access_library[1].name = "FORZAHORIZON5";
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "Forza Horizon 5", CloudLibraryFilter::Catalog,
+        CloudLibrarySort::Title, 20).total_matches == 1);
+    auto check = [](const char* json, lunar::api::CloudAccess expected) {
+        auto* details = cJSON_Parse(json);
+        assert(lunar::api::classifyCloudAccess(details) == expected);
+        cJSON_Delete(details);
+    };
+    using Access = lunar::api::CloudAccess;
+    check(R"({"hasEntitlement":true,"userSubscriptions":[],"userPrograms":[],"isFreeInStore":false})", Access::Direct);
+    check(R"({"hasEntitlement":true,"userSubscriptions":["XGPULTIMATE"],"userPrograms":["GPULTIMATE"],"isFreeInStore":false})", Access::Subscription);
+    check(R"({"hasEntitlement":true,"userSubscriptions":[],"userPrograms":["F2P"],"isFreeInStore":true})", Access::Free);
+    check(R"({"hasEntitlement":false})", Access::Unavailable);
+    check(R"({"hasEntitlement":true})", Access::Entitled);
+    check(R"({})", Access::Unknown);
 
     std::cout << "cloud library model tests passed\n";
     return 0;

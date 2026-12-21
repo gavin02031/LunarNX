@@ -31,6 +31,8 @@ int main() {
            basic.rows[0].score == "3240" && basic.rows[0].detail.empty());
     assert(dashboardImageUrl("http://images-eds.xboxlive.com/a") == "https://images-eds.xboxlive.com/a");
     assert(dashboardImageUrl("https://xboxlive.com.evil.test/a").empty());
+    assert(dashboardImageUrl("//images-eds.xboxlive.com/a") == "https://images-eds.xboxlive.com/a");
+    assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a?foo=1").find("&w=256") != std::string::npos);
     assert(dashboardImageUrl("https://evil.test@xboxlive.com/a").empty());
     auto artwork = parseDashboardAccount(AccountPage::Achievements,
         R"({"achievements":[{"name":"Launch","mediaAssets":[{"type":"Icon","url":"https://images-eds.xboxlive.com/a"}],"rewards":[{"type":"Gamerscore","value":"10"}]}]})");
