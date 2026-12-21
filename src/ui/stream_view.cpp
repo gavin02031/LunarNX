@@ -140,6 +140,9 @@ StreamView::StreamView(std::shared_ptr<app::IStreamRuntime> runtime, brls::Box* 
 
 StreamView::~StreamView() {
     alive_->store(false);
+    capture_hint_ = nullptr;
+    setCaptureShortcutEnabled(false);
+    if (capture_hook_registered_) appletUnhook(&capture_hook_);
     terminal_stop_->store(true);
     lifecycle_generation_->invalidate();
     runtime_->setVideoPresentationSuspended(false);
@@ -158,11 +161,40 @@ StreamView::~StreamView() {
     }
 }
 
+// libnx delivers the short-press notification through the normal applet loop.
+void StreamView::onAppletHook(AppletHookType type, void* param) {
+    if (type != AppletHookType_OnCaptureButtonShortPressed) return;
+    auto* self = static_cast<StreamView*>(param);
+    auto alive = self->alive_;
+    brls::sync([self, alive]() {
+        if (!alive->load() || !self->capture_shortcut_enabled_ ||
+            self->child_activity_visible_ || self->backgrounded_.load() ||
+            self->foreground_recovery_running_.load() ||
+            self->exit_pending_.load() || self->terminal_stop_->load()) return;
+        self->setQuickMenuVisible(!self->quick_menu_visible_);
+    });
+}
+
+void StreamView::setCaptureShortcutEnabled(bool enabled) {
+    if (enabled && (!capture_hook_registered_ || !quick_menu_ ||
+        terminal_stop_->load() || child_activity_visible_ || backgrounded_.load() ||
+        foreground_recovery_running_.load())) return;
+    if (capture_shortcut_enabled_ != enabled) {
+        const Result rc = appletSetRequiresCaptureButtonShortPressedMessage(enabled);
+        if (R_SUCCEEDED(rc)) capture_shortcut_enabled_ = enabled;
+        else lunar::diagnosticLog("stream-view", "Capture shortcut request failed: 0x%x",
+                                  static_cast<unsigned>(rc));
+    }
+    if (capture_hint_) capture_hint_->setText(brls::getStr(capture_shortcut_enabled_
+        ? "lunarnx/stream/menu_capture_hint" : "lunarnx/stream/menu_close_hint"));
+}
+
 void StreamView::handleWindowFocusChanged(bool focused) {
     lunar::diagnosticLog("stream-view", "window focus changed focused=%s",
                          focused ? "true" : "false");
     if (!focused) {
         backgrounded_ = true;
+        setCaptureShortcutEnabled(false);
         updateInputOwnership();
         return;
     }
@@ -189,6 +221,7 @@ void StreamView::handleWindowFocusChanged(bool focused) {
                 if (!alive->load() || cancelled()) return;
                 foreground_recovery_running_ = false;
                 if (recovered) {
+                    setCaptureShortcutEnabled(true);
                     updateInputOwnership();
                     brls::Application::notify(
                         brls::getStr("lunarnx/stream/resumed"));
@@ -307,10 +340,9 @@ brls::View* StreamView::createContentView() {
 
     // The menu remains detached and hidden until the button chord is pressed.
     quick_menu_ = new GuidePanel();
-    quick_menu_->setWidth(386);
+    quick_menu_->setWidth(514);
     quick_menu_->setHeight(676);
-    quick_menu_->setPadding(18, 18, 18, 18);
-    quick_menu_->setBackgroundColor(nvgRGBA(32, 32, 32, 248));
+    quick_menu_->setPadding(22, 24, 18, 24);
     quick_menu_->setBorderThickness(1);
     quick_menu_->setBorderColor(p.border);
     quick_menu_->setCornerRadius(8);
@@ -326,29 +358,49 @@ brls::View* StreamView::createContentView() {
 
     quick_menu_->addView(makeGuideHeader(brls::getStr("lunarnx/dashboard/guide")));
 
-    auto* menu_hint = new brls::Label();
-    menu_hint->setText(brls::getStr("lunarnx/stream/menu_hint"));
-    menu_hint->setFontSize(16);
-    menu_hint->setIsWrapping(true);
-    menu_hint->setTextColor(p.text_muted);
-    menu_hint->setHeight(44);
-    quick_menu_->addView(menu_hint);
+    auto* session_label = makeMutedLabel(brls::getStr("lunarnx/stream/menu_session"), 16);
+    session_label->setHeight(26);
+    quick_menu_->addView(session_label);
 
-    resume_button_ = makeSidebarButton("", false, UiIcon::Resume);
-    resume_button_->setHeight(52);
-    resume_button_->setMarginBottom(4);
-    resume_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
-    resume_button_->setText(brls::getStr("lunarnx/stream/menu_resume"));
+    auto guide_button = [](const char* key, UiIcon icon, bool primary = false) {
+        auto* button = makeSidebarButton(brls::getStr(key), primary, icon);
+        button->setHeight(58);
+        button->setMarginBottom(5);
+        if (!primary) button->setBackgroundColor(nvgRGBA(255, 255, 255, 12));
+        return button;
+    };
+
+    resume_button_ = guide_button("lunarnx/stream/menu_resume", UiIcon::Resume, true);
     resume_button_->registerClickAction([this](brls::View*) -> bool {
         setQuickMenuVisible(false);
         return true;
     });
     quick_menu_->addView(resume_button_);
 
-    performance_button_ = makeSidebarButton("", false, UiIcon::Info);
-    performance_button_->setHeight(52);
-    performance_button_->setMarginBottom(4);
-    performance_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
+    auto* platform_button = guide_button("lunarnx/stream/menu_xbox_button", UiIcon::Console);
+    platform_button->registerClickAction([this](brls::View*) -> bool {
+        setQuickMenuVisible(false);
+        runtime_->requestPlatformHomeButton();
+        return true;
+    });
+    quick_menu_->addView(platform_button);
+    if (auto xbox = std::dynamic_pointer_cast<app::StreamController>(runtime_)) {
+        auto* social = guide_button("lunarnx/dashboard/social_guide", UiIcon::People);
+        social->registerClickAction([this,xbox](brls::View*) {
+            child_activity_visible_=true;
+            runtime_->setVideoPresentationSuspended(true);
+            setQuickMenuVisible(false);
+            brls::Application::pushActivity(makeInGameAccountGuide(xbox),brls::TransitionAnimation::NONE);
+            return true;
+        });
+        quick_menu_->addView(social);
+    }
+
+    auto* controls_label = makeMutedLabel(brls::getStr("lunarnx/stream/menu_controls"), 16);
+    controls_label->setHeight(26);
+    controls_label->setMarginTop(10);
+    quick_menu_->addView(controls_label);
+    performance_button_ = guide_button("lunarnx/stream/menu_show_performance", UiIcon::Info);
     performance_button_->registerClickAction([this](brls::View*) -> bool {
         performance_visible_ = !performance_visible_;
         updatePerformanceVisibility();
@@ -356,12 +408,7 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(performance_button_);
 
-    auto* settings_button = makeSidebarButton("", false, UiIcon::Settings);
-    settings_button->setHeight(52);
-    settings_button->setMarginBottom(4);
-    settings_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
-    settings_button->setText(
-        brls::getStr("lunarnx/stream/menu_stream_settings"));
+    auto* settings_button = guide_button("lunarnx/stream/menu_stream_settings", UiIcon::Settings);
     settings_button->registerClickAction([this](brls::View*) -> bool {
         child_activity_visible_ = true;
         runtime_->setVideoPresentationSuspended(true);
@@ -374,11 +421,7 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(settings_button);
 
-    auto* mapping_button = makeSidebarButton("", false, UiIcon::Controller);
-    mapping_button->setHeight(52);
-    mapping_button->setMarginBottom(4);
-    mapping_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
-    mapping_button->setText(brls::getStr("lunarnx/stream/menu_button_mapping"));
+    auto* mapping_button = guide_button("lunarnx/stream/menu_button_mapping", UiIcon::Controller);
     mapping_button->registerClickAction([this](brls::View*) -> bool {
         child_activity_visible_ = true;
         runtime_->setVideoPresentationSuspended(true);
@@ -390,39 +433,11 @@ brls::View* StreamView::createContentView() {
     });
     quick_menu_->addView(mapping_button);
 
-    auto* platform_button = makeSidebarButton("", false, UiIcon::Console);
-    platform_button->setHeight(52);
-    platform_button->setMarginBottom(4);
-    platform_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
-    platform_button->setText(brls::getStr(
-            "lunarnx/stream/menu_xbox_button"));
-    platform_button->registerClickAction([this](brls::View*) -> bool {
-        setQuickMenuVisible(false);
-        runtime_->requestPlatformHomeButton();
-        return true;
-    });
-    quick_menu_->addView(platform_button);
-    if (auto xbox = std::dynamic_pointer_cast<app::StreamController>(runtime_)) {
-        auto* social = makeSidebarButton(brls::getStr("lunarnx/dashboard/social_guide"),false,UiIcon::People);
-        social->setHeight(48); social->setMarginBottom(4);
-        social->registerClickAction([this,xbox](brls::View*) {
-            child_activity_visible_=true;
-            runtime_->setVideoPresentationSuspended(true);
-            setQuickMenuVisible(false);
-            brls::Application::pushActivity(makeInGameAccountGuide(xbox),brls::TransitionAnimation::NONE);
-            return true;
-        });
-        quick_menu_->addView(social);
-    }
-
     auto* spacer = new brls::Box(brls::Axis::COLUMN);
     spacer->setGrow(1.0f);
     quick_menu_->addView(spacer);
 
-    disconnect_button_ = makeSidebarButton("", false, UiIcon::SignOut);
-    disconnect_button_->setHeight(52);
-    disconnect_button_->setMarginBottom(4);
-    disconnect_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
+    disconnect_button_ = guide_button("lunarnx/stream/menu_disconnect", UiIcon::SignOut);
     disconnect_button_->setTextColor(p.error);
     disconnect_button_->registerClickAction([this](brls::View*) -> bool {
         handleQuickDisconnect();
@@ -431,13 +446,18 @@ brls::View* StreamView::createContentView() {
     quick_menu_->addView(disconnect_button_);
 
     auto* close_hint = new brls::Label();
+    capture_hint_ = close_hint;
     close_hint->setText(brls::getStr("lunarnx/stream/menu_close_hint"));
     close_hint->setFontSize(16);
     close_hint->setTextColor(p.text_muted);
     close_hint->setHeight(36);
+    close_hint->setSingleLine(true);
     close_hint->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     quick_menu_->addView(close_hint);
     root->addView(quick_menu_);
+    appletHook(&capture_hook_, &StreamView::onAppletHook, this);
+    capture_hook_registered_ = true;
+    setCaptureShortcutEnabled(true);
     updatePerformanceVisibility();
 
     // Exit confirmation — absolutely positioned at center
@@ -576,6 +596,7 @@ void StreamView::showStoppingOverlay() {
 }
 
 void StreamView::stopAndReturn() {
+    setCaptureShortcutEnabled(false);
     if (child_activity_visible_) {
         if (!deferred_stop_.exchange(true)) {
             lunar::diagnosticLog(
@@ -668,6 +689,7 @@ void StreamView::updateInputOwnership() {
 }
 
 void StreamView::onPause() {
+    setCaptureShortcutEnabled(false);
     if (child_activity_visible_) {
         runtime_->setVideoPresentationSuspended(true);
         updateInputOwnership();
@@ -685,6 +707,7 @@ void StreamView::onResume() {
         });
         return;
     }
+    setCaptureShortcutEnabled(true);
     if (content_root_) brls::Application::giveFocus(content_root_);
 }
 

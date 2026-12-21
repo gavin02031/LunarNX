@@ -1929,17 +1929,14 @@ void MainActivity::refreshShelf() {
         if (std::none_of(ordered.begin(),ordered.end(),[&](const auto& old){return cloudFavoriteKey(old)==cloudFavoriteKey(item);})) ordered.push_back(item);
     }
     games.items = std::move(ordered);
-    home_status_->setText(games.items.empty() ? brls::getStr("lunarnx/main/no_cloud_found") :
-        brls::getStr("lunarnx/dashboard/home_hint"));
+    home_status_->setText(games.items.empty() ? brls::getStr("lunarnx/main/no_cloud_found") : "");
+    home_status_->setVisibility(games.items.empty() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     bool lead = true;
     for (const auto& game : games.items) {
         if (game.title_id.empty()) continue;
         auto* tile = new HomeGameTile(lead);
         auto* cover = tile->cover();
         covers_.push_back(cover);
-        tile->getFocusEvent()->subscribe([this, name = game.name](brls::View*) {
-            home_status_->setText(name);
-        });
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
         tile->registerClickAction([this, game](brls::View*) {
             startCloudTitleStream(game);
@@ -2038,7 +2035,7 @@ brls::View* MainActivity::createContentView() {
     gamer_tag_->setSingleLine(true);
     gamer_tag_->setFontSize(18);
     bar->addView(gamer_tag_);
-    auto quick = [this, bar](UiIcon icon, const std::string& text, std::function<void()> fn) {
+    auto quick = [bar](UiIcon icon, std::function<void()> fn) {
         auto* button = makeSidebarButton("", false, icon);
         button->setWidth(46);
         button->setHeight(46);
@@ -2047,21 +2044,15 @@ brls::View* MainActivity::createContentView() {
         button->setHighlightCornerRadius(23);
         button->setMarginRight(13);
         button->setBackgroundColor(nvgRGBA(0, 0, 0, 146));
-        button->getFocusEvent()->subscribe([this, text](brls::View*) {
-            home_status_->setText(text);
-        });
-        button->getFocusLostEvent()->subscribe([this](brls::View*) {
-            home_status_->setText("");
-        });
         button->registerClickAction([fn](brls::View*) { fn(); return true; });
         bar->addView(button);
         return button;
     };
-    quick(UiIcon::Library, brls::getStr("lunarnx/dashboard/browse"), [this] { browse(CloudLibraryFilter::All); });
-    quick(UiIcon::Cloud, brls::getStr("lunarnx/dashboard/catalog"), [this] { openCatalog(); });
-    home_button_ = quick(UiIcon::Controller, brls::getStr("lunarnx/dashboard/guide"), [this] { openGuide(); });
-    quick(UiIcon::Search, brls::getStr("lunarnx/dashboard/search"), [this] { browse(CloudLibraryFilter::Catalog, true); });
-    quick(UiIcon::Settings, brls::getStr("lunarnx/common/settings"), [this] { openDashboardSettings(); });
+    quick(UiIcon::Library, [this] { browse(CloudLibraryFilter::All); });
+    quick(UiIcon::Cloud, [this] { openCatalog(); });
+    home_button_ = quick(UiIcon::Controller, [this] { openGuide(); });
+    quick(UiIcon::Search, [this] { browse(CloudLibraryFilter::Catalog, true); });
+    quick(UiIcon::Settings, [this] { openDashboardSettings(); });
     auto* spacer = new brls::Box(brls::Axis::ROW);
     spacer->setGrow(1);
     bar->addView(spacer);
@@ -2081,6 +2072,7 @@ brls::View* MainActivity::createContentView() {
     home_status_->setCornerRadius(8);
     home_status_->setMarginBottom(14);
     home_status_->setHeight(40);
+    home_status_->setVisibility(brls::Visibility::GONE);
     home_status_->setVerticalAlign(brls::VerticalAlign::CENTER);
     home_status_->setSingleLine(true);
     home_status_->setTextColor(p.text);
@@ -2451,6 +2443,7 @@ void MainActivity::refreshCurrentSource() {
         fetching_cloud_->load() ? "true" : "false");
     if (!ctrl_->hasCredentials()) {
         home_status_->setText(brls::getStr("lunarnx/main/sign_in_cloud"));
+        home_status_->setVisibility(brls::Visibility::VISIBLE);
         return;
     }
     if (fetching_cloud_->exchange(true)) return;
@@ -2461,6 +2454,7 @@ void MainActivity::refreshCurrentSource() {
     covers_.clear();
     shelf_->clearViews();
     home_status_->setText(brls::getStr("lunarnx/main/loading_cloud"));
+    home_status_->setVisibility(brls::Visibility::VISIBLE);
     setFetchControlsEnabled(false);
     setListLoading(
         ctrl_->hasCloudAccess()
@@ -2519,6 +2513,7 @@ void MainActivity::refreshCurrentSource() {
 void MainActivity::setConsoleListMessage(const std::string& message) {
     if (!console_list_) return;
     home_status_->setText(message);
+    home_status_->setVisibility(brls::Visibility::VISIBLE);
     console_list_->setVisibility(brls::Visibility::VISIBLE);
     PosterLoader::instance().beginBatch();
     prepareConsoleListForReplacement(

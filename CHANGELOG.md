@@ -2,6 +2,12 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.7 (2026-12-21)
+
+- Refresh the in-game Guide with a wider themed panel, prominent Resume action, grouped game and stream controls, and correctly aligned icons.
+- Use the native applet Capture short-press notification to toggle the local Guide during active streaming where supported. Restore normal Capture behavior on pause, focus loss and exit; keep L + Minus and the edge swipe as fallbacks.
+- Remove the floating title strip above the Home covers during normal navigation while retaining loading, empty-library and error messages.
+
 ## 0.8.6 (2026-12-21)
 
 - Redesign Guide Home with a featured recent game, compact navigation and a bottom grid for groups, catalog, settings and search.

@@ -98,6 +98,31 @@ def main():
                     "menu_disconnect_confirm"):
             require(f'"{key}"' in text, f"missing localized stream key: {key}")
 
+    # Native applet notification, not privileged capture HID or gamepad polling.
+    require("AppletHookType_OnCaptureButtonShortPressed" in view and
+            "appletSetRequiresCaptureButtonShortPressedMessage(enabled)" in view and
+            "R_SUCCEEDED(rc)" in view and "appletUnhook(&capture_hook_)" in view,
+            "Capture shortcut must use a scoped applet notification")
+    hook = view[view.index("void StreamView::onAppletHook"):
+                view.index("void StreamView::setCaptureShortcutEnabled")]
+    require("self->setQuickMenuVisible(!self->quick_menu_visible_)" in hook and
+            "self->terminal_stop_->load()" in hook and
+            "self->child_activity_visible_" in hook and "alive->load()" in hook,
+            "Capture must toggle the same input-owned Guide with lifecycle guards")
+    for lifecycle in ("~StreamView()", "onPause()", "stopAndReturn()"):
+        require("setCaptureShortcutEnabled(false)" in
+                view[view.index("StreamView::" + lifecycle):].split("\n}", 1)[0],
+                f"Capture must be restored in {lifecycle}")
+    require('makeSidebarButton("", false' not in view,
+            "text rows must not be created in icon-only mode")
+    home = Path("src/ui/main_activity.cpp").read_text()
+    require("home_status_->setVisibility(games.items.empty()" in home and
+            "home_status_->setText(name)" not in home,
+            "Home must suppress the focused-game title strip but retain empty-state messages")
+    for text in (zh, en):
+        for key in ("menu_capture_hint", "menu_session", "menu_controls"):
+            require(f'"{key}"' in text, f"missing localized Guide key: {key}")
+
     print("stream quick menu tests passed")
 
 

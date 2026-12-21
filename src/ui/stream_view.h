@@ -1,6 +1,7 @@
 #pragma once
 #ifdef __SWITCH__
 #include <borealis.hpp>
+#include <switch.h>
 #include "../app/stream_runtime.h"
 #include "../common/operation_generation.h"
 #include <thread>
@@ -31,6 +32,10 @@ private:
     brls::Box* artwork_ = nullptr;
     brls::Box* content_root_ = nullptr;
     brls::Box* quick_menu_ = nullptr;
+    brls::Label* capture_hint_ = nullptr;
+    AppletHookCookie capture_hook_{};
+    bool capture_hook_registered_ = false;
+    bool capture_shortcut_enabled_ = false;
     brls::Button* performance_button_ = nullptr;
     brls::Button* resume_button_ = nullptr;
     brls::Button* disconnect_button_ = nullptr;
@@ -53,6 +58,8 @@ private:
     std::atomic<bool> disconnect_armed_{false};
     float swipe_start_x_ = 0.0f;
 
+    static void onAppletHook(AppletHookType type, void* param);
+    void setCaptureShortcutEnabled(bool enabled);
     void runLoop();
     void setQuickMenuVisible(bool visible);
     void updateInputOwnership();
