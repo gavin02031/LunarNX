@@ -6,6 +6,11 @@
 #include "ui_style.h"
 #include "../common.h"
 #include "../diagnostics.h"
+#include "../api/http_client.h"
+#include "../platform/network_worker.h"
+#include <atomic>
+#include <chrono>
+#include <sys/stat.h>
 
 #include <cJSON.h>
 
@@ -19,6 +24,59 @@
 
 namespace lunar::ui {
 namespace {
+
+// Explicit diagnostics only: no startup requests, credentials or stream changes.
+class ConnectionCheckActivity final : public brls::Activity {
+public:
+    ~ConnectionCheckActivity() { alive_->store(false); }
+    brls::View* createContentView() override {
+        auto* page = new brls::Box(brls::Axis::COLUMN);
+        page->setPadding(24, 52, 24, 52);
+        auto* explanation = makeMutedLabel(brls::getStr("lunarnx/settings/check_explanation"), 20);
+        explanation->setIsWrapping(true); explanation->setHeight(80);
+        page->addView(explanation);
+        struct stat info {};
+        auto* cache = makeMutedLabel(stat(lunar::get_cloud_library_cache_path(), &info) == 0
+            ? brls::getStr("lunarnx/settings/cache_size", static_cast<unsigned long long>(info.st_size / 1024))
+            : brls::getStr("lunarnx/settings/cache_missing"), 20);
+        cache->setHeight(48); page->addView(cache);
+        auto* result = makeMutedLabel(brls::getStr("lunarnx/settings/check_ready"), 22);
+        result->setHeight(100); result->setIsWrapping(true); page->addView(result);
+        auto* run = makeSidebarButton(brls::getStr("lunarnx/settings/check_run"), false, UiIcon::Cloud);
+        run->setHeight(64); page->addView(run);
+        run->registerClickAction([this, result](brls::View*) {
+            if (busy_) return true;
+            busy_ = true;
+            result->setText(brls::getStr("lunarnx/settings/check_running"));
+            auto alive = alive_;
+            if (!lunar::platform::startNetworkWorker("connection-check", [this, alive, result] {
+                api::HttpClient http;
+                auto start = std::chrono::steady_clock::now();
+                auto response = http.getSensitive("https://catalog.gamepass.com/", "https://catalog.gamepass.com/", {},
+                    [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); }, 65536);
+                auto elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - start).count();
+                brls::sync([this, alive, result, code = response.status_code, elapsed] {
+                    if (!alive->load()) return;
+                    busy_ = false;
+                    result->setText(code > 0
+                        ? brls::getStr("lunarnx/settings/check_response", code, elapsed)
+                        : brls::getStr("lunarnx/settings/check_failed"));
+                });
+            })) {
+                busy_ = false;
+                result->setText(brls::getStr("lunarnx/settings/check_failed"));
+            }
+            return true;
+        });
+        page->registerAction(brls::getStr("lunarnx/settings/back_action"),
+            brls::ControllerButton::BUTTON_B, [](brls::View*) { return brls::Application::popActivity(); });
+        return makeAppFrame(brls::getStr("lunarnx/settings/connection_check"), page);
+    }
+private:
+    std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
+    bool busy_ = false;
+};
 
 struct RegionOption {
     const char* label_key;
@@ -609,6 +667,15 @@ brls::View* StreamSettingsActivity::createContentView() {
                                      : "(native)");
         });
     cloud_card->addView(region);
+    if (scope_ == StreamSettingsScope::Dashboard) {
+        auto* check = new brls::DetailCell();
+        check->setText(brls::getStr("lunarnx/settings/connection_check"));
+        check->registerClickAction([](brls::View*) {
+            brls::Application::pushActivity(new ConnectionCheckActivity());
+            return true;
+        });
+        cloud_card->addView(check);
+    }
     section(brls::getStr("lunarnx/settings/region_section"),
             brls::getStr("lunarnx/settings/region_section_detail"),
             UiIcon::Cloud, cloud_card);

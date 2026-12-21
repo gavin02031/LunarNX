@@ -102,6 +102,18 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+    "play_later": "Play later",
+    "catalog": "Cloud catalog",
+    "play_later_added": "Added to Play later",
+    "play_later_removed": "Removed from Play later",
+    "play_later_add": "Add to Play later",
+    "play_later_remove": "Remove from Play later",
+    "catalog_access": "Cloud catalog listing. Access depends on your account, region and device.",
+    "catalog_no_description": "No description was supplied by the catalog.",
+    "store_link": "Xbox Store",
+    "store_scan": "Scan with your phone to view the official product page.",
+    "page_range": "{0}–{1} of {2}",
+
   "default_preview": "Contours",
   "aurora": "Aurora · animated",
   "dusk": "Dusk",
@@ -255,6 +267,16 @@
   "retry_detail": "{0}\nPress Play to retry."
  },
  "settings": {
+    "connection_check": "Connection & cache",
+    "check_explanation": "Checks HTTPS reachability to the catalog, not game-stream latency or account access. No credentials are sent.",
+    "cache_size": "Library cache: {0} KiB",
+    "cache_missing": "No library cache found.",
+    "check_ready": "Ready to check",
+    "check_run": "Run connection check",
+    "check_running": "Checking catalog endpoint…",
+    "check_response": "Catalog endpoint responded: HTTP {0} in {1} ms.",
+    "check_failed": "No HTTP response received. Check your connection and try again.",
+
   "back_action": "Back",
   "title": "Settings",
   "intro_title": "Tune LunarNX for your next session",

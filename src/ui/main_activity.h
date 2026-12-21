@@ -55,6 +55,16 @@ private:
     brls::Button* cloud_new_tab_ = nullptr;
     brls::Button* favorites_tab_ = nullptr;
     std::set<std::string> favorites_;
+    std::set<std::string> play_later_;
+    std::vector<api::CloudTitle> session_recents_;
+    bool recent_dirty_ = false;
+    brls::Button* play_later_tab_ = nullptr;
+    brls::Button* catalog_tab_ = nullptr;
+    brls::Button* selectedCloudTab() const;
+    std::vector<api::CloudTitle> effectiveRecentTitles() const;
+    void togglePlayLater(const api::CloudTitle& title);
+    void openGameDetails(const api::CloudTitle& title);
+    void openCatalog();
     void toggleFavorite(const api::CloudTitle& title);
     brls::Button* apps_tab_ = nullptr;
     brls::Button* density_tab_ = nullptr;

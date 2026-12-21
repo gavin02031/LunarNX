@@ -70,6 +70,32 @@ int main() {
     assert(recent_order.items[0].title_id == "2");
     assert(recent_order.items[1].title_id == "3");
 
+    auto later = buildCloudLibraryViewModel(
+        library, recent, newly_added, "", CloudLibraryFilter::PlayLater,
+        CloudLibrarySort::Title, 20, {}, {lunar::ui::cloudFavoriteKey(library[0])});
+    assert(later.total_matches == 1 && later.items[0].title_id == "3");
+    auto catalog = buildCloudLibraryViewModel(
+        library, recent, newly_added, "", CloudLibraryFilter::Catalog,
+        CloudLibrarySort::Title, 20);
+    assert(catalog.total_matches == library.size());
+    auto genres = library;
+    genres[0].genre = "Shooter";
+    assert(buildCloudLibraryViewModel(genres, {}, {}, "shooter", CloudLibraryFilter::Catalog,
+        CloudLibrarySort::Title, 20).total_matches == 1);
+    std::vector<CloudTitle> session;
+    lunar::ui::promoteRecentTitle(session, library[2]);
+    lunar::ui::promoteRecentTitle(session, library[0]);
+    lunar::ui::promoteRecentTitle(session, library[2]);
+    assert(session.size() == 2 && session.front().title_id == "2");
+    const auto merged = lunar::ui::mergeRecentTitles(session, library);
+    assert(merged.size() == 3 && merged.front().title_id == "2");
+    assert(!lunar::ui::officialStoreUrl("9NBLGGH4R315").empty());
+    assert(lunar::ui::officialStoreUrl("https://evil.example").empty());
+    assert(lunar::ui::officialStoreUrl("9NBL/GH4R315").empty());
+    auto filter = CloudLibraryFilter::All;
+    for (int i = 0; i < 6; ++i) filter = lunar::ui::nextCloudLibraryFilter(filter);
+    assert(filter == CloudLibraryFilter::All);
+
     std::cout << "cloud library model tests passed\n";
     return 0;
 }

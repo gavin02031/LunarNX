@@ -102,6 +102,18 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+    "play_later": "稍后游玩",
+    "catalog": "云游戏目录",
+    "play_later_added": "已添加到稍后游玩",
+    "play_later_removed": "已从稍后游玩移除",
+    "play_later_add": "添加到稍后游玩",
+    "play_later_remove": "从稍后游玩移除",
+    "catalog_access": "云游戏目录条目。访问权限取决于账号、地区和设备。",
+    "catalog_no_description": "目录未提供介绍。",
+    "store_link": "Xbox 商店",
+    "store_scan": "使用手机扫描以查看官方产品页面。",
+    "page_range": "{0}–{1} / {2}",
+
   "default_preview": "等高线",
   "aurora": "极光 · 动态",
   "dusk": "暮色",
@@ -255,6 +267,16 @@
   "retry_detail": "{0}\n按“开始游戏”重试。"
  },
  "settings": {
+    "connection_check": "连接与缓存",
+    "check_explanation": "检查目录 HTTPS 连通性，不测量游戏串流延迟或账号权限。不发送凭据。",
+    "cache_size": "游戏库缓存：{0} KiB",
+    "cache_missing": "未找到游戏库缓存。",
+    "check_ready": "准备检查",
+    "check_run": "运行连接检查",
+    "check_running": "正在检查目录服务…",
+    "check_response": "目录服务响应：HTTP {0}，耗时 {1} ms。",
+    "check_failed": "未收到 HTTP 响应。检查网络后重试。",
+
   "back_action": "返回",
   "title": "设置",
   "intro_title": "调整 LunarNX 的下次使用体验",

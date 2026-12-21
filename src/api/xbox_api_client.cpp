@@ -1156,6 +1156,12 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
                 title.product_id = normalizeProductId(child->string);
                 title.name = jsonString(child, "ProductTitle");
                 title.publisher = jsonString(child, "PublisherName");
+                title.description = jsonString(child, "ShortDescription");
+                if (title.description.empty()) title.description = jsonString(child, "ProductDescription");
+                if (title.description.size() > 2048) title.description.clear();
+                title.genre = jsonString(child, "Category");
+                if (title.genre.empty()) title.genre = jsonString(child, "Genre");
+                if (title.genre.size() > 100) title.genre.clear();
                 title.title_id = jsonString(child, "titleId");
                 if (title.title_id.empty()) title.title_id = jsonString(child, "XCloudTitleId");
 

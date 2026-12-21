@@ -2,6 +2,7 @@
 #include "cloud_game_card.h"
 
 #include "ui_style.h"
+#include "cloud_library_model.h"
 
 #include <utility>
 
@@ -9,7 +10,7 @@ namespace lunar::ui {
 
 CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
                              PosterLoader::BatchId poster_batch,
-                             SelectHandler on_select, int cover_size)
+                             SelectHandler on_select, int cover_size, bool catalog_mode)
     : brls::Box(brls::Axis::COLUMN), title_(std::move(title)) {
     const auto& palette = uiPalette();
     setWidth(cover_size);
@@ -17,7 +18,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setMarginRight(14);
     setCornerRadius(5);
     setHighlightCornerRadius(6);
-    setFocusable(!title_.title_id.empty());
+    setFocusable(!title_.title_id.empty() || (catalog_mode && !officialStoreUrl(title_.product_id).empty()));
     setHideHighlightBackground(true);
 
     auto* image = new brls::Image();

@@ -14,6 +14,8 @@ enum class CloudLibraryFilter {
     Recent,
     New,
     Favorites,
+    PlayLater,
+    Catalog,
 };
 
 enum class CloudLibrarySort {
@@ -34,8 +36,12 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::string& query,
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
-    size_t visible_limit, const std::set<std::string>& favorites = {});
+    size_t visible_limit, const std::set<std::string>& favorites = {},
+    const std::set<std::string>& play_later = {});
 
+std::string officialStoreUrl(const std::string& product_id);
+void promoteRecentTitle(std::vector<api::CloudTitle>& recent, const api::CloudTitle& title);
+std::vector<api::CloudTitle> mergeRecentTitles(const std::vector<api::CloudTitle>& local, const std::vector<api::CloudTitle>& service);
 std::string cloudFavoriteKey(const api::CloudTitle& title);
 
 const char* cloudLibraryFilterKey(CloudLibraryFilter filter);

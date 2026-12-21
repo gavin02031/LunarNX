@@ -35,6 +35,33 @@ std::string cloudFavoriteKey(const api::CloudTitle& title) {
     return key;
 }
 
+std::string officialStoreUrl(const std::string& product_id) {
+    if (product_id.size() != 12 || product_id.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz") != std::string::npos)
+        return {};
+    return "https://www.xbox.com/games/store/" + product_id;
+}
+
+void promoteRecentTitle(std::vector<api::CloudTitle>& recent, const api::CloudTitle& title) {
+    if (title.title_id.empty()) return;
+    const auto id = identity(title);
+    recent.erase(std::remove_if(recent.begin(), recent.end(), [&](const auto& item) {
+        return identity(item) == id || item.title_id == title.title_id;
+    }), recent.end());
+    auto item = title;
+    item.is_recent = true;
+    recent.insert(recent.begin(), std::move(item));
+    if (recent.size() > 32) recent.resize(32);
+}
+
+std::vector<api::CloudTitle> mergeRecentTitles(const std::vector<api::CloudTitle>& local,
+                                              const std::vector<api::CloudTitle>& service) {
+    auto result = local;
+    std::set<std::string> seen;
+    for (const auto& item : local) seen.insert(identity(item));
+    for (const auto& item : service) if (seen.insert(identity(item)).second) result.push_back(item);
+    return result;
+}
+
 CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::vector<api::CloudTitle>& library,
     const std::vector<api::CloudTitle>& recent,
@@ -42,7 +69,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::string& query,
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
-    size_t visible_limit, const std::set<std::string>& favorites) {
+    size_t visible_limit, const std::set<std::string>& favorites, const std::set<std::string>& play_later) {
     const auto recent_ids = identities(recent);
     const auto new_ids = identities(newly_added);
     std::unordered_map<std::string, size_t> recent_rank;
@@ -61,12 +88,13 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         const bool is_recent = title.is_recent || recent_ids.count(id) != 0;
         const bool is_new = new_ids.count(id) != 0;
         const bool filter_match =
-            filter == CloudLibraryFilter::All ||
+            filter == CloudLibraryFilter::All || filter == CloudLibraryFilter::Catalog ||
             (filter == CloudLibraryFilter::Recent && is_recent) ||
             (filter == CloudLibraryFilter::New && is_new) ||
-            (filter == CloudLibraryFilter::Favorites && favorites.count(cloudFavoriteKey(title)) != 0);
+            (filter == CloudLibraryFilter::Favorites && favorites.count(cloudFavoriteKey(title)) != 0) ||
+            (filter == CloudLibraryFilter::PlayLater && play_later.count(cloudFavoriteKey(title)) != 0);
         const bool query_match = normalized_query.empty() ||
-            lower(title.name + " " + title.publisher).find(normalized_query) !=
+            lower(title.name + " " + title.publisher + " " + title.genre).find(normalized_query) !=
                 std::string::npos;
         if (!filter_match || !query_match) continue;
 
@@ -120,6 +148,8 @@ const char* cloudLibraryFilterKey(CloudLibraryFilter filter) {
         case CloudLibraryFilter::Recent: return "lunarnx/main/filter_recent";
         case CloudLibraryFilter::New: return "lunarnx/main/filter_new";
         case CloudLibraryFilter::Favorites: return "lunarnx/dashboard/favorites";
+        case CloudLibraryFilter::PlayLater: return "lunarnx/dashboard/play_later";
+        case CloudLibraryFilter::Catalog: return "lunarnx/dashboard/catalog";
         case CloudLibraryFilter::All:
         default: return "lunarnx/main/filter_all";
     }
@@ -139,7 +169,9 @@ CloudLibraryFilter nextCloudLibraryFilter(CloudLibraryFilter filter) {
         case CloudLibraryFilter::All: return CloudLibraryFilter::Recent;
         case CloudLibraryFilter::Recent: return CloudLibraryFilter::New;
         case CloudLibraryFilter::New: return CloudLibraryFilter::Favorites;
-        case CloudLibraryFilter::Favorites:
+        case CloudLibraryFilter::Favorites: return CloudLibraryFilter::PlayLater;
+        case CloudLibraryFilter::PlayLater: return CloudLibraryFilter::Catalog;
+        case CloudLibraryFilter::Catalog:
         default: return CloudLibraryFilter::All;
     }
 }

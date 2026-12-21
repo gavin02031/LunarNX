@@ -33,6 +33,8 @@ struct CloudTitle {
     std::string publisher;
     bool is_recent = false;
     std::string hero_url;   // Landscape key art when supplied by the catalog
+    std::string description; // Optional catalog metadata
+    std::string genre;
 };
 
 struct SessionConfig {

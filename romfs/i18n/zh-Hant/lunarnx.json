@@ -102,6 +102,18 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+    "play_later": "稍後遊玩",
+    "catalog": "雲端遊戲目錄",
+    "play_later_added": "已新增至稍後遊玩",
+    "play_later_removed": "已從稍後遊玩移除",
+    "play_later_add": "新增至稍後遊玩",
+    "play_later_remove": "從稍後遊玩移除",
+    "catalog_access": "雲端遊戲目錄項目。存取權限取決於帳號、地區及裝置。",
+    "catalog_no_description": "目錄未提供介紹。",
+    "store_link": "Xbox 商店",
+    "store_scan": "使用手機掃描以查看官方產品頁面。",
+    "page_range": "{0}–{1} / {2}",
+
   "default_preview": "等高線",
   "aurora": "極光 · 動態",
   "dusk": "暮色",
@@ -255,6 +267,16 @@
   "retry_detail": "{0}\n按「開始遊戲」重試。"
  },
  "settings": {
+    "connection_check": "連線與快取",
+    "check_explanation": "檢查目錄 HTTPS 連通性，不測量遊戲串流延遲或帳號權限。不傳送憑證。",
+    "cache_size": "遊戲庫快取：{0} KiB",
+    "cache_missing": "未找到遊戲庫快取。",
+    "check_ready": "準備檢查",
+    "check_run": "執行連線檢查",
+    "check_running": "正在檢查目錄服務…",
+    "check_response": "目錄服務回應：HTTP {0}，耗時 {1} ms。",
+    "check_failed": "未收到 HTTP 回應。檢查網路後重試。",
+
   "back_action": "返回",
   "title": "設定",
   "intro_title": "調整 LunarNX 的下次使用體驗",

@@ -2,6 +2,15 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.0 (2026-12-20)
+
+- Add Play later as a persistent local collection alongside Favorites, with contextual actions.
+- Add a dedicated cloud catalog and game detail pages with metadata when supplied, official Xbox Store QR handoff and direct Play actions where available. No inferred ownership or pricing.
+- Improve library categories, page ranges, genre search and controller focus routing.
+- Promote successfully connected games into session recents on Home and Guide without resizing the recovered shelf.
+- Add an on-demand catalog HTTPS connection check and library cache size in dashboard settings; no startup network changes.
+- Preserve the Guide, profile, personalization and streaming pipeline.
+
 ## 0.7.4 (2026-12-20)
 
 - Match the accepted Guide dock geometry and palette in conversation views; compact chat bubbles, timestamps, reply area and a Y shortcut to the latest loaded message.
