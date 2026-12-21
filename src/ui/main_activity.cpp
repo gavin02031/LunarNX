@@ -380,9 +380,164 @@ private:
     std::vector<DashboardEntry> entries_;
 };
 
+// Account artwork requests share the bounded poster cache; a Guide never
+// invalidates the Home batch, and detached images stay locked until completion.
+brls::Box* makeAccountRow(const api::DashboardAccountRow& value, bool friend_row,
+                           bool request_art) {
+    auto* item = new brls::Box(brls::Axis::ROW);
+    item->setPadding(8, 12, 8, 12);
+    item->setHeight(76);
+    item->setCornerRadius(6);
+    item->setMarginBottom(7);
+    item->setBackgroundColor(uiPalette().card);
+    item->setAlignItems(brls::AlignItems::CENTER);
+    auto* image = new brls::Image();
+    image->setWidth(54);
+    image->setHeight(54);
+    image->setCornerRadius(friend_row ? 27 : 5);
+    image->setMarginRight(12);
+    image->setScalingType(brls::ImageScalingType::FIT);
+    image->setBackgroundColor(uiPalette().surface_alt);
+    image->setImageFromRes("img/platform/xbox.png");
+    const auto url = api::dashboardImageUrl(value.image);
+    if (!url.empty() && request_art) {
+        auto& posters = PosterLoader::instance();
+        posters.preview(image, url);
+        posters.load(image, url, posters.currentBatch());
+    }
+    item->addView(image);
+    auto* info = new brls::Box(brls::Axis::COLUMN);
+    info->setGrow(1);
+    info->setWidth(0);
+    auto* title = makeMutedLabel(value.name, 19);
+    title->setTextColor(uiPalette().text);
+    title->setSingleLine(true);
+    title->setHeight(26);
+    info->addView(title);
+    auto* detail = makeMutedLabel(value.detail.empty() && friend_row
+        ? brls::getStr("lunarnx/dashboard/presence_unknown") : value.detail, 15);
+    detail->setTextColor(friend_row && value.online ? uiPalette().success : uiPalette().text_muted);
+    detail->setSingleLine(true);
+    detail->setHeight(23);
+    info->addView(detail);
+    item->addView(info);
+    if (friend_row && !value.score.empty()) {
+        auto* score = makeMutedLabel(value.score + " G", 15);
+        score->setWidth(84);
+        score->setSingleLine(true);
+        score->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+        item->addView(score);
+    }
+    item->setFocusable(true);
+    item->setHideHighlightBackground(true);
+    return item;
+}
+
+class ProfileActivity final : public brls::Activity {
+public:
+    ProfileActivity(std::shared_ptr<app::StreamController> ctrl,
+                    api::DashboardAccount profile,
+                    std::shared_ptr<const std::string> gamerpic)
+        : ctrl_(std::move(ctrl)), profile_(std::move(profile)), gamerpic_(std::move(gamerpic)) {}
+    ~ProfileActivity() { alive_->store(false); }
+    brls::View* createContentView() override {
+        auto* page = new brls::Box(brls::Axis::ROW);
+        page->setPadding(20, 52, 32, 52);
+        auto* identity = new brls::Box(brls::Axis::COLUMN);
+        identity->setWidth(330);
+        identity->setMarginRight(24);
+        identity->setPadding(24, 24, 24, 24);
+        identity->setBackgroundColor(uiPalette().surface);
+        identity->setCornerRadius(10);
+        auto* avatar = new brls::Image();
+        avatar->setWidth(144);
+        avatar->setHeight(144);
+        avatar->setCornerRadius(72);
+        avatar->setScalingType(brls::ImageScalingType::FILL);
+        avatar->setBackgroundColor(uiPalette().surface_alt);
+        avatar->setImageFromRes("img/platform/xbox.png");
+        if (gamerpic_) {
+            avatar->setFreeTexture(false);
+            avatar->setImageFromMem(reinterpret_cast<const unsigned char*>(gamerpic_->data()),
+                                    static_cast<int>(gamerpic_->size()));
+            avatar->setFreeTexture(true);
+        }
+        identity->addView(avatar);
+        auto* name = makeMutedLabel(ctrl_->getGamertag(), 29);
+        name->setMarginTop(18);
+        name->setHeight(44);
+        name->setSingleLine(true);
+        name->setTextColor(uiPalette().text);
+        identity->addView(name);
+        auto* score = makeMutedLabel("", 32);
+        score->setHeight(56);
+        score->setTextColor(uiPalette().accent);
+        identity->addView(makeMutedLabel(brls::getStr("lunarnx/dashboard/gamerscore"), 17));
+        identity->addView(score);
+        auto* tier = makeMutedLabel("", 18);
+        tier->setHeight(36);
+        identity->addView(tier);
+        auto* back = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::Home);
+        back->setHeight(48);
+        back->setMarginTop(18);
+        back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
+        identity->addView(back);
+        auto apply = [name, score, tier](const api::DashboardAccount& profile) {
+            if (!profile.gamertag.empty()) name->setText(profile.gamertag);
+            score->setText(profile.gamerscore.empty() ? "—" : profile.gamerscore + " G");
+            tier->setText(profile.account_tier);
+        };
+        apply(profile_);
+        page->addView(identity);
+        auto* pane = new brls::Box(brls::Axis::COLUMN);
+        pane->setGrow(1);
+        pane->setWidth(0);
+        auto* title = makeMutedLabel(brls::getStr("lunarnx/dashboard/achievements"), 27);
+        title->setHeight(48);
+        title->setTextColor(uiPalette().text);
+        pane->addView(title);
+        auto* scroll = new brls::ScrollingFrame();
+        scroll->setGrow(1);
+        auto* list = new brls::Box(brls::Axis::COLUMN);
+        scroll->setContentView(list);
+        pane->addView(scroll);
+        auto* state = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
+        list->addView(state);
+        page->addView(pane);
+        auto alive = alive_;
+        if (!lunar::platform::startNetworkWorker("profile-page", [alive, ctrl = ctrl_, apply, list, state] {
+            auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
+            auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
+            auto achievements = ctrl->fetchDashboardAccount(api::AccountPage::Achievements, cancel);
+            brls::sync([alive, apply, list, state, profile = std::move(profile), achievements = std::move(achievements)] {
+                if (!alive->load()) return;
+                if (profile.available) apply(profile);
+                if (!achievements.available || achievements.rows.empty()) {
+                    state->setText(brls::getStr(achievements.available ? "lunarnx/dashboard/empty" : "lunarnx/dashboard/unavailable"));
+                    return;
+                }
+                state->setVisibility(brls::Visibility::GONE);
+                size_t count = 0;
+                for (const auto& row : achievements.rows)
+                    list->addView(makeAccountRow(row, false, count++ < 12));
+            });
+        })) state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+        page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
+                             [](brls::View*) { return brls::Application::popActivity(); });
+        return makeAppFrame(brls::getStr("lunarnx/dashboard/profile"), page);
+    }
+private:
+    std::shared_ptr<app::StreamController> ctrl_;
+    api::DashboardAccount profile_;
+    std::shared_ptr<const std::string> gamerpic_;
+    std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
+};
+
 class Guide final : public brls::Activity {
 public:
     std::string account;
+    std::string gamerscore;
+    std::function<void()> open_profile;
     std::shared_ptr<const std::string> gamerpic;
     std::shared_ptr<app::StreamController> controller;
     std::vector<DashboardEntry> home, recent, system;
@@ -411,11 +566,23 @@ public:
             image->setFreeTexture(true);
         }
         profile->addView(image);
-        auto* name = makeMutedLabel(account, 24);
-        name->setTextColor(nvgRGB(244, 246, 248));
+        auto* identity = new brls::Box(brls::Axis::COLUMN);
+        identity->setGrow(1);
+        identity->setWidth(0);
+        auto* name = makeMutedLabel(account, 23);
+        name->setTextColor(uiPalette().text);
         name->setSingleLine(true);
-        name->setGrow(1);
-        profile->addView(name);
+        name->setHeight(31);
+        identity->addView(name);
+        auto* score = makeMutedLabel(gamerscore.empty() ? brls::getStr("lunarnx/dashboard/profile") : gamerscore + " G", 15);
+        score->setHeight(22);
+        identity->addView(score);
+        profile->addView(identity);
+        profile->setFocusable(true);
+        profile->setHideHighlightBackground(true);
+        profile->registerClickAction([action = open_profile](brls::View*) {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+        });
         panel->addView(profile);
         auto* strip = new brls::Box(brls::Axis::ROW);
         const UiIcon icons[] = {UiIcon::Home, UiIcon::People, UiIcon::Trophy, UiIcon::Settings};
@@ -435,6 +602,10 @@ public:
             strip->addView(tab);
         }
         panel->addView(strip);
+        panel->setDefaultFocusedIndex(1);
+        profile->setCustomNavigationRoute(brls::FocusDirection::DOWN, tabs_[0]);
+        for (auto* tab : tabs_)
+            tab->setCustomNavigationRoute(brls::FocusDirection::UP, profile);
         heading_ = makeMutedLabel("", 26);
         heading_->setHeight(53);
         heading_->setTextColor(nvgRGB(244, 246, 248));
@@ -505,7 +676,7 @@ private:
                 [alive, request, index, ctrl = controller, list, state] {
                     auto result = ctrl->fetchDashboardAccount(index == 1 ? api::AccountPage::Friends :
                         api::AccountPage::Achievements, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); });
-                    brls::sync([alive, request, list, state, result = std::move(result)] {
+                    brls::sync([alive, request, list, state, index, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
                         if (!result.available || result.rows.empty()) {
                             state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
@@ -514,29 +685,9 @@ private:
                             return;
                         }
                         state->setVisibility(brls::Visibility::GONE);
-                        for (const auto& value : result.rows) {
-                            auto* item = new brls::Box(brls::Axis::COLUMN);
-                            item->setPadding(8, 12, 8, 12);
-                            item->setHeight(68);
-                            item->setCornerRadius(5);
-                            item->setMarginBottom(5);
-                            item->setBackgroundColor(nvgRGB(20, 25, 33));
-                            auto* title = makeMutedLabel(value.name, 19);
-                            title->setTextColor(nvgRGB(244, 246, 248));
-                            title->setSingleLine(true);
-                            title->setHeight(25);
-                            item->addView(title);
-                            if (!value.detail.empty()) {
-                                auto* detail = makeMutedLabel(value.detail, 15);
-                                detail->setTextColor(nvgRGB(175, 185, 198));
-                                detail->setSingleLine(true);
-                                detail->setHeight(23);
-                                item->addView(detail);
-                            }
-                            item->setFocusable(true);
-                            item->setHideHighlightBackground(true);
-                            list->addView(item);
-                        }
+                        size_t count = 0;
+                        for (const auto& value : result.rows)
+                            list->addView(makeAccountRow(value, index == 1, count++ < 12));
                     });
                 });
             if (!started) state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
@@ -653,6 +804,8 @@ void MainActivity::openGuide() {
     guide->account = ctrl_->getGamertag();
     if (guide->account.empty()) guide->account = "Xbox";
     guide->controller = ctrl_;
+    guide->gamerscore = profile_.gamerscore;
+    guide->open_profile = [this] { openProfile(); };
     guide->gamerpic = gamerpic_;
     guide->home = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
@@ -665,11 +818,16 @@ void MainActivity::openGuide() {
         if (guide->recent.size() == 3) break;
     }
     guide->system = {
+        {brls::getStr("lunarnx/dashboard/profile"), UiIcon::Account, [this] { openProfile(); }},
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Controller, [this] { openAppearance(); }},
         {brls::getStr("lunarnx/common/sign_out"), UiIcon::SignOut, [this] { confirmSignOut(); }}
     };
-    brls::Application::pushActivity(guide, brls::TransitionAnimation::NONE);
+    brls::Application::pushActivity(guide);
+}
+
+void MainActivity::openProfile() {
+    brls::Application::pushActivity(new ProfileActivity(ctrl_, profile_, gamerpic_));
 }
 
 void MainActivity::browse(CloudLibraryFilter filter, bool search) {
@@ -713,14 +871,14 @@ void MainActivity::refreshShelf() {
         auto* tile = new brls::Box(brls::Axis::COLUMN);
         tile->setFocusable(true);
         tile->setHideHighlightBackground(true);
-        tile->setWidth(lead ? 168 : 104);
-        tile->setHeight(lead ? 168 : 104);
-        tile->setMarginRight(covers_.size() == 8 ? 0 : 18);
+        tile->setWidth(lead ? 168 : 108);
+        tile->setHeight(lead ? 168 : 108);
+        tile->setMarginRight(covers_.size() == 8 ? 0 : 14);
         tile->setCornerRadius(6);
         tile->setBackgroundColor(uiPalette().surface);
         auto* cover = new brls::Image();
-        cover->setWidth(lead ? 168 : 104);
-        cover->setHeight(lead ? 168 : 104);
+        cover->setWidth(lead ? 168 : 108);
+        cover->setHeight(lead ? 168 : 108);
         cover->setScalingType(brls::ImageScalingType::FIT);
         cover->setCornerRadius(5);
         cover->setImageFromRes("img/platform/xbox.png");
@@ -728,9 +886,6 @@ void MainActivity::refreshShelf() {
         covers_.push_back(cover);
         tile->getFocusEvent()->subscribe([this, name = game.name](brls::View*) {
             home_status_->setText(name);
-        });
-        tile->getFocusLostEvent()->subscribe([this](brls::View*) {
-            home_status_->setText("");
         });
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
         tile->registerClickAction([this, game](brls::View*) {
@@ -820,6 +975,9 @@ brls::View* MainActivity::createContentView() {
     avatar->setCornerRadius(21);
     avatar->setBackgroundColor(p.accent_soft);
     avatar->setScalingType(brls::ImageScalingType::FILL);
+    avatar->setFocusable(true);
+    avatar->setHideHighlightBackground(true);
+    avatar->registerClickAction([this](brls::View*) { openProfile(); return true; });
     bar->addView(avatar);
     gamer_tag_ = new brls::Label();
     gamer_tag_->setWidth(378);
@@ -1071,15 +1229,17 @@ void MainActivity::refreshGamerpic() {
         auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
         const auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
         std::shared_ptr<const std::string> bytes;
-        if (!cancel() && profile.picture.rfind("https://", 0) == 0) {
+        const auto picture = api::dashboardImageUrl(profile.picture);
+        if (!cancel() && !picture.empty()) {
             api::HttpClient images;
-            auto response = images.getSensitive(profile.picture, "Xbox gamerpic", {}, cancel, 4 * 1024 * 1024);
+            auto response = images.getSensitive(picture, "Xbox gamerpic", {}, cancel, 4 * 1024 * 1024);
             if (!response.network_error && response.status_code == 200 && !response.body.empty())
                 bytes = std::make_shared<const std::string>(std::move(response.body));
         }
-        brls::sync([this, alive, bytes] {
+        brls::sync([this, alive, bytes, profile] {
             if (!alive->load()) return;
             gamerpic_loading_ = false;
+            if (profile.available) profile_ = profile;
             if (!bytes) return;
             avatar_->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes->data()),
                                      static_cast<int>(bytes->size()));

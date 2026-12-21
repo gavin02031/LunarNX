@@ -263,7 +263,12 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
     }
-    auto response = fetch(endpoint, page == api::AccountPage::Friends ? "7" : "2");
+    auto response = fetch(page == api::AccountPage::Profile
+        ? endpoint + ",Gamertag,Gamerscore,AccountTier" : endpoint,
+        page == api::AccountPage::Friends ? "7" : "2");
+    if (page == api::AccountPage::Profile && !cancel() && !response.network_error &&
+            response.status_code == 400)
+        response = fetch(endpoint, "2");
     // Some accounts require an explicit owner identifier. Resolve it from the
     // authenticated profile, never from an arbitrary account or local cache.
     if (page == api::AccountPage::Friends && !cancel() && !response.network_error &&
@@ -274,6 +279,16 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
             if (!xuid.empty() && xuid.size() <= 20 && xuid.find_first_not_of("0123456789") == std::string::npos)
                 response = fetch("https://peoplehub.xboxlive.com/users/xuid(" + xuid +
                     ")/people/friends/decoration/bio,detail,multiplayerSummary,preferredColor,presenceDetail", "7");
+        }
+    }
+    if (page == api::AccountPage::Friends && !cancel() && !response.network_error &&
+            (response.status_code == 400 || response.status_code == 404 || response.status_code == 403)) {
+        // The profile people endpoint does not expose live presence. Never
+        // infer that a friend is offline when only their profile is returned.
+        const auto fallback = fetch("https://profile.xboxlive.com/users/me/profile/settings/people/people?settings=GameDisplayPicRaw,Gamertag,Gamerscore", "2");
+        if (!cancel() && !fallback.network_error && fallback.status_code == 200) {
+            auto result = api::parseDashboardAccount(api::AccountPage::FriendProfiles, fallback.body);
+            if (result.available) return result;
         }
     }
     if (cancel()) return {};

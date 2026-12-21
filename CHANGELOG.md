@@ -2,6 +2,17 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.6.0 (2026-12-20)
+
+- Dedicated signed-in profile page accessible from the Home gamerpic and Guide, displaying real Gamertag, Gamerscore, account tier when available, and recent achievements.
+- Friend and achievement cards display available Xbox artwork through the bounded poster cache, with status and game-specific detail.
+- Friends now falls back to the documented profile people service when PeopleHub rejects the request. Missing presence is explicitly labeled, not invented.
+- Guide profile and tabs have explicit controller navigation; Guide and profile use native activity transitions.
+- Refine Home shelf spacing and Settings focus and category spacing, while preserving instant game launch and personalization.
+- Increase fixture and UI regression coverage in the release workflow.
+
+Live service access and updated rendering require Switch hardware validation; party chat, messaging and unlock notifications are not implemented in this release.
+
 ## 0.5.0 (2026-12-20)
 
 ### Dashboard redesign

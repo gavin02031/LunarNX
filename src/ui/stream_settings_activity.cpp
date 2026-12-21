@@ -354,11 +354,12 @@ brls::View* StreamSettingsActivity::createContentView() {
         const size_t index = sections->getChildren().size();
         auto* button = makeSidebarButton(title, index == 0, icon);
         button->setHeight(54);
+        button->setFontSize(19);
         button->setMarginBottom(5);
         rail->addView(button);
         auto* pane = new brls::Box(brls::Axis::COLUMN);
         pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
-        pane->setPadding(18, 24, 20, 24);
+        pane->setPadding(20, 24, 20, 24);
         pane->setCornerRadius(9);
         pane->setBackgroundColor(uiPalette().surface);
         auto* heading = makeMutedLabel(title, 32);
@@ -370,6 +371,7 @@ brls::View* StreamSettingsActivity::createContentView() {
         detail->setHeight(subtitle.empty() ? 12 : 40);
         pane->addView(detail);
         controls->setPadding(0, 0, 0, 0);
+        controls->setMarginTop(12);
         controls->setBorderThickness(0);
         controls->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
         for (auto* cell : controls->getChildren()) {
@@ -390,7 +392,7 @@ brls::View* StreamSettingsActivity::createContentView() {
             }
         });
         button->registerClickAction([controls](brls::View*) {
-            brls::Application::giveFocus(controls);
+            if (auto* first = controls->getDefaultFocus()) brls::Application::giveFocus(first);
             return true;
         });
         button->setCustomNavigationRoute(brls::FocusDirection::RIGHT, controls);

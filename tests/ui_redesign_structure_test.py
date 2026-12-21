@@ -74,6 +74,8 @@ def main() -> None:
     require("content_title_->setHeight(42)" in main_source and
             "content_subtitle_->setHeight(25)" in main_source,
             "library title and controls must have independent height")
+    require("class ProfileActivity" in main_source and "openProfile()" in main_source and
+            "makeAccountRow" in main_source, "real profile and account artwork must remain reachable")
     require("ConsoleGlyphView" in style_header,
             "Remote Play cards need a code-native console identity view")
 

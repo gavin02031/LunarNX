@@ -158,6 +158,7 @@ jobs:
           python3 tests/ps_media_queue_simulation_test.py
           python3 tests/github_release_workflow_test.py
           python3 tests/xcloud_library_ux_test.py
+          python3 tests/ui_redesign_structure_test.py
           python3 tests/i18n_structure_test.py
           python3 tests/platform_settings_scope_test.py
           g++ -std=c++17 -Ilib tests/dashboard_account_test.cpp lib/cJSON.c -o /tmp/dashboard-account-test

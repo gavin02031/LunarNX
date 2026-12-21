@@ -6,6 +6,19 @@ int main() {
     auto profile = parseDashboardAccount(AccountPage::Profile,
         R"({"profileUsers":[{"id":"123","settings":[{"id":"GameDisplayPicRaw","value":"https://example.org/pic"}]}]})");
     assert(profile.available && profile.xuid == "123" && profile.picture == "https://example.org/pic");
+    auto full = parseDashboardAccount(AccountPage::Profile,
+        R"({"profileUsers":[{"id":"123","settings":[{"id":"Gamertag","value":"Nova"},{"id":"Gamerscore","value":"3240"},{"id":"AccountTier","value":"Gold"}]}]})");
+    assert(full.gamertag == "Nova" && full.gamerscore == "3240" && full.account_tier == "Gold");
+    auto basic = parseDashboardAccount(AccountPage::FriendProfiles,
+        R"({"profileUsers":[{"settings":[{"id":"Gamertag","value":"Nova"},{"id":"Gamerscore","value":"3240"},{"id":"GameDisplayPicRaw","value":"https://images-eds-ssl.xboxlive.com/pic"}]}]})");
+    assert(basic.available && basic.rows.size() == 1 && basic.rows[0].name == "Nova" &&
+           basic.rows[0].score == "3240" && basic.rows[0].detail.empty());
+    assert(dashboardImageUrl("http://images-eds.xboxlive.com/a") == "https://images-eds.xboxlive.com/a");
+    assert(dashboardImageUrl("https://xboxlive.com.evil.test/a").empty());
+    assert(dashboardImageUrl("https://evil.test@xboxlive.com/a").empty());
+    auto artwork = parseDashboardAccount(AccountPage::Achievements,
+        R"({"achievements":[{"name":"Launch","mediaAssets":[{"type":"Icon","url":"https://images-eds.xboxlive.com/a"}],"rewards":[{"type":"Gamerscore","value":"10"}]}]})");
+    assert(artwork.rows.size() == 1 && artwork.rows[0].score == "10" && !artwork.rows[0].image.empty());
     auto friends = parseDashboardAccount(AccountPage::Friends,
         R"({"people":[{"gamertag":"Atlas","presenceState":"Online"},{"gamertag":null}]})");
     assert(friends.rows.size() == 1 && friends.rows[0].name == "Atlas" && friends.rows[0].detail == "Online");

@@ -18,6 +18,7 @@ public:
 
 #ifdef __SWITCH__
     BatchId beginBatch();
+    BatchId currentBatch();
     void load(brls::Image* view, const std::string& url, BatchId batch,
               bool landscape = false, const std::string& fallback = {});
     // A preview comes from RAM only. The full image uses the serial worker.

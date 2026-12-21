@@ -26,6 +26,7 @@ private:
     brls::Button* home_button_ = nullptr;
     brls::Label* home_status_ = nullptr;
     void openGuide();
+    void openProfile();
     void openAppearance();
     void bindWallpaper(brls::View* tile, const api::CloudTitle& title);
     void applyWallpaper(PosterLoader::BatchId batch);
@@ -40,6 +41,7 @@ private:
     brls::Label* gamer_tag_ = nullptr;
     brls::Image* avatar_ = nullptr;
     std::shared_ptr<const std::string> gamerpic_;
+    api::DashboardAccount profile_;
     bool gamerpic_loading_ = false;
     void refreshGamerpic();
     brls::ScrollingFrame* scroll_frame_ = nullptr;

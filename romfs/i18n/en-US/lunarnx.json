@@ -102,6 +102,9 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "profile": "My profile",
+  "gamerscore": "Gamerscore",
+  "presence_unknown": "Presence unavailable",
   "guide_controls": "L / R  Tabs     X  Retry     B  Close",
   "retry": "Retry",
   "friends": "Friends",

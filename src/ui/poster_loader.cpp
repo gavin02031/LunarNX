@@ -433,6 +433,11 @@ PosterLoader::BatchId PosterLoader::beginBatch() {
     return batch;
 }
 
+PosterLoader::BatchId PosterLoader::currentBatch() {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    return g_batch;
+}
+
 void PosterLoader::preview(brls::Image* view, const std::string& tile) {
     if (tile.empty()) return;
     std::shared_ptr<const std::string> bytes;
