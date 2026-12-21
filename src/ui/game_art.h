@@ -3,6 +3,7 @@
 #include "poster_loader.h"
 #include "ui_style.h"
 #include <algorithm>
+#include <chrono>
 
 namespace lunar::ui {
 
@@ -40,6 +41,24 @@ public:
         loader.load(full_, source, batch, true, tile);
     }
 
+    // Independent temporary layer. A fresh image isolates late worker replies
+    // from the next selection, even when both are in the same poster batch.
+    void highlight(const std::string& tile, const std::string& hero) {
+        if (focus_) PosterLoader::instance().clear(focus_);
+        clearViews();
+        focus_ = nullptr;
+        waiting_ = false;
+        if (hero.empty()) return;
+        focus_ = new brls::Image();
+        focus_->setVisibility(brls::Visibility::GONE);
+        addView(focus_);
+        source_ = hero;
+        fallback_ = tile;
+        waiting_ = true;
+        ready_ = false;
+        due_ = Clock::now() + std::chrono::milliseconds(240);
+    }
+
     void loadLocal() {
         if (source_ == kLocalWallpaper && full_ && full_->getTexture() > 0) return;
         clearViews(); preview_ = full_ = nullptr; source_ = kLocalWallpaper;
@@ -57,8 +76,23 @@ public:
               brls::Style, brls::FrameContext*) override {
         int texture = full_ ? full_->getTexture() : 0;
         if (texture <= 0 && preview_) texture = preview_->getTexture();
+        float opacity = 1.f;
+        if (focus_) {
+            auto now = Clock::now();
+            if (waiting_ && now >= due_) {
+                waiting_ = false;
+                auto& loader = PosterLoader::instance();
+                loader.load(focus_,source_,loader.currentBatch(),true,fallback_);
+            }
+            texture = focus_->getTexture();
+            if (texture > 0 && dashboardMotionEnabled()) {
+                if (!ready_) { ready_ = true; due_ = now; }
+                opacity = std::min(1.f,std::chrono::duration<float>(now-due_).count()/.24f);
+            }
+        }
         if (texture <= 0 && wallpaper_) return;
         nvgSave(vg);
+        if (focus_) nvgGlobalAlpha(vg,opacity);
         nvgBeginPath(vg);
         nvgRect(vg, x, y, w, h);
         int iw = 0, ih = 0;
@@ -85,6 +119,11 @@ public:
         nvgRestore(vg);
     }
 private:
+    using Clock = std::chrono::steady_clock;
+    Clock::time_point due_{};
+    bool waiting_ = false, ready_ = false;
+    brls::Image* focus_ = nullptr;
+    std::string fallback_;
     bool wallpaper_;
     std::string source_;
     brls::Image* preview_ = nullptr;

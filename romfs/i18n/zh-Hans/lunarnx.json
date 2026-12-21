@@ -102,6 +102,18 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "immersion": "主机体验",
+  "power": "电源选项",
+  "feature_on": "开",
+  "feature_off": "关",
+  "boot_intro": "启动动画",
+  "menu_sound": "菜单音效",
+  "focus_art": "选中游戏时显示背景",
+  "sleep_device": "让 Switch 休眠",
+  "sleep_manual": "请按电源键让 Switch 休眠。",
+  "restart_app": "重启 Xphere",
+  "restart_missing": "在 SD 卡上找不到 Xphere。",
+  "exit_app": "退出 Xphere",
     "cloud_hours": "云游戏时长",
     "cloud_hours_buy": "购买云游戏时长",
     "cloud_hours_scan": "使用手机扫描二维码打开 Xbox 官方云游戏页面，然后选择购买云游戏时长。",

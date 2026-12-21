@@ -145,6 +145,9 @@ private:
     void resetToAuthActivity();
     void refreshCurrentSource();
     void openDashboardSettings();
+    void openImmersion();
+    void openPower();
+    brls::Box* highlight_art_ = nullptr;
     void openStreamSettings();
 };
 

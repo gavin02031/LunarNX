@@ -8,7 +8,11 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Current milestone: Xphere v1.0.0.** This release targets stable daily use; verify the upgrade, account migration and streaming on real hardware.
+**Xphere v1.1.0 · Console experience**
+
+Press A or B to skip the startup animation. In **Settings → Console experience**, independently switch startup, menu audio and game art on focus on or off. These choices are saved on this device. Pause on a Home game to preview its art. Move off the row to see your wallpaper again.
+
+**Settings → Power options** offers sleep, app restart and exit. If the system declines sleep, use the physical POWER button. Restart uses the homebrew loader and requires a compatible launch path. During streaming, open the Guide with Capture and disconnect to return Home.
 
 ## Highlights
 
@@ -17,7 +21,7 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 - Personalized home backgrounds, accent colors and a compact Guide that opens during play.
 - 720p streaming profile with adaptive bitrate, bounded video queues and recovery after network changes.
 - In-app software updates, with a restart flow and migration from LunarNX.
-- Original Xphere branding and an [intro concept video](res/branding/Xphere-startup.mp4) (not yet played in-app).
+- Original Xphere branding and an [intro concept video](res/branding/Xphere-startup.mp4). The app renders its own lightweight animation in real time.
 
 ## Install
 

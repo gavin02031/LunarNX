@@ -1,6 +1,7 @@
 #ifdef __SWITCH__
 #include "main_activity.h"
 #include "game_art.h"
+#include "immersion.h"
 #include "release_install.h"
 #include "artwork_source.h"
 #include "stream_loading_activity.h"
@@ -515,7 +516,9 @@ public:
             const auto& entry = entries_[i];
             auto* tile = makeSettingsTile(entry.label, entry.icon);
             if(entries_.size()>6) tile->setHeight(76);
+            tile->getFocusEvent()->subscribe([](brls::View*) { menuAudio().play(Cue::Move); });
             tile->registerClickAction([action = entry.action](brls::View*) {
+                menuAudio().play(Cue::Select);
                 return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
             });
             row->addView(tile);
@@ -523,7 +526,7 @@ public:
         }
         wireVerticalGridNavigation(routes);
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
-            [](brls::View*) { return brls::Application::popActivity(); });
+            [](brls::View*) { menuAudio().play(Cue::Back); return brls::Application::popActivity(); });
         return makeAppFrame(title_, page);
     }
 private:
@@ -2307,6 +2310,15 @@ void MainActivity::refreshShelf() {
     for (const auto& game : games.items) {
         if (game.title_id.empty()) continue;
         auto* tile = new HomeGameTile(lead);
+        auto* overlay = static_cast<GameArt*>(highlight_art_);
+        tile->getFocusEvent()->subscribe([overlay, coverUrl=game.image_url,
+                hero=artworkSource(game.product_id,game.hero_url,game.image_url)](brls::View*) {
+            menuAudio().play(Cue::Move);
+            if (immersion().artwork) overlay->highlight(coverUrl,hero);
+        });
+        tile->getFocusLostEvent()->subscribe([overlay](brls::View*) {
+            overlay->highlight("", "");
+        });
         auto* cover = tile->cover();
         covers_.push_back(cover);
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
@@ -2388,6 +2400,8 @@ brls::View* MainActivity::createContentView() {
     workspace->addView(home_);
     wallpaper_ = art;
     home_->addView(wallpaper_);
+    highlight_art_ = new GameArt(true);
+    home_->addView(highlight_art_);
     auto* bar = new brls::Box(brls::Axis::ROW);
     bar->setAlignItems(brls::AlignItems::CENTER);
     auto* avatar = new brls::Image();
@@ -2416,7 +2430,8 @@ brls::View* MainActivity::createContentView() {
         button->setHighlightCornerRadius(23);
         button->setMarginRight(13);
         button->setBackgroundColor(nvgRGBA(0, 0, 0, 146));
-        button->registerClickAction([fn](brls::View*) { fn(); return true; });
+        button->getFocusEvent()->subscribe([](brls::View*) { menuAudio().play(Cue::Move); });
+        button->registerClickAction([fn](brls::View*) { menuAudio().play(Cue::Select); fn(); return true; });
         bar->addView(button);
         return button;
     };
@@ -2455,7 +2470,7 @@ brls::View* MainActivity::createContentView() {
     shelf_->setHeight(148);
     shelf_->setAlignItems(brls::AlignItems::FLEX_END);
     home_->addView(shelf_);
-    home_->setDefaultFocusedIndex(4);
+    home_->setDefaultFocusedIndex(5);
     auto* links = new brls::Box(brls::Axis::ROW);
     links->setMarginTop(28);
     int index = 0;
@@ -2474,7 +2489,8 @@ brls::View* MainActivity::createContentView() {
         auto* caption = makeMutedLabel(title, 19);
         caption->setTextColor(uiPalette().text);
         tile->addView(caption);
-        tile->registerClickAction([fn](brls::View*) { fn(); return true; });
+        tile->getFocusEvent()->subscribe([](brls::View*) { menuAudio().play(Cue::Move); });
+        tile->registerClickAction([fn](brls::View*) { menuAudio().play(Cue::Select); fn(); return true; });
         links->addView(tile);
     };
     link(brls::getStr("lunarnx/dashboard/browse"), [this] { browse(CloudLibraryFilter::All); });
@@ -2747,13 +2763,67 @@ void MainActivity::installStateCallback() {
     });
 }
 
+void MainActivity::openImmersion() {
+    std::vector<DashboardEntry> options;
+    auto setting = [this,&options](const char* key, UiIcon icon, bool Immersion::*field) {
+        auto label = brls::getStr(key) + "  ·  " + brls::getStr(immersion().*field ?
+            "lunarnx/dashboard/feature_on" : "lunarnx/dashboard/feature_off");
+        options.push_back({label,icon,[this,field] {
+            auto next = immersion();
+            next.*field = !(next.*field);
+            if (writeDashboardText(app::dataPath("immersion.txt"),next.encode())) {
+                immersion() = next;
+                if (!next.sound) menuAudio().stop();
+                if (!next.artwork) static_cast<GameArt*>(highlight_art_)->highlight("","");
+            } else brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+            openImmersion();
+        }});
+    };
+    setting("lunarnx/dashboard/boot_intro",UiIcon::Resume,&Immersion::intro);
+    setting("lunarnx/dashboard/menu_sound",UiIcon::Controller,&Immersion::sound);
+    setting("lunarnx/dashboard/focus_art",UiIcon::Home,&Immersion::artwork);
+    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/immersion"),
+        "Xphere",std::move(options)));
+}
+
+void MainActivity::openPower() {
+    if (update_check_running_) { showUpdateScreen(); return; }
+    std::vector<DashboardEntry> options{
+        {brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}},
+        {brls::getStr("lunarnx/dashboard/sleep_device"),UiIcon::Console,[this] {
+            if (update_check_running_) { showUpdateScreen(); return; }
+            menuAudio().stop();
+            if (R_FAILED(appletRequestToSleep()))
+                brls::Application::notify(brls::getStr("lunarnx/dashboard/sleep_manual"));
+        }},
+        {brls::getStr("lunarnx/dashboard/restart_app"),UiIcon::Recent,[this] {
+            if (update_check_running_) { showUpdateScreen(); return; }
+            const auto path = update_installed_ ? app::preferredUpdatePath(app::runningNroPath()) : app::runningNroPath();
+            if (!app::existsFile(path) && pendingRelease().path!=path) {
+                brls::Application::notify(brls::getStr("lunarnx/dashboard/restart_missing"));
+                return;
+            }
+            releaseRestartPath() = path;
+            brls::Application::quit();
+        }},
+        {brls::getStr("lunarnx/dashboard/exit_app"),UiIcon::SignOut,[this] {
+            if (update_check_running_) { showUpdateScreen(); return; }
+            brls::Application::quit();
+        }}
+    };
+    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/power"),
+        "Xphere",std::move(options)));
+}
+
 void MainActivity::openDashboardSettings() {
     std::vector<DashboardEntry> options{
         {brls::getStr("lunarnx/dashboard/stream"), UiIcon::Controller, [this]{openStreamSettings();}},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Home, [this]{openAppearance();}},
         {brls::getStr("lunarnx/dashboard/software_updates"), UiIcon::Info, [this]{openUpdateSettings();}},
         {brls::getStr("lunarnx/dashboard/cloud_hours"), UiIcon::Cloud, [this]{openCloudPlaytime();}},
-        {brls::getStr("lunarnx/dashboard/library_status"), UiIcon::Library, [this]{openLibraryStatus();}}
+        {brls::getStr("lunarnx/dashboard/library_status"), UiIcon::Library, [this]{openLibraryStatus();}},
+        {brls::getStr("lunarnx/dashboard/immersion"), UiIcon::Home, [this]{openImmersion();}},
+        {brls::getStr("lunarnx/dashboard/power"), UiIcon::SignOut, [this]{openPower();}}
     };
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/common/settings"),
         std::string("Xphere ")+LUNARNX_VERSION,std::move(options)));
@@ -3469,6 +3539,7 @@ void MainActivity::startCloudTitleStream(const api::CloudTitle& game) {
         return;
     }
 
+    menuAudio().stop();
     if (page_request_) page_request_->store(false);
     PosterLoader::instance().beginBatch();
 

@@ -2,6 +2,14 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.1.0 (2026-12-21)
+
+- Introduce a skippable Xphere orbit animation with a synthesized startup chord.
+- Add dashboard and settings sounds with a separate mute switch.
+- Preview landscape artwork when a Home game stays focused. Keep the chosen wallpaper underneath and restore it when focus leaves.
+- Add Settings → Console experience for saved device-wide preferences and Settings → Power options for sleep, restart and exit.
+- Keep the existing in-game Guide disconnect action and streaming defaults.
+
 ## 1.0.0 (2026-12-21)
 
 - Add Cloud playtime in Settings, with an official Xbox checkout QR handoff and a refresh-access action; no local payment processing or invented balance.

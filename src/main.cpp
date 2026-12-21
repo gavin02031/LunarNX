@@ -11,6 +11,7 @@
 #include "ui/i18n.h"
 #include "ui/ui_style.h"
 #include "ui/release_install.h"
+#include "ui/intro_activity.h"
 
 extern "C" void lunarnxReleaseRomfs(void);
 
@@ -102,7 +103,10 @@ int main(int argc, char* argv[]) {
         // Keep a lightweight return screen for Back, cancelled login and sign-out.
         auto* entry = new lunar::ui::PlatformActivity();
         brls::Application::pushActivity(entry, brls::TransitionAnimation::NONE);
-        entry->openXbox();
+        auto enter = [entry] { entry->openXbox(); };
+        if (lunar::ui::immersion().intro)
+            brls::Application::pushActivity(new lunar::ui::IntroActivity(enter), brls::TransitionAnimation::NONE);
+        else enter();
     } else {
         lunar::diagnosticLog("main",
             "blocking limited launch mode applet_type=%d", applet_type);
@@ -113,6 +117,7 @@ int main(int argc, char* argv[]) {
     lunar::persistentEventLog("main", "mainLoop begin");
     while (brls::Application::mainLoop()) {}
     lunar::persistentEventLog("main", "mainLoop end");
+    lunar::ui::menuAudio().stop();
     lunar::platform::shutdownNetworkWorkers();
     const auto& pending=lunar::ui::pendingRelease();
     bool replacement_ok = pending.path.empty();

@@ -102,6 +102,18 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "immersion": "Console experience",
+  "power": "Power options",
+  "feature_on": "On",
+  "feature_off": "Off",
+  "boot_intro": "Startup animation",
+  "menu_sound": "Menu sounds",
+  "focus_art": "Game art on focus",
+  "sleep_device": "Sleep Switch",
+  "sleep_manual": "Use the POWER button to put the Switch to sleep.",
+  "restart_app": "Restart Xphere",
+  "restart_missing": "Cannot find Xphere on the SD card.",
+  "exit_app": "Exit Xphere",
     "cloud_hours": "Cloud playtime",
     "cloud_hours_buy": "Buy cloud hours",
     "cloud_hours_scan": "Scan with your phone to open Xbox’s official cloud gaming page. Select Buy cloud hours there.",
