@@ -2,6 +2,14 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.7.4 (2026-12-20)
+
+- Match the accepted Guide dock geometry and palette in conversation views; compact chat bubbles, timestamps, reply area and a Y shortcut to the latest loaded message.
+- Rebuild the profile with a gamerpic banner, real account details when provided, recent unlock and score summaries, selectable achievements with descriptions and unlock dates.
+- Request optional profile fields only when opening the profile, falling back to the existing profile request if unsupported.
+- Add twelve accent colors and selectable preview cards for Aurora (animated), Dusk, Midnight and Accent glow backgrounds, retaining Orbit and game artwork.
+- Preserve current Guide, instant game launch, streaming, and recovered Home shelf geometry.
+
 ## 0.7.3 (2026-12-20)
 
 - Rebuild the Guide as a fixed two-column charcoal dock with dedicated navigation rail, accent-selected tabs and real gamerpic access.

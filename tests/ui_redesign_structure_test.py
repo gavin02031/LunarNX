@@ -74,6 +74,18 @@ def main() -> None:
             "addProfileCard()" in guide and "makeGamerpic(110)" in guide and
             "guide_controls_basic" in guide and "addDivider(content)" in guide,
             "Guide must use its fixed split dock, real account summary and contextual footer")
+    chat = main_source.split("class ConversationActivity final", 1)[1].split("class Guide final", 1)[0]
+    require("dock->setWidth(514)" in chat and "rail->setWidth(76)" in chat and
+            "new GuidePanel()" not in chat and "last_bubble_ = nullptr" in chat and
+            "BUTTON_Y" in chat and "draft_focus_" in chat,
+            "conversation must match the fixed guide and preserve safe message focus")
+    require("kAccentCount = 12" in style_header and "isBuiltinWallpaper(url)" in style_source and
+            "class WallpaperPreview" in main_source and "drawBuiltinWallpaper" in main_source and
+            "isBuiltinWallpaper(wallpaperUrl())" in main_source,
+            "appearance must persist built-in wallpapers and render previews")
+    require("AccountPage::ProfileDetails" in main_source and "recent_unlocked" in main_source and
+            "recent_score" in main_source and "row.description" in main_source,
+            "profile must present real account and recent achievement information")
     require("request_->store(false)" in guide and "!alive->load() || !request->load()" in guide,
             "Guide social requests must cancel when their tab is replaced")
     require("UiIcon::Trophy" in main_source and "UiIcon::People" in main_source,

@@ -8,7 +8,7 @@
 #include <utility>
 
 namespace lunar::api {
-enum class AccountPage { Profile, Friends, Achievements, FriendProfiles, Inbox, Conversation };
+enum class AccountPage { Profile, Friends, Achievements, FriendProfiles, Inbox, Conversation, ProfileDetails };
 
 struct DashboardAccountRow {
     std::string name, detail;
@@ -16,6 +16,7 @@ struct DashboardAccountRow {
     std::string image, score;
     std::string xuid, timestamp;
     bool unread = false, mine = false;
+    std::string description;
 };
 
 struct DashboardAccount {
@@ -23,6 +24,7 @@ struct DashboardAccount {
     std::string picture;
     std::string xuid;
     std::string gamertag, gamerscore, account_tier;
+    std::string real_name, bio, location;
     std::vector<DashboardAccountRow> rows;
     int http_status = 0;
 };
@@ -134,12 +136,13 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         });
         return out;
     }
-    const char* key = page == AccountPage::Profile || page == AccountPage::FriendProfiles ? "profileUsers" :
+    const bool own_profile = page == AccountPage::Profile || page == AccountPage::ProfileDetails;
+    const char* key = own_profile || page == AccountPage::FriendProfiles ? "profileUsers" :
         page == AccountPage::Friends ? "people" : "achievements";
     const auto* list = cJSON_GetObjectItemCaseSensitive(root.get(), key);
     if (!cJSON_IsArray(list)) return out;
     out.available = true;
-    if (page == AccountPage::Profile) {
+    if (own_profile) {
         const auto* profile = cJSON_GetArrayItem(list, 0);
         out.xuid = field(profile, "id");
         const auto* settings = cJSON_GetObjectItemCaseSensitive(profile, "settings");
@@ -151,6 +154,9 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             else if (id == "Gamertag") out.gamertag = value;
             else if (id == "Gamerscore") out.gamerscore = value;
             else if (id == "AccountTier") out.account_tier = value;
+            else if (id == "RealName") out.real_name = value;
+            else if (id == "Bio") out.bio = value;
+            else if (id == "Location") out.location = value;
         }
         return out;
     }
@@ -208,7 +214,12 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 break;
             }
         }
-        out.rows.push_back({name, detail, favorite, online, image, score, field(entry, "xuid")});
+        DashboardAccountRow row{name, detail, favorite, online, image, score, field(entry, "xuid")};
+        if (page == AccountPage::Achievements) {
+            row.description = field(entry, "description");
+            row.timestamp = field(cJSON_GetObjectItemCaseSensitive(entry, "progression"), "timeUnlocked");
+        }
+        out.rows.push_back(std::move(row));
     }
     if (page == AccountPage::Friends) {
         std::stable_sort(out.rows.begin(), out.rows.end(), [](const auto& a, const auto& b) {

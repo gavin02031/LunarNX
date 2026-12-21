@@ -18,6 +18,13 @@ int main() {
     auto full = parseDashboardAccount(AccountPage::Profile,
         R"({"profileUsers":[{"id":"123","settings":[{"id":"Gamertag","value":"Nova"},{"id":"Gamerscore","value":"3240"},{"id":"AccountTier","value":"Gold"}]}]})");
     assert(full.gamertag == "Nova" && full.gamerscore == "3240" && full.account_tier == "Gold");
+    auto rich = parseDashboardAccount(AccountPage::ProfileDetails,
+        R"({"profileUsers":[{"id":"123","settings":[{"id":"Bio","value":"Hello"},{"id":"Location","value":"Earth"},{"id":"RealName","value":"Nova"}]}]})");
+    assert(rich.available && rich.bio == "Hello" && rich.location == "Earth" && rich.real_name == "Nova");
+    auto achievement_detail = parseDashboardAccount(AccountPage::Achievements,
+        R"({"achievements":[{"name":"Orbit","description":"First flight","progression":{"timeUnlocked":"2026-12-20T12:00:00Z"}}]})");
+    assert(achievement_detail.rows.size() == 1 && achievement_detail.rows[0].description == "First flight" &&
+           achievement_detail.rows[0].timestamp == "2026-12-20T12:00:00Z");
     auto basic = parseDashboardAccount(AccountPage::FriendProfiles,
         R"({"profileUsers":[{"settings":[{"id":"Gamertag","value":"Nova"},{"id":"Gamerscore","value":"3240"},{"id":"GameDisplayPicRaw","value":"https://images-eds-ssl.xboxlive.com/pic"}]}]})");
     assert(basic.available && basic.rows.size() == 1 && basic.rows[0].name == "Nova" &&

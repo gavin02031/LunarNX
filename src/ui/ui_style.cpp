@@ -261,13 +261,14 @@ NVGcolor accentColor(int index) {
     static const NVGcolor colors[kAccentCount] = {
         nvgRGB(116, 210, 54), nvgRGB(45, 209, 184), nvgRGB(64, 173, 255),
         nvgRGB(167, 133, 255), nvgRGB(255, 115, 192), nvgRGB(255, 89, 83),
-        nvgRGB(255, 151, 61), nvgRGB(255, 207, 60)
+        nvgRGB(255, 151, 61), nvgRGB(255, 207, 60),
+        nvgRGB(221, 228, 239), nvgRGB(92, 116, 255), nvgRGB(218, 112, 230), nvgRGB(35, 161, 126)
     };
     return colors[std::clamp(index, 0, kAccentCount - 1)];
 }
 
 static bool validWallpaper(const std::string& url) {
-    return url.empty() || url == kOrbitWallpaper || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
+    return url.empty() || isBuiltinWallpaper(url) || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
                            url.find_first_of("\r\n") == std::string::npos);
 }
 

@@ -28,7 +28,15 @@ void installLunarTheme();
 int accentIndex();
 NVGcolor accentColor(int index);
 inline constexpr char kOrbitWallpaper[] = "lunar:orbit";
-constexpr int kAccentCount = 8;
+inline constexpr char kAuroraWallpaper[] = "lunar:aurora";
+inline constexpr char kDuskWallpaper[] = "lunar:dusk";
+inline constexpr char kMidnightWallpaper[] = "lunar:midnight";
+inline constexpr char kAccentWallpaper[] = "lunar:accent";
+inline bool isBuiltinWallpaper(const std::string& id) {
+    return id == kOrbitWallpaper || id == kAuroraWallpaper || id == kDuskWallpaper ||
+        id == kMidnightWallpaper || id == kAccentWallpaper;
+}
+constexpr int kAccentCount = 12;
 bool saveAppearance(int index, const std::string& wallpaper);
 const std::string& wallpaperUrl();
 const UiPalette& uiPalette();

@@ -125,12 +125,76 @@ public:
     }
 };
 
+// Lightweight procedural artwork shared by Home and personalization previews.
+void drawBuiltinWallpaper(NVGcontext* vg, float x, float y, float w, float h,
+                          const std::string& id, float time) {
+    const auto accent = uiPalette().accent;
+    nvgSave(vg);
+    nvgIntersectScissor(vg, x, y, w, h);
+    nvgBeginPath(vg);
+    nvgRect(vg, x, y, w, h);
+    if (id == kMidnightWallpaper) {
+        nvgFillColor(vg, nvgRGB(9, 12, 19));
+    } else {
+        const auto center = id == kDuskWallpaper ? nvgRGB(111, 48, 86) :
+            id == kAuroraWallpaper ? nvgRGB(18, 75, 84) :
+            nvgLerpRGBA(nvgRGB(9, 12, 19), accent, .45f);
+        nvgFillPaint(vg, nvgRadialGradient(vg, x+w*.65f, y+h*.42f, 0, w*.74f,
+            center, nvgRGB(9, 12, 19)));
+    }
+    nvgFill(vg);
+    if (id == kAuroraWallpaper || id == kDuskWallpaper) {
+        const float shift = id == kAuroraWallpaper ? std::sin(time*.18f)*h*.09f : 0;
+        for (int i = 0; i < 4; ++i) {
+            const float level = y+h*(.32f+i*.14f)+shift;
+            auto color = id == kAuroraWallpaper ? nvgRGB(62, 235, 196) : nvgRGB(245, 130, 98);
+            color.a = .14f + i*.035f;
+            nvgBeginPath(vg);
+            nvgMoveTo(vg, x, level+h*.2f);
+            nvgBezierTo(vg, x+w*.27f, level-h*.5f, x+w*.60f, level+h*.32f, x+w, level-h*.2f);
+            nvgLineTo(vg, x+w, y+h);
+            nvgLineTo(vg, x, y+h);
+            nvgClosePath(vg);
+            nvgFillColor(vg, color);
+            nvgFill(vg);
+        }
+    } else if (id == kOrbitWallpaper || id.empty()) {
+        auto color = id.empty() ? nvgRGB(181,216,226) : accent;
+        color.a = .32f;
+        nvgStrokeColor(vg, color);
+        nvgStrokeWidth(vg, 1);
+        nvgBeginPath(vg);
+        for (int i = 0; i < 14; ++i)
+            nvgEllipse(vg, x+w*.62f, y+h*.40f, w*(.04f+i*.048f), h*(.06f+i*.075f));
+        nvgStroke(vg);
+    }
+    nvgRestore(vg);
+}
+
+class WallpaperPreview final : public brls::Box {
+public:
+    explicit WallpaperPreview(std::string id) : Box(brls::Axis::COLUMN), id_(std::move(id)) {}
+    void draw(NVGcontext* vg, float x, float y, float w, float h,
+              brls::Style style, brls::FrameContext* ctx) override {
+        drawBuiltinWallpaper(vg, x, y, w, h, id_, 0);
+        Box::draw(vg, x, y, w, h, style, ctx);
+    }
+private:
+    std::string id_;
+};
+
 class Dashboard : public brls::Box {
 public:
     explicit Dashboard(GameArt* wallpaper) : Box(brls::Axis::COLUMN), wallpaper_(wallpaper) {}
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style style, brls::FrameContext* ctx) override {
         if (wallpaper_->hasArtwork()) {
+            Box::draw(vg, x, y, w, h, style, ctx);
+            return;
+        }
+        if (isBuiltinWallpaper(wallpaperUrl()) && wallpaperUrl() != kOrbitWallpaper) {
+            const auto seconds = std::chrono::duration<float>(std::chrono::steady_clock::now() - orbit_start_).count();
+            drawBuiltinWallpaper(vg, x, y, w, h, wallpaperUrl(), seconds);
             Box::draw(vg, x, y, w, h, style, ctx);
             return;
         }
@@ -259,62 +323,81 @@ public:
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         page->addView(makeSectionHeader(brls::getStr("lunarnx/dashboard/color")));
-        auto* row = new brls::Box(brls::Axis::ROW);
-        row->setMarginTop(14);
-        row->setMarginBottom(26);
-        for (int i = 0; i < kAccentCount; ++i) {
-            auto* swatch = new brls::Box(brls::Axis::COLUMN);
-            swatch->setWidth(126);
-            swatch->setHeight(86);
-            swatch->setMarginRight(i == kAccentCount - 1 ? 0 : 16);
-            swatch->setCornerRadius(5);
-            swatch->setFocusable(true);
-            swatch->setHideHighlightBackground(true);
-            swatch->setBackgroundColor(accentColor(i));
-            if (i == accentIndex()) {
-                auto* selected = makeMutedLabel(brls::getStr("lunarnx/dashboard/selected"), 16);
-                selected->setTextColor(p.background);
-                selected->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-                selected->setVerticalAlign(brls::VerticalAlign::CENTER);
-                selected->setGrow(1);
-                swatch->addView(selected);
+        std::vector<std::vector<brls::View*>> routes;
+        for (int base = 0; base < kAccentCount; base += 6) {
+            auto* row = new brls::Box(brls::Axis::ROW);
+            row->setMarginTop(10);
+            routes.emplace_back();
+            for (int i = base; i < std::min(base + 6, kAccentCount); ++i) {
+                auto* swatch = new brls::Box(brls::Axis::COLUMN);
+                swatch->setWidth(176);
+                swatch->setHeight(51);
+                swatch->setMarginRight(12);
+                swatch->setCornerRadius(8);
+                swatch->setFocusable(true);
+                swatch->setHideHighlightBackground(true);
+                swatch->setBackgroundColor(accentColor(i));
+                if (i == accentIndex()) {
+                    auto* selected = makeMutedLabel(brls::getStr("lunarnx/dashboard/selected"), 16);
+                    selected->setTextColor(p.background);
+                    selected->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+                    selected->setVerticalAlign(brls::VerticalAlign::CENTER);
+                    selected->setGrow(1);
+                    swatch->addView(selected);
+                }
+                swatch->registerClickAction([this, i](brls::View*) { return save(i, wallpaperUrl()); });
+                row->addView(swatch);
+                routes.back().push_back(swatch);
             }
-            swatch->registerClickAction([this, i](brls::View*) {
-                return save(i, wallpaperUrl());
-            });
-            row->addView(swatch);
+            page->addView(row);
         }
-        row->setDefaultFocusedIndex(accentIndex());
-        page->addView(row);
-        page->addView(makeSectionHeader(brls::getStr("lunarnx/dashboard/wallpaper")));
-        auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/wallpaper_hint"), 18);
-        hint->setHeight(54);
-        page->addView(hint);
-        auto* browse = makeSidebarButton(brls::getStr("lunarnx/dashboard/browse"), false, UiIcon::Library);
-        browse->setHeight(64);
+        auto* section = makeSectionHeader(brls::getStr("lunarnx/dashboard/wallpaper"));
+        section->setMarginTop(18);
+        page->addView(section);
+        const std::string ids[] = {"", kOrbitWallpaper, kAuroraWallpaper, kDuskWallpaper, kMidnightWallpaper, kAccentWallpaper};
+        const char* names[] = {"default_preview", "orbit", "aurora", "dusk", "midnight", "accent_wallpaper"};
+        auto* backgrounds = new brls::Box(brls::Axis::ROW);
+        backgrounds->setMarginTop(10);
+        routes.emplace_back();
+        for (int i = 0; i < 6; ++i) {
+            auto* tile = new brls::Box(brls::Axis::COLUMN);
+            tile->setWidth(176); tile->setHeight(145);
+            tile->setMarginRight(12);
+            tile->setCornerRadius(8);
+            tile->setBackgroundColor(wallpaperUrl() == ids[i] ? p.accent_soft : p.surface);
+            tile->setFocusable(true);
+            tile->setHideHighlightBackground(true);
+            auto* preview = new WallpaperPreview(ids[i]);
+            preview->setHeight(88);
+            tile->addView(preview);
+            auto* label = makeMutedLabel(brls::getStr(std::string("lunarnx/dashboard/") + names[i]), 15);
+            label->setHeight(32);
+            label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+            label->setSingleLine(true);
+            tile->addView(label);
+            if (wallpaperUrl() == ids[i]) {
+                auto* selected = makeMutedLabel(brls::getStr("lunarnx/dashboard/selected"), 13);
+                selected->setTextColor(p.accent);
+                selected->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+                tile->addView(selected);
+            }
+            tile->registerClickAction([this, id = ids[i]](brls::View*) { return save(accentIndex(), id); });
+            backgrounds->addView(tile);
+            routes.back().push_back(tile);
+        }
+        page->addView(backgrounds);
+        auto* browse = makeSidebarButton(brls::getStr("lunarnx/dashboard/game_wallpaper"), false, UiIcon::Library);
+        browse->setHeight(52);
+        browse->setMarginTop(14);
         browse->registerClickAction([done = done_](brls::View*) {
             return brls::Application::popActivity(brls::TransitionAnimation::NONE, [done] { done(true); });
         });
-        auto* backgrounds = new brls::Box(brls::Axis::ROW);
-        browse->setWidth(362);
-        browse->setHeight(110);
-        browse->setBackgroundColor(p.surface);
-        browse->setMarginRight(14);
-        backgrounds->addView(browse);
-        auto* orbit = makeSidebarButton(brls::getStr("lunarnx/dashboard/orbit"), wallpaperUrl() == kOrbitWallpaper, UiIcon::Cloud);
-        orbit->registerClickAction([this](brls::View*) { return save(accentIndex(), kOrbitWallpaper); });
-        orbit->setWidth(362);
-        orbit->setHeight(110);
-        orbit->setMarginRight(14);
-        orbit->setBackgroundColor(wallpaperUrl() == kOrbitWallpaper ? p.accent_soft : p.surface);
-        backgrounds->addView(orbit);
-        auto* reset = makeSidebarButton(brls::getStr("lunarnx/dashboard/default_wallpaper"), false, UiIcon::Home);
-        reset->setWidth(362);
-        reset->setHeight(110);
-        reset->setBackgroundColor(wallpaperUrl().empty() ? p.accent_soft : p.surface);
-        reset->registerClickAction([this](brls::View*) { return save(accentIndex(), ""); });
-        backgrounds->addView(reset);
-        page->addView(backgrounds);
+        page->addView(browse);
+        routes.push_back({browse});
+        wireVerticalGridNavigation(routes);
+        auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/wallpaper_hint"), 15);
+        hint->setHeight(26);
+        page->addView(hint);
         return makeAppFrame(brls::getStr("lunarnx/dashboard/personalize"), page);
     }
 
@@ -450,20 +533,22 @@ public:
     ~ProfileActivity() { alive_->store(false); }
     brls::View* createContentView() override {
         auto* page = new brls::Box(brls::Axis::ROW);
-        page->setPadding(20, 52, 32, 52);
+        page->setPadding(16, 52, 24, 52);
         auto* identity = new brls::Box(brls::Axis::COLUMN);
-        identity->setWidth(350);
+        identity->setWidth(338);
         identity->setMarginRight(24);
-        identity->setPadding(24, 24, 24, 24);
-        identity->setBackgroundColor(uiPalette().surface);
-        identity->setCornerRadius(14);
-        identity->setAlignItems(brls::AlignItems::CENTER);
+        identity->setPadding(18, 18, 18, 18);
+        identity->setBackgroundColor(nvgRGB(21, 23, 28));
+        identity->setCornerRadius(16);
+        auto* banner = new WallpaperPreview(kAccentWallpaper);
+        banner->setHeight(166);
+        banner->setPadding(12, 10, 12, 10);
+        banner->setAlignItems(brls::AlignItems::CENTER);
+        banner->setJustifyContent(brls::JustifyContent::CENTER);
         auto* avatar = new brls::Image();
-        avatar->setWidth(164);
-        avatar->setHeight(164);
-        avatar->setCornerRadius(82);
+        avatar->setWidth(136); avatar->setHeight(136);
+        avatar->setCornerRadius(68);
         avatar->setScalingType(brls::ImageScalingType::FILL);
-        avatar->setBackgroundColor(uiPalette().surface_alt);
         avatar->setImageFromRes("img/platform/xbox.png");
         if (gamerpic_) {
             avatar->setFreeTexture(false);
@@ -471,43 +556,69 @@ public:
                                     static_cast<int>(gamerpic_->size()));
             avatar->setFreeTexture(true);
         }
-        identity->addView(avatar);
-        auto* name = makeMutedLabel(ctrl_->getGamertag(), 29);
-        name->setMarginTop(18);
-        name->setHeight(44);
-        name->setSingleLine(true);
-        name->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        banner->addView(avatar);
+        identity->addView(banner);
+        auto* name = makeMutedLabel(ctrl_->getGamertag(), 28);
+        name->setMarginTop(12); name->setHeight(38); name->setSingleLine(true);
         name->setTextColor(uiPalette().text);
         identity->addView(name);
-        auto* score = makeMutedLabel("", 32);
-        score->setHeight(56);
-        score->setTextColor(uiPalette().accent);
-        identity->addView(makeMutedLabel(brls::getStr("lunarnx/dashboard/gamerscore"), 17));
-        identity->addView(score);
-        auto* tier = makeMutedLabel("", 18);
-        tier->setHeight(36);
+        auto* realName = makeMutedLabel("", 17);
+        realName->setHeight(26); realName->setSingleLine(true); realName->setVisibility(brls::Visibility::GONE);
+        identity->addView(realName);
+        auto* tier = makeMutedLabel("", 17);
+        tier->setHeight(28); tier->setTextColor(uiPalette().accent);
         identity->addView(tier);
+        auto* location = makeMutedLabel("", 16);
+        location->setHeight(26); location->setSingleLine(true); location->setVisibility(brls::Visibility::GONE);
+        identity->addView(location);
+        auto* bio = makeMutedLabel("", 16);
+        bio->setIsWrapping(true); bio->setHeight(74); bio->setVisibility(brls::Visibility::GONE);
+        identity->addView(bio);
         auto* back = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::Home);
-        back->setHeight(48);
-        back->setMarginTop(18);
+        back->setHeight(48); back->setMarginTop(8);
         back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
         identity->addView(back);
-        auto apply = [name, score, tier](const api::DashboardAccount& profile) {
+        page->addView(identity);
+
+        auto* pane = new brls::Box(brls::Axis::COLUMN);
+        pane->setGrow(1); pane->setWidth(0);
+        auto* stats = new brls::Box(brls::Axis::ROW);
+        stats->setHeight(107); stats->setMarginBottom(16);
+        auto metric = [stats](const std::string& label, bool accent) {
+            auto* card = new brls::Box(brls::Axis::COLUMN);
+            card->setWidth(0); card->setGrow(1); card->setMarginRight(10);
+            card->setPadding(12, 15, 12, 15);
+            card->setCornerRadius(12); card->setBackgroundColor(nvgRGB(31, 34, 41));
+            auto* value = makeMutedLabel("—", 30);
+            value->setHeight(45);
+            value->setTextColor(accent ? uiPalette().accent : uiPalette().text);
+            card->addView(value);
+            auto* caption = makeMutedLabel(label, 15);
+            caption->setSingleLine(true); card->addView(caption);
+            stats->addView(card);
+            return value;
+        };
+        auto* score = metric(brls::getStr("lunarnx/dashboard/gamerscore"), true);
+        auto* unlocked = metric(brls::getStr("lunarnx/dashboard/recent_unlocked"), false);
+        auto* earned = metric(brls::getStr("lunarnx/dashboard/recent_score"), false);
+        pane->addView(stats);
+        auto apply = [name, score, tier, realName, location, bio](const api::DashboardAccount& profile) {
             if (!profile.gamertag.empty()) name->setText(profile.gamertag);
-            score->setText(profile.gamerscore.empty() ? "—" : profile.gamerscore + " G");
-            tier->setText(profile.account_tier);
+            if (!profile.gamerscore.empty()) score->setText(profile.gamerscore + " G");
+            if (!profile.account_tier.empty()) tier->setText(profile.account_tier);
+            if (!profile.real_name.empty()) { realName->setText(profile.real_name); realName->setVisibility(brls::Visibility::VISIBLE); }
+            if (!profile.location.empty()) { location->setText(profile.location); location->setVisibility(brls::Visibility::VISIBLE); }
+            if (!profile.bio.empty()) { bio->setText(profile.bio); bio->setVisibility(brls::Visibility::VISIBLE); }
         };
         apply(profile_);
-        page->addView(identity);
-        auto* pane = new brls::Box(brls::Axis::COLUMN);
-        pane->setGrow(1);
-        pane->setWidth(0);
-        auto* title = makeMutedLabel(brls::getStr("lunarnx/dashboard/achievements"), 27);
-        title->setHeight(48);
-        title->setTextColor(uiPalette().text);
+        auto* title = makeMutedLabel(brls::getStr("lunarnx/dashboard/achievements"), 25);
+        title->setHeight(40); title->setTextColor(uiPalette().text);
         pane->addView(title);
+        auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/achievement_hint"), 15);
+        hint->setHeight(28);
+        pane->addView(hint);
         auto* scroll = new brls::ScrollingFrame();
-        scroll->setGrow(1);
+        scroll->setGrow(1); scroll->setHeight(0);
         auto* list = new brls::Box(brls::Axis::COLUMN);
         scroll->setContentView(list);
         pane->addView(scroll);
@@ -515,21 +626,51 @@ public:
         list->addView(state);
         page->addView(pane);
         auto alive = alive_;
-        if (!lunar::platform::startNetworkWorker("profile-page", [alive, ctrl = ctrl_, apply, list, state] {
+        if (!lunar::platform::startNetworkWorker("profile-page", [alive, ctrl = ctrl_, apply, list, state, unlocked, earned, back] {
             auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
-            auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
+            auto profile = ctrl->fetchDashboardAccount(api::AccountPage::ProfileDetails, cancel);
+            brls::sync([alive, apply, profile = std::move(profile)] {
+                if (alive->load() && profile.available) apply(profile);
+            });
+            if (cancel()) return;
             auto achievements = ctrl->fetchDashboardAccount(api::AccountPage::Achievements, cancel);
-            brls::sync([alive, apply, list, state, profile = std::move(profile), achievements = std::move(achievements)] {
+            brls::sync([alive, list, state, unlocked, earned, back, achievements = std::move(achievements)] {
                 if (!alive->load()) return;
-                if (profile.available) apply(profile);
-                if (!achievements.available || achievements.rows.empty()) {
-                    state->setText(brls::getStr(achievements.available ? "lunarnx/dashboard/empty" : "lunarnx/dashboard/unavailable"));
+                if (!achievements.available) {
+                    state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+                    return;
+                }
+                unlocked->setText(std::to_string(achievements.rows.size()));
+                unsigned total = 0;
+                bool complete = true;
+                for (const auto& row : achievements.rows) {
+                    if (row.score.empty() || row.score.size() > 5 || row.score.find_first_not_of("0123456789") != std::string::npos)
+                        complete = false;
+                    else total += static_cast<unsigned>(std::stoul(row.score));
+                }
+                if (complete) earned->setText(std::to_string(total) + " G");
+                if (achievements.rows.empty()) {
+                    state->setText(brls::getStr("lunarnx/dashboard/empty"));
                     return;
                 }
                 state->setVisibility(brls::Visibility::GONE);
                 size_t count = 0;
-                for (const auto& row : achievements.rows)
-                    list->addView(makeAccountRow(row, false, count++ < 12));
+                for (const auto& row : achievements.rows) {
+                    auto* item = makeAccountRow(row, false, count++ < 12);
+                    item->setBackgroundColor(nvgRGB(31, 34, 41));
+                    item->setCornerRadius(10);
+                    item->setCustomNavigationRoute(brls::FocusDirection::LEFT, back);
+                    item->registerClickAction([row](brls::View*) {
+                        std::string detail = row.name + "\n" + row.detail;
+                        if (!row.description.empty()) detail += "\n\n" + row.description;
+                        if (row.timestamp.size() >= 10) detail += "\n" + row.timestamp.substr(0, 10);
+                        auto* dialog = new brls::Dialog(detail);
+                        dialog->addButton(brls::getStr("lunarnx/common/back"), [] {});
+                        dialog->open();
+                        return true;
+                    });
+                    list->addView(item);
+                }
             });
         })) state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
@@ -553,17 +694,29 @@ public:
     bool isTranslucent() override { return true; }
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 145));
-        shade->setPadding(22, 30, 22, 30);
-        auto* page = new GuidePanel();
-        page->setWidth(580);
-        page->setPadding(20, 24, 18, 24);
+        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 178));
+        shade->setPadding(24, 32, 24, 32);
+        // Same fixed dock geometry and charcoal surfaces as the Guide.
+        auto* dock = new brls::Box(brls::Axis::ROW);
+        dock->setWidth(514); dock->setPadding(12, 12, 12, 12);
+        dock->setCornerRadius(18); dock->setBackgroundColor(nvgRGB(21, 23, 28));
+        auto* rail = new brls::Box(brls::Axis::COLUMN);
+        rail->setWidth(76); rail->setPadding(8, 8, 8, 8);
+        rail->setCornerRadius(14); rail->setMarginRight(18);
+        rail->setBackgroundColor(nvgRGB(12, 14, 18));
+        auto* back = makeSidebarButton("", true, UiIcon::Message);
+        back->setWidth(58); back->setHeight(58); back->setCornerRadius(12);
+        back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
+        rail->addView(back);
+        dock->addView(rail);
+        auto* page = new brls::Box(brls::Axis::COLUMN);
+        page->setGrow(1); page->setWidth(0); page->setPadding(6, 6, 4, 0);
         auto* header = new brls::Box(brls::Axis::ROW);
-        header->setHeight(66);
+        header->setHeight(56);
         header->setAlignItems(brls::AlignItems::CENTER);
         auto* avatar = new brls::Image();
-        avatar->setWidth(56); avatar->setHeight(56);
-        avatar->setCornerRadius(28); avatar->setMarginRight(14);
+        avatar->setWidth(44); avatar->setHeight(44);
+        avatar->setCornerRadius(22); avatar->setMarginRight(12);
         avatar->setImageFromRes("img/platform/xbox.png");
         const auto url = api::dashboardImageUrl(image_);
         if (!url.empty()) {
@@ -571,30 +724,37 @@ public:
             loader.preview(avatar, url); loader.load(avatar, url, loader.currentBatch());
         }
         header->addView(avatar);
-        auto* name = makeMutedLabel(name_, 24);
+        auto* name = makeMutedLabel(name_, 23);
         name->setGrow(1); name->setWidth(0); name->setSingleLine(true);
         name->setTextColor(uiPalette().text);
         header->addView(name);
-        auto* back = makeSidebarButton("", false, UiIcon::None);
-        back->setText("B"); back->setWidth(52);
-        back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
-        header->addView(back);
         page->addView(header);
-        status_ = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 16);
-        status_->setHeight(33);
+        auto divider = [page] {
+            auto* line = new brls::Box(brls::Axis::ROW);
+            line->setHeight(1); line->setBackgroundColor(nvgRGB(54, 57, 64));
+            page->addView(line);
+        };
+        divider();
+        status_ = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 15);
+        status_->setHeight(33); status_->setIsWrapping(true);
         page->addView(status_);
         auto* scroll = new brls::ScrollingFrame();
         scroll->setHeight(0); scroll->setGrow(1);
         list_ = new brls::Box(brls::Axis::COLUMN);
         scroll->setContentView(list_);
         page->addView(scroll);
-        draft_label_ = makeMutedLabel("", 17);
-        draft_label_->setHeight(52);
-        draft_label_->setSingleLine(true);
-        page->addView(draft_label_);
+        divider();
+        auto* composer = new brls::Box(brls::Axis::COLUMN);
+        composer->setPadding(10, 8, 8, 8);
+        composer->setBackgroundColor(nvgRGB(31, 34, 41)); composer->setCornerRadius(10);
+        composer->setMarginTop(8);
+        draft_label_ = makeMutedLabel("", 15);
+        draft_label_->setHeight(44); draft_label_->setIsWrapping(true);
+        composer->addView(draft_label_);
         auto* actions = new brls::Box(brls::Axis::ROW);
-        auto* compose = makeSidebarButton(brls::getStr("lunarnx/dashboard/compose"), false, UiIcon::Message);
-        compose->setGrow(1); compose->setWidth(0);
+        auto* compose = makeSidebarButton(brls::getStr("lunarnx/dashboard/reply"), false, UiIcon::Message);
+        compose->setGrow(1); compose->setWidth(0); compose->setHeight(44);
+        compose->setBackgroundColor(nvgRGB(44, 47, 55));
         compose->registerClickAction([this](brls::View*) {
             if (busy_) return true;
             auto alive = alive_;
@@ -608,44 +768,62 @@ public:
         actions->addView(compose);
         draft_focus_ = compose;
         auto* send = makeSidebarButton(brls::getStr("lunarnx/dashboard/send"), false, UiIcon::None);
-        send->setWidth(130); send->setBackgroundColor(uiPalette().accent_soft);
+        send->setWidth(92); send->setHeight(44); send->setMarginLeft(8);
+        send->setBackgroundColor(uiPalette().accent_soft);
         send->registerClickAction([this](brls::View*) { sendDraft(); return true; });
+        compose->setCustomNavigationRoute(brls::FocusDirection::RIGHT, send);
+        compose->setCustomNavigationRoute(brls::FocusDirection::LEFT, back);
+        send->setCustomNavigationRoute(brls::FocusDirection::LEFT, compose);
+        back->setCustomNavigationRoute(brls::FocusDirection::RIGHT, compose);
         actions->addView(send);
-        page->addView(actions);
+        composer->addView(actions);
+        page->addView(composer);
+        auto* footer = makeMutedLabel(brls::getStr("lunarnx/dashboard/conversation_controls"), 14);
+        footer->setHeight(32); footer->setVerticalAlign(brls::VerticalAlign::CENTER);
+        page->addView(footer);
         updateDraft();
-        page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
+        shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
                              [](brls::View*) { return brls::Application::popActivity(); });
-        page->registerAction(brls::getStr("lunarnx/dashboard/retry"), brls::ControllerButton::BUTTON_X,
+        shade->registerAction(brls::getStr("lunarnx/dashboard/retry"), brls::ControllerButton::BUTTON_X,
                              [this](brls::View*) { reload(); return true; });
-        shade->addView(page);
+        shade->registerAction(brls::getStr("lunarnx/dashboard/latest_message"), brls::ControllerButton::BUTTON_Y,
+                             [this](brls::View*) {
+                                 if (last_bubble_) brls::Application::giveFocus(last_bubble_);
+                                 return true;
+                             });
+        dock->addView(page);
+        shade->addView(dock);
         reload();
         return shade;
     }
 private:
     void updateDraft() {
-        draft_label_->setText(draft_.empty() ? brls::getStr("lunarnx/dashboard/compose") :
+        draft_label_->setText(draft_.empty() ? brls::getStr("lunarnx/dashboard/draft_empty") :
             std::to_string(draft_.size()) + "/256  " + draft_);
     }
     void addBubble(const api::DashboardAccountRow& message) {
         auto* line = new brls::Box(brls::Axis::ROW);
         line->setJustifyContent(message.mine ? brls::JustifyContent::FLEX_END : brls::JustifyContent::FLEX_START);
-        line->setMarginBottom(12);
+        line->setMarginBottom(8);
         auto* bubble = new brls::Box(brls::Axis::COLUMN);
-        bubble->setWidth(std::clamp(150.0f + static_cast<float>(message.detail.size()) * 4.0f, 180.0f, 410.0f));
-        bubble->setPadding(12, 16, 12, 16);
-        bubble->setCornerRadius(12);
+        bubble->setWidth(std::clamp(70.0f + static_cast<float>(message.detail.size()) * 7.0f, 102.0f, 300.0f));
+        bubble->setPadding(8, 12, 8, 12);
+        bubble->setCornerRadius(10);
         bubble->setBackgroundColor(message.mine ? uiPalette().accent_soft : nvgRGB(38, 41, 48));
-        auto* sender = makeMutedLabel(message.mine ? brls::getStr("lunarnx/dashboard/you") : name_, 15);
-        sender->setHeight(22);
-        bubble->addView(sender);
-        auto* text = makeMutedLabel(message.detail, 20);
+        auto* text = makeMutedLabel(message.detail, 18);
         text->setTextColor(uiPalette().text);
         text->setIsWrapping(true);
         bubble->addView(text);
+        if (message.timestamp.size() >= 16) {
+            auto* timestamp = makeMutedLabel(message.timestamp.substr(5, 5) + "  " + message.timestamp.substr(11, 5), 12);
+            timestamp->setHeight(18); timestamp->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+            bubble->addView(timestamp);
+        }
         bubble->setFocusable(true);
         bubble->setHideHighlightBackground(true);
         line->addView(bubble);
         list_->addView(line);
+        last_bubble_ = bubble;
     }
     void reload() {
         if (busy_) return;
@@ -664,10 +842,11 @@ private:
                 }
                 // Move focus outside the old message list before destroying it.
                 if (auto* focus = draft_focus_) brls::Application::giveFocus(focus);
+                last_bubble_ = nullptr;
                 list_->clearViews();
                 for (const auto& message : result.rows) addBubble(message);
                 status_->setText(result.rows.empty() ? brls::getStr("lunarnx/dashboard/empty")
-                    : brls::getStr("lunarnx/dashboard/chat_refresh"));
+                    : "");
             });
         })) { busy_ = false; status_->setText(brls::getStr("lunarnx/dashboard/unavailable")); }
     }
@@ -697,6 +876,7 @@ private:
     brls::Box* list_ = nullptr;
     brls::Label *status_ = nullptr, *draft_label_ = nullptr;
     brls::View* draft_focus_ = nullptr;
+    brls::View* last_bubble_ = nullptr;
     bool busy_ = false;
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 };
@@ -1021,7 +1201,7 @@ private:
 
 void MainActivity::applyWallpaper(PosterLoader::BatchId batch) {
     std::string tile;
-    if (wallpaperUrl() == kOrbitWallpaper) {
+    if (isBuiltinWallpaper(wallpaperUrl())) {
         static_cast<GameArt*>(wallpaper_)->load("", "", batch);
         return;
     }

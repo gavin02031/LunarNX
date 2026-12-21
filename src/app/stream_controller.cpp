@@ -312,11 +312,15 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
     }
-    auto response = fetch(page == api::AccountPage::Profile
-        ? endpoint + ",Gamertag,Gamerscore,AccountTier" : endpoint,
+    auto response = fetch(page == api::AccountPage::ProfileDetails
+        ? endpoint + ",Gamertag,Gamerscore,AccountTier,RealName,Bio,Location"
+        : page == api::AccountPage::Profile ? endpoint + ",Gamertag,Gamerscore,AccountTier" : endpoint,
         page == api::AccountPage::Friends ? "7" : "2");
-    if (page == api::AccountPage::Profile && !cancel() && !response.network_error &&
+    if (page == api::AccountPage::ProfileDetails && !cancel() && !response.network_error &&
             response.status_code == 400)
+        response = fetch(endpoint + ",Gamertag,Gamerscore,AccountTier", "2");
+    if ((page == api::AccountPage::Profile || page == api::AccountPage::ProfileDetails) &&
+            !cancel() && !response.network_error && response.status_code == 400)
         response = fetch(endpoint, "2");
     if (page == api::AccountPage::Friends)
         lunar::diagnosticLog("social", "Friends PeopleHub status=%d network=%d", response.status_code, response.network_error);
