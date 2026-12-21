@@ -17,6 +17,16 @@ int main() {
                stream::VideoPresentationMode::RealtimeAdaptive, 2,
                25'000) == 1);
 
+    assert(stream::stalePresentationFramesToDrop(
+               stream::VideoPresentationMode::RealtimeResilient, 2, 39'999) == 0);
+    assert(stream::stalePresentationFramesToDrop(
+               stream::VideoPresentationMode::RealtimeResilient, 2, 40'000) == 1);
+    assert(stream::stalePresentationFramesToDrop(
+               stream::VideoPresentationMode::RealtimeResilient, 1, 180'000) == 0);
+    static_assert(app::kCloudMaxDecodeAccessUnits == 12);
+    static_assert(app::kCloudMaxDecodeBytes == 8 * 1024 * 1024);
+    static_assert(app::kCloudMaxDecodeAge.count() == 180);
+
     auto catch_up = stream::videoDecodeCatchUpDecision(
         stream::VideoDecodeCatchUpMode::Realtime,
         false,
@@ -104,7 +114,7 @@ int main() {
                stream::AudioLatencyMode::Resilient) == 4);
 
     // Home should always choose the freshest already-decoded frame, including
-    // after a burst/recovery. Cloud and PS keep their existing FIFO/adaptive modes.
+    // after a burst/recovery. Cloud adapts stale-frame tolerance; PS remains independent.
     app::XboxLatencyController home_freshness(false);
     webrtc::NetworkPathEstimate home_path;
     for (const auto quality : {webrtc::NetworkPathQuality::Good,
@@ -130,6 +140,7 @@ int main() {
     path.quality = webrtc::NetworkPathQuality::Good;
     path.observed_quality = webrtc::NetworkPathQuality::Good;
     path.sequence = 1;
+    path.window_packets = 2000;
     assert(app::xboxVideoPresentationMode(false, path) ==
            stream::VideoPresentationMode::RealtimeLatest);
     path.quality = webrtc::NetworkPathQuality::Fair;
@@ -142,9 +153,10 @@ int main() {
     app::XboxLatencyController cloud_latency(true);
     auto latency = cloud_latency.observe(path, false);
     assert(latency.mode == app::XboxLatencyMode::Balanced);
-    for (int window = 0; window < 8; ++window) {
+    for (int window = 0; window < 3; ++window) {
         ++path.sequence;
         latency = cloud_latency.observe(path, false);
+        if (window < 2) assert(latency.mode == app::XboxLatencyMode::Balanced);
     }
     assert(latency.mode == app::XboxLatencyMode::Realtime);
     assert(latency.video_presentation ==
@@ -159,11 +171,11 @@ int main() {
     latency = cloud_latency.observe(path, true);
     assert(latency.mode == app::XboxLatencyMode::Recovery);
     assert(latency.video_presentation ==
-           stream::VideoPresentationMode::BufferedFifo);
+           stream::VideoPresentationMode::RealtimeResilient);
     assert(latency.audio_latency == stream::AudioLatencyMode::Resilient);
     path.quality = webrtc::NetworkPathQuality::Good;
     path.observed_quality = webrtc::NetworkPathQuality::Good;
-    for (int window = 0; window < 4; ++window) {
+    for (int window = 0; window < 2; ++window) {
         ++path.sequence;
         latency = cloud_latency.observe(path, false);
         assert(latency.mode == app::XboxLatencyMode::Recovery);
@@ -171,6 +183,18 @@ int main() {
     ++path.sequence;
     latency = cloud_latency.observe(path, false);
     assert(latency.mode == app::XboxLatencyMode::Balanced);
+
+    // Empty samples and repeated observations cannot speed up recovery.
+    cloud_latency.observe(path, true);
+    for (int i = 0; i < 4; ++i) {
+        assert(cloud_latency.observe(path, false).mode == app::XboxLatencyMode::Recovery);
+    }
+    path.window_packets = 0;
+    for (int i = 0; i < 5; ++i) {
+        ++path.sequence;
+        assert(cloud_latency.observe(path, false).mode == app::XboxLatencyMode::Recovery);
+    }
+    path.window_packets = 2000;
 
     // Media recovery can start between one-second path estimates. It must not
     // wait for a new sequence before expanding the protective buffers.

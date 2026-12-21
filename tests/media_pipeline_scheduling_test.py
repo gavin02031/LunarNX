@@ -12,6 +12,7 @@ def require(condition: bool, message: str) -> None:
 
 header = (ROOT / "src/stream/media_pipeline.h").read_text()
 xbox = (ROOT / "src/app/stream_controller.cpp").read_text()
+session = (ROOT / "src/app/xbox_stream_session.cpp").read_text()
 ps = (ROOT / "src/ps/ps_stream_controller.cpp").read_text()
 pipeline = (ROOT / "src/stream/media_pipeline.cpp").read_text()
 renderer = (ROOT / "src/stream/video_renderer.cpp").read_text()
@@ -26,6 +27,10 @@ require("VideoSchedulingMode video_scheduling" in header,
         "media options must carry the selected video scheduling mode")
 require("VideoSchedulingMode::RealtimeQueued" in xbox,
         "Xbox controller must explicitly select isolated realtime queue scheduling")
+require("if (is_cloud_profile) {" in session and
+        "effective_media_options.video_scheduling = stream::VideoSchedulingMode::BoundedLowLatency" in session and
+        "kCloudMaxDecodeAge" in session,
+        "Cloud should override default queue limits without changing Home")
 require("VideoSchedulingMode::BoundedLowLatency" in ps,
         "PlayStation controller must default to bounded low-latency scheduling")
 require("LUNARNX_PS_DIRECT_VIDEO" in ps and

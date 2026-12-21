@@ -147,6 +147,11 @@ void test_path_estimator_uses_deadline_loss_across_windows() {
     path = estimator.observe(sample);
     require(path.unrecovered_loss_ppm >= 10'000,
             "late recovery from another window cannot cancel new final loss");
+
+    sample = nextSample(sample, 0, 0, 0, 20);
+    path = estimator.observe(sample);
+    require(path.unrecovered_loss_ppm == 1'000'000,
+            "finalized loss remains visible during a no-packet window");
 }
 
 void test_profile_specific_jitter_policy() {
@@ -431,6 +436,16 @@ int main() {
                                       0, 0, 45, 5, 40, 15000));
     require(capacity_limited.targetKbps() == 15000,
             "loss with measured throughput and RTT congestion still downshifts");
+
+    AdaptiveBitrateController cloud_lite(NetworkPathMode::Cloud, 10000);
+    AdaptiveBitrateSignal backlog;
+    backlog.receiver_backlog = true;
+    cloud_lite.observe(estimate(1), backlog);
+    require(cloud_lite.targetKbps() == 6000, "one burst does not cause a downshift");
+    cloud_lite.observe(estimate(1), backlog);
+    require(cloud_lite.targetKbps() == 6000, "duplicate pressure sample is ignored");
+    cloud_lite.observe(estimate(2), backlog);
+    require(cloud_lite.targetKbps() == 5000, "sustained decoder pressure reduces bitrate on a healthy path");
 
     std::cout << "Adaptive bitrate controller tests passed\n";
     return 0;

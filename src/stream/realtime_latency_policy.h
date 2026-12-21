@@ -7,11 +7,14 @@ namespace lunar::stream {
 
 // BufferedFifo preserves one decoded frame of elasticity. RealtimeAdaptive
 // only catches up when that frame has already crossed the stale threshold.
+// RealtimeResilient tolerates a short network repair burst but avoids
+// accumulating presentation delay after the encoded dependencies are decoded.
 // RealtimeLatest always selects the newest decoded frame at presentation.
 enum class VideoPresentationMode : uint8_t {
     BufferedFifo,
     RealtimeAdaptive,
     RealtimeLatest,
+    RealtimeResilient,
 };
 
 inline const char* videoPresentationModeName(VideoPresentationMode mode) {
@@ -20,11 +23,13 @@ inline const char* videoPresentationModeName(VideoPresentationMode mode) {
         case VideoPresentationMode::RealtimeAdaptive:
             return "realtime-adaptive";
         case VideoPresentationMode::RealtimeLatest: return "realtime-latest";
+        case VideoPresentationMode::RealtimeResilient: return "realtime-resilient";
     }
     return "unknown";
 }
 
 inline constexpr uint64_t kRealtimePresentationStaleUs = 25'000;
+inline constexpr uint64_t kResilientPresentationStaleUs = 40'000;
 
 constexpr size_t stalePresentationFramesToDrop(VideoPresentationMode mode,
                                                 size_t pending_frames,
@@ -32,7 +37,9 @@ constexpr size_t stalePresentationFramesToDrop(VideoPresentationMode mode,
     return pending_frames > 1 &&
                (mode == VideoPresentationMode::RealtimeLatest ||
                 (mode == VideoPresentationMode::RealtimeAdaptive &&
-                 oldest_wait_us >= kRealtimePresentationStaleUs))
+                 oldest_wait_us >= kRealtimePresentationStaleUs) ||
+                (mode == VideoPresentationMode::RealtimeResilient &&
+                 oldest_wait_us >= kResilientPresentationStaleUs))
         ? pending_frames - 1
         : 0;
 }

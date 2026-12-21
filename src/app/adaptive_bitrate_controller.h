@@ -13,6 +13,7 @@ struct AdaptiveBitrateSignal {
     int decoded_width = 0;
     int decoded_height = 0;
     bool hard_recovery = false;
+    bool receiver_backlog = false; // decoded frames repeatedly suppressed to catch up
 };
 
 // Receiver-side REMB controller for Xbox streams. NetworkPathEstimator owns
@@ -90,8 +91,13 @@ public:
         const bool moderate_loss_congested =
             path.unrecovered_loss_ppm >= kCongestedLossPpm &&
             (queue_congested || rtt_congested);
+        // Local decode pressure is distinct from path congestion. Only use
+        // it for cloud, and require the ordinary consecutive-window threshold
+        // so an isolated repair burst does not cause needless bitrate changes.
+        const bool receiver_congested = mode_ == webrtc::NetworkPathMode::Cloud &&
+            signal.receiver_backlog;
         const bool strong_congestion = severe || moderate_loss_congested ||
-            queue_congested;
+            queue_congested || receiver_congested;
         const bool rtt_only_congestion = rtt_congested &&
             !strong_congestion;
         const bool congested = strong_congestion ||
@@ -99,7 +105,8 @@ public:
         // A few repaired packets are normal on Wi-Fi/WAN and must not pin a
         // recovered stream at the floor forever. Stable absolute WAN RTT is
         // acceptable; congestion is RTT inflation over the path baseline.
-        const bool stable = path.window_packets >= kMinimumPacketsPerWindow &&
+        const bool stable = !receiver_congested &&
+            path.window_packets >= kMinimumPacketsPerWindow &&
             path.detected_loss_ppm < kStableDetectedLossPpm &&
             path.unrecovered_loss_ppm < kStableFinalLossPpm &&
             path.queue_drops == 0 &&

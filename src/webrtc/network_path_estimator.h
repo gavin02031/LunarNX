@@ -125,8 +125,12 @@ public:
             next.detected_missing;
         next.detected_loss_ppm = total == 0 ? 0 :
             static_cast<uint64_t>(next.detected_missing) * 1'000'000u / total;
-        next.unrecovered_loss_ppm = total == 0 ? 0 :
-            static_cast<uint64_t>(next.unrecovered_missing) * 1'000'000u / total;
+        // A batch repaired/expired in this window may have been detected
+        // during a previous one. Missing-only windows are not loss-free
+        // and the loss fraction must always remain within 0..100%.
+        const uint64_t final_total = std::max<uint64_t>(total, next.unrecovered_missing);
+        next.unrecovered_loss_ppm = final_total == 0 ? 0 :
+            static_cast<uint64_t>(next.unrecovered_missing) * 1'000'000u / final_total;
 
         const uint64_t payload_bytes = delta(sample.video_payload_bytes,
                                              previous_.video_payload_bytes);

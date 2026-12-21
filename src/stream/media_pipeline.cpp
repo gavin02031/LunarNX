@@ -544,7 +544,7 @@ bool MediaPipeline::enqueueVideoPacket(const uint8_t* data,
     packet.contains_vcl = packet.access_unit.has_vcl;
     packet.enqueued_at = std::chrono::steady_clock::now();
 
-    // Bounded PS ingress must avoid copying access units that are already
+    // Bounded ingress must avoid copying access units that are already
     // known to be unusable. The full admission check below remains required
     // because queue depth and age can change while the AU is being copied.
     bool drop_before_copy = false;
@@ -1117,6 +1117,10 @@ void MediaPipeline::videoWorkerLoop() {
                                                  dropped_bytes)) {
                     bounded_video_stats_.recovery_age++;
                     bounded_video_stats_.idr_requests++;
+                    // Count expired AUs in release builds too, so the Xbox
+                    // bitrate controller can observe receiver overload.
+                    if (auto* perf = perfStats())
+                        perf->recordVideoQueueDrops(static_cast<uint32_t>(dropped_packets));
                 }
                 decode_catch_up_active = false;
                 maybeLogBoundedVideoStatsLocked(now);

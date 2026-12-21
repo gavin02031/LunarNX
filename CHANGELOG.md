@@ -2,6 +2,14 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.9.0 (2026-12-21)
+
+- Start the streaming performance phase: cap cloud encoded-video ingress at 12 access units, 8 MiB and 180 ms, using keyframe recovery on overflow rather than displaying a growing backlog.
+- Drop stale decoded frames in balanced/recovery playback without discarding the only available picture.
+- Reduce bitrate on sustained decoder pressure even when network quality looks healthy, and count loss finalized in otherwise empty receive windows.
+- Return to low-latency audio and video after distinct healthy network windows; do not count idle or duplicated samples as recovery.
+- Preserve dashboard, Guide, updater, input cadence and Home/PlayStation scheduling.
+
 ## 0.8.10 (2026-12-21)
 
 - Centralize stable updates under Settings → Software updates, with a persistent automatic-update toggle and installed version.

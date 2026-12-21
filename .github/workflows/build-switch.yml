@@ -65,6 +65,8 @@ jobs:
           make -f Makefile.desktop outbound_queue_tests
           make -f Makefile.desktop stream_resilience_tests
           make -f Makefile.desktop video_jitter_tests
+          make -f Makefile.desktop adaptive_bitrate_tests
+          make -f Makefile.desktop realtime_latency_policy_tests
           make -f Makefile.desktop http_client_cancel_tests
           make -f Makefile.desktop auth_refresh_cancel_tests
           make -f Makefile.desktop network_worker_shutdown_tests

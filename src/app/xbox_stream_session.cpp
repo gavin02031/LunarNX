@@ -335,6 +335,14 @@ bool XboxStreamSession::start(const StreamProfile& profile,
         xboxVideoDecodeCatchUpMode(is_cloud_profile);
     effective_media_options.audio_latency_mode =
         xboxAudioLatencyMode(is_cloud_profile);
+    if (is_cloud_profile) {
+        // Keep WebRTC receive and decode isolated, but prevent stale encoded
+        // video from growing to seconds behind live playback under stress.
+        effective_media_options.video_scheduling = stream::VideoSchedulingMode::BoundedLowLatency;
+        effective_media_options.video_queue_limits.max_packets = kCloudMaxDecodeAccessUnits;
+        effective_media_options.video_queue_limits.max_bytes = kCloudMaxDecodeBytes;
+        effective_media_options.video_queue_limits.max_age = kCloudMaxDecodeAge;
+    }
     if (!media_.initialize(profile.width, profile.height, &perf_,
                            effective_media_options)) {
         lunar::diagnosticLog("xbox-stream", "Media init failed");
@@ -990,6 +998,8 @@ void XboxStreamSession::runLoop(StreamProfile profile,
     uint32_t keyframe_queue_drop_baseline = 0;
     uint32_t keyframe_srtp_baseline = 0;
     uint32_t adaptation_corrupt_baseline = 0;
+    uint32_t adaptation_decode_drop_baseline = perf_.video_queue_drops.load();
+    uint32_t adaptation_catchup_baseline = perf_.decoded_catchup_suppressed.load();
     bool adaptation_waiting_keyframe = false;
     int reconnect_count = 0;
     uint32_t renderer_recovery_attempts = 0;
@@ -1219,7 +1229,15 @@ void XboxStreamSession::runLoop(StreamProfile profile,
                 perf_.decoded_video_width.load());
             bitrate_signal.decoded_height = static_cast<int>(
                 perf_.decoded_video_height.load());
+            const uint32_t decoder_drops = perf_.video_queue_drops.load();
+            const uint32_t catchup_suppressed = perf_.decoded_catchup_suppressed.load();
+            bitrate_signal.receiver_backlog = profile.type == SessionType::Cloud &&
+                !media_health.presentation_suspended &&
+                catchup_suppressed >= adaptation_catchup_baseline &&
+                catchup_suppressed - adaptation_catchup_baseline >= 6;
             bitrate_signal.hard_recovery =
+                (profile.type == SessionType::Cloud && decoder_drops > adaptation_decode_drop_baseline &&
+                 !media_health.presentation_suspended) ||
                 media_stats.video_h264_corrupt_frames >
                     adaptation_corrupt_baseline ||
                 (media_stats.video_waiting_keyframe &&
@@ -1229,6 +1247,8 @@ void XboxStreamSession::runLoop(StreamProfile profile,
                                             bitrate_signal);
             adaptation_corrupt_baseline =
                 media_stats.video_h264_corrupt_frames;
+            adaptation_decode_drop_baseline = decoder_drops;
+            adaptation_catchup_baseline = catchup_suppressed;
             adaptation_waiting_keyframe =
                 media_stats.video_waiting_keyframe;
             if (target_bitrate_kbps != previous_bitrate_kbps) {
@@ -1238,7 +1258,7 @@ void XboxStreamSession::runLoop(StreamProfile profile,
                     "detected=%u recovered=%u unrecovered=%u "
                     "unrecovered_loss_ppm=%llu received_kbps=%u "
                     "queue_depth=%u queue_drops=%u rtt_ms=%u "
-                    "baseline_ms=%u inflation_ms=%u",
+                    "baseline_ms=%u inflation_ms=%u decode_pressure=%d hard_recovery=%d",
                     previous_bitrate_kbps,
                     target_bitrate_kbps,
                     webrtc::networkPathQualityName(
@@ -1253,7 +1273,9 @@ void XboxStreamSession::runLoop(StreamProfile profile,
                     media_stats.network_path.queue_drops,
                     media_stats.network_path.raw_rtt_ms,
                     media_stats.network_path.baseline_rtt_ms,
-                    media_stats.network_path.rtt_inflation_ms);
+                    media_stats.network_path.rtt_inflation_ms,
+                    bitrate_signal.receiver_backlog ? 1 : 0,
+                    bitrate_signal.hard_recovery ? 1 : 0);
             }
             const uint32_t bitrate_bps = static_cast<uint32_t>(
                 target_bitrate_kbps) * 1000u;

@@ -2,8 +2,18 @@
 
 #include "../stream/realtime_latency_policy.h"
 #include "../webrtc/network_path_estimator.h"
+#include <chrono>
 
 namespace lunar::app {
+
+// Normal jitter is absorbed before decode. This secondary emergency budget
+// limits complete access units on the receiver, not packets in the network
+// repair buffer. At 60 fps 12 AUs cover about 200 ms of burst traffic.
+inline constexpr size_t kCloudMaxDecodeAccessUnits = 12;
+inline constexpr size_t kCloudMaxDecodeBytes = 8 * 1024 * 1024;
+inline constexpr std::chrono::milliseconds kCloudMaxDecodeAge{180};
+inline constexpr uint32_t kCloudLatencyMinPackets = 100;
+
 
 enum class XboxLatencyMode : uint8_t {
     Realtime,
@@ -23,7 +33,7 @@ inline const char* xboxLatencyModeName(XboxLatencyMode mode) {
 struct XboxLatencyState {
     XboxLatencyMode mode = XboxLatencyMode::Balanced;
     stream::VideoPresentationMode video_presentation =
-        stream::VideoPresentationMode::BufferedFifo;
+        stream::VideoPresentationMode::RealtimeResilient;
     stream::VideoDecodeCatchUpMode video_decode_catch_up =
         stream::VideoDecodeCatchUpMode::Resilient;
     stream::AudioLatencyMode audio_latency =
@@ -63,6 +73,10 @@ public:
             (path.quality == webrtc::NetworkPathQuality::Poor ||
              path.observed_quality == webrtc::NetworkPathQuality::Poor);
         if (recovery_pending || poor) {
+            // Mark this sequence consumed even when an asynchronous recovery
+            // bypasses de-duplication. A stale clean sample must not count as
+            // the first recovery window after an event.
+            if (path.valid && path.sequence != 0) last_sequence_ = path.sequence;
             mode_ = XboxLatencyMode::Recovery;
             clean_windows_ = 0;
             fair_windows_ = 0;
@@ -72,12 +86,12 @@ public:
         // Recovery is an asynchronous media event and must bypass the
         // one-second network-window de-duplication below. Leaving Recovery,
         // however, still requires distinct clean estimator windows.
-        if (path.valid && path.sequence != 0) {
-            if (path.sequence == last_sequence_) return makeState();
-            last_sequence_ = path.sequence;
-        }
+        if (!path.valid || path.sequence == 0 || path.sequence == last_sequence_)
+            return makeState();
+        last_sequence_ = path.sequence;
 
         const bool good = path.valid &&
+            path.window_packets >= kCloudLatencyMinPackets &&
             path.quality == webrtc::NetworkPathQuality::Good &&
             path.observed_quality == webrtc::NetworkPathQuality::Good;
         const bool fair = path.valid &&
@@ -116,8 +130,8 @@ public:
     }
 
 private:
-    static constexpr uint32_t kRecoveryCleanWindows = 5;
-    static constexpr uint32_t kRealtimeCleanWindows = 8;
+    static constexpr uint32_t kRecoveryCleanWindows = 3;
+    static constexpr uint32_t kRealtimeCleanWindows = 4;
     static constexpr uint32_t kFairWindowsToBalance = 2;
 
     XboxLatencyState makeState() const {
@@ -138,7 +152,7 @@ private:
         result.video_presentation =
             mode_ == XboxLatencyMode::Realtime
                 ? stream::VideoPresentationMode::RealtimeAdaptive
-                : stream::VideoPresentationMode::BufferedFifo;
+                : stream::VideoPresentationMode::RealtimeResilient;
         result.video_decode_catch_up =
             mode_ == XboxLatencyMode::Realtime
                 ? stream::VideoDecodeCatchUpMode::Realtime
@@ -167,7 +181,7 @@ private:
 inline stream::VideoPresentationMode xboxVideoPresentationMode(
     bool cloud,
     const webrtc::NetworkPathEstimate&) {
-    return cloud ? stream::VideoPresentationMode::BufferedFifo
+    return cloud ? stream::VideoPresentationMode::RealtimeResilient
                  : stream::VideoPresentationMode::RealtimeLatest;
 }
 
