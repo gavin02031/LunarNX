@@ -6,9 +6,9 @@
 
 Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capable Nintendo Switch systems, optimized for Switch Lite. Its controller-first dashboard, configurable Guide and low-latency streaming bring cloud gaming into a handheld console experience. No Xbox console is required; access to the game and a supported region are required.
 
-[Download latest release](https://github.com/gavin02031/LunarNX/releases/latest) · [Build status](https://github.com/gavin02031/LunarNX/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/LunarNX/issues)
+[Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Current milestone: v0.9.9 — Xphere v1.0 preview.** The Switch build and release publishing passed; the final v1.0 designation is reserved for hardware regression testing.
+**Current milestone: Xphere v1.0.0.** This release targets stable daily use; verify the upgrade, account migration and streaming on real hardware.
 
 ## Highlights
 
@@ -25,7 +25,7 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 2. Extract `Xphere.zip` to the SD root or copy `Xphere.nro` to `sdmc:/switch/Xphere/Xphere.nro`.
 3. Open hbmenu in full-memory mode using title override on a homebrew-capable Switch. Launch Xphere. On first launch it stages supported LunarNX account and preference files into `sdmc:/switch/Xphere/data` and preserves the old files. Rebuild any forwarder in Sphaira after confirming everything works.
 
-**v1.0 preview:** This build requires hardware validation before it can be called stable. Ownership is based on confirmed cloud-access evidence, not a complete Microsoft Store receipt history. An unconfirmed library does not mean you own no games.
+**Ownership and compatibility:** Real hardware regression testing remains required. Ownership is based on confirmed cloud-access evidence, not a complete Microsoft Store receipt history. An unconfirmed library does not mean you own no games.
 
 The app restores a cached catalog when available. Press **X** on Home to refresh it and fetch square tile artwork. Older catalog entries and titles without a square tile use cropped posters. Never share your sign-in code, token files or SD card data folder.
 
@@ -88,3 +88,7 @@ Xphere is based on LunarNX by thinkzhou and builds on [chiaki-ng](https://github
 Original LunarNX code outside the PlayStation module is available under the MIT License. PlayStation support links against chiaki-ng under AGPL-3.0. A combined binary containing the PlayStation path must be distributed under AGPL-3.0 terms with the complete corresponding source code and applicable dependency modifications available. See [LICENSE](LICENSE), [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Xphere is a fork of LunarNX and is not affiliated with, authorized by, or endorsed by Microsoft, Xbox, Sony Interactive Entertainment, PlayStation, Nintendo, or the maintainers of the referenced projects. All product names and trademarks belong to their respective owners.
+
+### Cloud playtime
+
+Settings → Cloud playtime opens a QR handoff to the official Xbox cloud gaming page. Complete purchase on your phone with the same Microsoft account, then select Refresh cloud access. Xphere does not process payments or display an unverified hour balance. Settings → Library status shows catalog and confirmed-owned counts plus the latest refresh status. Personalize Home → Home preferences has a pins-only shelf mode; use a pinned game’s options to move it to the front.

@@ -2,6 +2,16 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.0.0 (2026-12-21)
+
+- Add Cloud playtime in Settings, with an official Xbox checkout QR handoff and a refresh-access action; no local payment processing or invented balance.
+- Add Library status with actual loaded catalog, confirmed ownership and refresh status.
+- Personalize Home with a persistent pins-only shelf and a move-pin-to-front action; keep existing account preferences backward compatible.
+- Pin/unpin games from their details page. Search all cloud titles directly when a filtered library search has no matches.
+- Make dashboard menus controller-friendly with explicit vertical focus routes and compact rows for larger option menus.
+- Switch About and updater URLs to the renamed Xphere repository while retaining legacy download aliases and verified update installation.
+- Preserve the v0.9 streaming engine and original-license attribution. Stability on real hardware, owned-library completeness and post-rename upgrade behavior still require verification.
+
 ## 0.9.9 (2026-12-21)
 
 - Xphere v1.0 preview: new original icon, release banner and startup video asset, updated app metadata and user-facing branding. The video is supplied as a release asset, not played during app startup yet.

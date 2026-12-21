@@ -38,6 +38,18 @@ def main() -> None:
     poster_header = read("src/ui/poster_loader.h")
     poster_source = read("src/ui/poster_loader.cpp")
 
+    require("https://www.xbox.com/cloud-gaming" in main_source and "CloudPlaytimeActivity" in main_source and
+            "openCloudPlaytime" in main_header,
+            "cloud playtime must hand off to the official Xbox site")
+    require("void MainActivity::openLibraryStatus()" in main_source and "api::CloudAccess::Direct" in main_source,
+            "the library status must count only confirmed direct ownership")
+    require("dashboard_prefs_.pins_only" in main_source and "promoteDashboardPin" in main_source,
+            "the Home shelf must honor local pin layout preferences")
+    require("cloud_filter_ != CloudLibraryFilter::Catalog && (cloud_filter_ == CloudLibraryFilter::All || !cloud_search_query_.empty())" in main_source,
+            "empty filtered searches must offer the full catalog")
+    require("https://api.github.com/repos/gavin02031/Xphere/releases/latest" in main_source,
+            "new updates must use the renamed repository")
+
     require("acknowledgeFailure" in loading_header + loading_source,
             "stream startup failures must wait for explicit acknowledgement")
     require("failure_pending_" in loading_header and

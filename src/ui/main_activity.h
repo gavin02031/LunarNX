@@ -39,6 +39,9 @@ private:
     void checkForUpdate(bool automatic = false);
     void showUpdateScreen();
     void openUpdateSettings();
+    void openCloudPlaytime();
+    void openLibraryStatus();
+    void promotePin(const api::CloudTitle& title);
     void onPause() override { dashboard_active_ = false; }
     bool dashboard_active_ = false;
     std::shared_ptr<ReleaseUpdateState> update_state_;

@@ -280,7 +280,7 @@ jobs:
           notes = "\n".join(lines[start:end]).strip()
           if not notes:
               raise SystemExit("No release notes found")
-          notes += "\n\n### Installation\n\nExtract Xphere.zip to your SD root. Existing LunarNX users can update in-app: the legacy asset is identical, and Xphere copies supported settings into /switch/Xphere/data on first launch. Keep the legacy folder until you verify your account and settings. This is a v1.0 release candidate, not a hardware-certified stable release.\n"
+          notes += "\n\n### Installation\n\nExtract Xphere.zip to your SD root. Existing LunarNX users can update in-app: the legacy asset is identical, and Xphere copies supported settings into /switch/Xphere/data on first launch. Keep the legacy folder until you verify your account and settings. Real hardware verification of this release is still required.\n"
           Path(destination).write_text(notes)
           PYTHON
 
@@ -294,7 +294,7 @@ jobs:
               "$RUNNER_TEMP/release/Xphere-startup.mp4" \
               "$RUNNER_TEMP/release/SHA256SUMS" \
               --target "$GITHUB_SHA" \
-              --title "Xphere $RELEASE_TAG — v1.0 preview" \
+              --title "Xphere $RELEASE_TAG" \
               --notes-file "$notes"
           else
             gh release upload "$RELEASE_TAG" \

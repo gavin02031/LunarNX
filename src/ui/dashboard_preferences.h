@@ -22,6 +22,7 @@ struct DashboardPreferences {
     std::string motto;
     std::string featured_achievement; // local showcase, not a service setting
     bool motion = true;
+    bool pins_only = false; // Home shelf only; does not erase service history
     int dim = 0; // additional darkening, percent
 };
 inline bool validDashboardKey(const std::string& key) {
@@ -34,6 +35,12 @@ inline bool toggleDashboardKey(std::vector<std::string>& keys, const std::string
     if(it!=keys.end()){keys.erase(it);return true;}
     if(keys.size()>=limit)return false;
     keys.push_back(key);return true;
+}
+inline bool promoteDashboardPin(DashboardPreferences& state,const std::string& key) {
+    auto it=std::find(state.pins.begin(),state.pins.end(),key);
+    if(it==state.pins.end() || it==state.pins.begin()) return false;
+    std::rotate(state.pins.begin(),it,it+1);
+    return true;
 }
 inline void recordDashboardRecent(DashboardPreferences& state,const std::string& key) {
     if(!validDashboardKey(key))return;
@@ -56,6 +63,7 @@ inline std::string encodeDashboardPreferences(const DashboardPreferences& state,
     for(const auto& group:state.groups){out<<std::quoted(group.name)<<'\n';list(group.titles);}
     out<<"profile86 "<<state.banner<<' '<<state.private_profile<<' '<<state.auto_update<<' '<<std::quoted(state.motto)<<'\n';
     out<<"showcase89 "<<std::quoted(state.featured_achievement)<<'\n';
+    out<<"home100 "<<state.pins_only<<'\n';
     return out.str();
 }
 inline DashboardPreferences decodeDashboardPreferences(const std::string& data,const std::string& owner) {
@@ -79,6 +87,9 @@ inline DashboardPreferences decodeDashboardPreferences(const std::string& data,c
         std::string featured;
         if (in >> marker >> std::quoted(featured) && marker == "showcase89" && validFeaturedAchievement(featured))
             state.featured_achievement = featured;
+        int pins_only;
+        if (in >> marker >> pins_only && marker == "home100" && (pins_only == 0 || pins_only == 1))
+            state.pins_only = pins_only != 0;
     }
     return state;
 }
