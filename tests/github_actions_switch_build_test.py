@@ -11,6 +11,9 @@ def require(text: str, fragment: str, source: str) -> None:
 
 workflow = (ROOT / ".github/workflows/build-switch.yml").read_text()
 require(workflow, "devkitpro/devkita64:20251117", "workflow")
+require(workflow, "host-input-tests:\n    runs-on: ubuntu-24.04", "workflow")
+require(workflow, "needs: [host-input-tests, build-switch]", "release gate")
+require(workflow, "make -f Makefile.desktop stream_input_router_tests", "workflow")
 require(workflow, "./scripts/setup_dependencies.sh", "workflow")
 require(workflow, "./scripts/setup_chiaki_dependencies.sh", "workflow")
 require(workflow, "./tools/chiaki_switch/build_in_container.sh", "workflow")

@@ -27,12 +27,17 @@ concurrency:
 
 jobs:
   host-input-tests:
-    runs-on: macos-15
+    runs-on: ubuntu-24.04
     timeout-minutes: 30
 
     steps:
       - name: Check out LunarNX
         uses: actions/checkout@v5
+
+      - name: Install headless host test dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libcurl4-openssl-dev libssl-dev
 
       - name: Check presentation shutdown lock ordering
         run: python3 tests/stream_presentation_lock_test.py
@@ -56,6 +61,7 @@ jobs:
         run: |
           make -f Makefile.desktop input_tests
           make -f Makefile.desktop xbox_input_accumulator_tests
+          make -f Makefile.desktop stream_input_router_tests
           make -f Makefile.desktop outbound_queue_tests
           make -f Makefile.desktop stream_resilience_tests
           make -f Makefile.desktop video_jitter_tests

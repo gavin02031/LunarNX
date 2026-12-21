@@ -1,4 +1,4 @@
-# LunarNX Desktop Test Build (macOS)
+# LunarNX Desktop Test Build (macOS app; macOS/Linux headless tests)
 #
 # Requires: brew install sdl2 ffmpeg curl openssl
 #
@@ -7,23 +7,31 @@
 
 CXX      = g++
 CC       = gcc
+HOST_OS := $(shell uname -s)
+ifeq ($(HOST_OS),Darwin)
 SDK_PATH = $(shell xcrun --show-sdk-path)
-COMMON_INCLUDES = -isysroot $(SDK_PATH) \
-		           -I$(SDK_PATH)/usr/include/c++/v1 \
-		           -I$(SDK_PATH)/usr/include \
-	           -I/opt/homebrew/include/SDL2 \
-		           -Isrc -Ilib \
+HOST_INCLUDES = -isysroot $(SDK_PATH) \
+               -I$(SDK_PATH)/usr/include/c++/v1 -I$(SDK_PATH)/usr/include \
+               -I/opt/homebrew/include/SDL2 -I/opt/homebrew/include
+HOST_LIBDIR = -L/opt/homebrew/lib
+HOST_IFACE_PREFIX = en0
+else
+# Headless host regression targets only; the desktop GUI still uses macOS frameworks.
+HOST_INCLUDES = -pthread
+HOST_LIBDIR =
+HOST_IFACE_PREFIX =
+endif
+COMMON_INCLUDES = $(HOST_INCLUDES) -Isrc -Ilib \
 		           -Ilib/libpeer/third_party/mbedtls/include \
 		           -Ilib/libpeer/third_party/libsrtp/include \
 		           -Ilib/libpeer/third_party/libsrtp/crypto/include \
-		           -I/opt/homebrew/include \
 		           -idirafter lib/libpeer/include -idirafter lib/libpeer/include/sys \
 		           -Ilib/libpeer/src \
 	           -Ilib/libpeer/build/dist/include \
 	           -Ilib/libpeer/build/dist/include/srtp2 \
 	           -Ilib/libpeer/third_party/coreHTTP/source/interface
 COMMON_DEFINES = -DPLATFORM_DESKTOP -DCONFIG_USE_LWIP=0 -DCONFIG_IPV6=1 -DCONFIG_USE_USRSCTP=0 \
-		         -DCONFIG_DTLS_USE_ECDSA=1 -DCONFIG_IFACE_PREFIX=\"en0\"
+		         -DCONFIG_DTLS_USE_ECDSA=1 -DCONFIG_IFACE_PREFIX=\"$(HOST_IFACE_PREFIX)\"
 APP_DIAG ?= 0
 DROP_DIAG ?= 0
 LATENCY_DIAG ?= 0
@@ -287,12 +295,12 @@ psn_auth_tests: $(PSN_AUTH_TEST_OBJS)
 
 http_client_cancel_tests: $(HTTP_CLIENT_CANCEL_TEST_OBJS)
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $(BUILD)/http_client_cancel_test $(HTTP_CLIENT_CANCEL_TEST_OBJS) -L/opt/homebrew/lib -lcurl
+	$(CXX) $(CXXFLAGS) -o $(BUILD)/http_client_cancel_test $(HTTP_CLIENT_CANCEL_TEST_OBJS) $(HOST_LIBDIR) -lcurl
 	./$(BUILD)/http_client_cancel_test
 
 auth_refresh_cancel_tests: $(AUTH_REFRESH_CANCEL_TEST_OBJS)
 	@mkdir -p $(BUILD)
-	$(CXX) $(CXXFLAGS) -o $(BUILD)/auth_refresh_cancel_test $(AUTH_REFRESH_CANCEL_TEST_OBJS) -L/opt/homebrew/lib -lcurl -lssl -lcrypto
+	$(CXX) $(CXXFLAGS) -o $(BUILD)/auth_refresh_cancel_test $(AUTH_REFRESH_CANCEL_TEST_OBJS) $(HOST_LIBDIR) -lcurl -lssl -lcrypto
 	./$(BUILD)/auth_refresh_cancel_test
 
 network_worker_shutdown_tests: $(NETWORK_WORKER_SHUTDOWN_TEST_OBJS)
