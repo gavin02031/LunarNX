@@ -1,0 +1,43 @@
+name: Bug or regression
+description: Report a reproducible Xphere issue.
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not attach authentication files, tokens, session URLs, or the entire SD data folder. Redact private account details from screenshots and logs.
+  - type: input
+    id: version
+    attributes:
+      label: Xphere version
+      placeholder: v0.9.9
+    validations:
+      required: true
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device
+      options:
+        - Switch Lite
+        - Switch
+        - Switch OLED
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: What happened, and how can we reproduce it?
+      description: Include expected behavior and steps from launch.
+    validations:
+      required: true
+  - type: textarea
+    id: streaming
+    attributes:
+      label: Streaming details (if relevant)
+      description: Resolution, game, Wi-Fi conditions, visible freezes, input delay, and performance-overlay readings. Do not share session identifiers.
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Redacted screenshots or logs
+      description: Optional. Remove account identity, authorization codes and personal information.
