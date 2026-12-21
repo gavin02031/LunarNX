@@ -4,6 +4,8 @@
 #include <borealis.hpp>
 
 #include <string>
+#include <functional>
+#include <vector>
 #include "local_wallpaper.h"
 
 namespace lunar::ui {
@@ -82,6 +84,25 @@ enum class UiIcon {
 brls::Button* makeSidebarButton(const std::string& label, bool active = false,
                                 UiIcon icon = UiIcon::None);
 void setSidebarButtonActive(brls::Button* button, bool active);
+brls::Button* makeSettingsTile(const std::string& label, UiIcon icon);
+
+// Shared controller-first settings grid. Detail panes stay alive until
+// the activity closes, so switching categories never discards edits.
+class SettingsDeck final : public brls::Box {
+public:
+    SettingsDeck();
+    void addTile(const std::string& label, UiIcon icon, std::function<bool()> action);
+    void addSection(const std::string& label, const std::string& subtitle,
+                    UiIcon icon, brls::Box* controls);
+    bool backToMenu();
+private:
+    brls::Button* appendTile(const std::string& label, UiIcon icon);
+    brls::Box* menu_ = nullptr;
+    brls::Box* row_ = nullptr;
+    brls::Box* active_ = nullptr;
+    brls::Button* return_focus_ = nullptr;
+    std::vector<std::vector<brls::View*>> routes_;
+};
 brls::Box* makePageHeading(const std::string& title,
                            const std::string& subtitle = "");
 
@@ -89,7 +110,7 @@ brls::Box* makeGuideHeader(const std::string& title);
 
 class GuidePanel final : public brls::Box {
 public:
-    GuidePanel() : Box(brls::Axis::COLUMN) {}
+    explicit GuidePanel(brls::Axis axis = brls::Axis::COLUMN) : Box(axis) {}
     void draw(NVGcontext* vg, float x, float y, float width, float height,
               brls::Style style, brls::FrameContext* ctx) override;
 };

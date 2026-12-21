@@ -1,5 +1,6 @@
 #ifdef __SWITCH__
 #include "ui_style.h"
+#include "grid_navigation.h"
 
 #include <algorithm>
 #include <utility>
@@ -246,8 +247,13 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgSave(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
-    nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x + width * .45f, y + height,
-        nvgRGB(24, 25, 33), nvgRGB(18, 17, 28)));
+    // Dark upper surface for text, with the user's accent gradually
+    // emerging below the midpoint. Blend rather than add opacity to
+    // keep the white Guide labels readable even with bright accents.
+    const auto base = nvgRGB(21, 23, 28);
+    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .46f);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .35f, x, y + height,
+        base, bottom));
     nvgFill(vg);
 
     nvgRestore(vg);
@@ -479,6 +485,72 @@ void setSidebarButtonActive(brls::Button* button, bool active) {
     if (auto* sidebar = dynamic_cast<SidebarButton*>(button)) {
         sidebar->setActive(active);
     }
+}
+
+brls::Button* makeSettingsTile(const std::string& label, UiIcon icon) {
+    auto* tile = makeSidebarButton(label, false, icon);
+    tile->setWidth(548);
+    tile->setHeight(104);
+    tile->setMarginRight(16);
+    tile->setBackgroundColor(uiPalette().surface_alt);
+    return tile;
+}
+
+SettingsDeck::SettingsDeck() : Box(brls::Axis::COLUMN) {
+    setPadding(36, 64, 32, 64);
+    menu_ = new brls::Box(brls::Axis::COLUMN);
+    menu_->setGrow(1);
+    addView(menu_);
+}
+
+brls::Button* SettingsDeck::appendTile(const std::string& label, UiIcon icon) {
+    if (routes_.empty() || routes_.back().size() == 2) {
+        row_ = new brls::Box(brls::Axis::ROW);
+        row_->setMarginTop(16);
+        menu_->addView(row_);
+        routes_.emplace_back();
+    }
+    auto* tile = makeSettingsTile(label, icon);
+    row_->addView(tile);
+    routes_.back().push_back(tile);
+    wireVerticalGridNavigation(routes_);
+    return tile;
+}
+
+void SettingsDeck::addTile(const std::string& label, UiIcon icon,
+                           std::function<bool()> action) {
+    appendTile(label, icon)->registerClickAction(
+        [action = std::move(action)](brls::View*) { return action(); });
+}
+
+void SettingsDeck::addSection(const std::string& label, const std::string& subtitle,
+                              UiIcon icon, brls::Box* controls) {
+    auto* tile = appendTile(label, icon);
+    auto* pane = new brls::Box(brls::Axis::COLUMN);
+    pane->setGrow(1);
+    pane->setVisibility(brls::Visibility::GONE);
+    pane->addView(makeSectionHeader(label, subtitle));
+    controls->setMarginTop(16);
+    pane->addView(controls);
+    addView(pane);
+    tile->registerClickAction([this, pane, tile, controls](brls::View*) {
+        active_ = pane;
+        return_focus_ = tile;
+        menu_->setVisibility(brls::Visibility::GONE);
+        pane->setVisibility(brls::Visibility::VISIBLE);
+        if (auto* first = controls->getDefaultFocus()) brls::Application::giveFocus(first);
+        return true;
+    });
+}
+
+bool SettingsDeck::backToMenu() {
+    if (!active_) return false;
+    active_->setVisibility(brls::Visibility::GONE);
+    active_ = nullptr;
+    menu_->setVisibility(brls::Visibility::VISIBLE);
+    if (return_focus_) brls::Application::giveFocus(return_focus_);
+    return_focus_ = nullptr;
+    return true;
 }
 
 brls::Box* makePageHeading(const std::string& title,

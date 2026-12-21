@@ -387,73 +387,27 @@ StreamSettingsActivity::StreamSettingsActivity(
       scope_(scope), personalize_(std::move(personalize)), sign_out_(std::move(signOut)) {}
 
 brls::View* StreamSettingsActivity::createContentView() {
-    auto* layout = new brls::Box(brls::Axis::ROW);
-    layout->setPadding(10, 40, 24, 40);
+    auto* layout = new SettingsDeck();
     layout->registerAction(brls::getStr("lunarnx/settings/back_action"),
-        brls::ControllerButton::BUTTON_B, [this](brls::View*) {
-            closeSettings();
+        brls::ControllerButton::BUTTON_B, [this, layout](brls::View*) {
+            if (!layout->backToMenu()) closeSettings();
             return true;
         });
-    auto* rail = new brls::Box(brls::Axis::COLUMN);
-    rail->setWidth(256);
-    rail->setMarginRight(32);
-    rail->setBackgroundColor(uiPalette().surface);
-    rail->setCornerRadius(14);
-    rail->setPadding(12, 10, 12, 10);
-    layout->addView(rail);
-    auto* sections = new brls::Box(brls::Axis::COLUMN);
-    sections->setGrow(1);
-    sections->setWidth(0);
-    layout->addView(sections);
 
-    // Sections retain their selector state while focus moves between categories.
-    auto section = [rail, sections](const std::string& title, const std::string& subtitle,
-                                    UiIcon icon, brls::Box* controls) {
-        const size_t index = sections->getChildren().size();
-        auto* button = makeSidebarButton(title, index == 0, icon);
-        button->setHeight(54);
-        button->setFontSize(19);
-        button->setMarginBottom(5);
-        rail->addView(button);
-        auto* pane = new brls::Box(brls::Axis::COLUMN);
-        pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
-        pane->setPadding(14, 12, 20, 12);
-        pane->setCornerRadius(9);
-        pane->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
-        auto* heading = makeMutedLabel(title, 32);
-        heading->setTextColor(uiPalette().text);
-        heading->setHeight(46);
-        heading->setSingleLine(true);
-        pane->addView(heading);
-        auto* detail = makeMutedLabel(subtitle, 18);
-        detail->setHeight(subtitle.empty() ? 12 : 40);
-        pane->addView(detail);
+    auto section = [layout](const std::string& title, const std::string& subtitle,
+                            UiIcon icon, brls::Box* controls) {
         controls->setPadding(0, 0, 0, 0);
-        controls->setMarginTop(12);
         controls->setBorderThickness(0);
         controls->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
         for (auto* cell : controls->getChildren()) {
-            cell->setHeight(82);
-            cell->setCornerRadius(10);
+            cell->setHeight(104);
+            cell->setCornerRadius(5);
+            cell->setHighlightCornerRadius(5);
             cell->setHideHighlightBackground(true);
-            cell->setMarginBottom(12);
-            cell->setBackgroundColor(uiPalette().card);
-            cell->setCustomNavigationRoute(brls::FocusDirection::LEFT, button);
+            cell->setMarginBottom(16);
+            cell->setBackgroundColor(uiPalette().surface_alt);
         }
-        pane->addView(controls);
-        sections->addView(pane);
-        button->getFocusEvent()->subscribe([index, rail, sections](brls::View*) {
-            for (size_t i = 0; i < sections->getChildren().size(); ++i) {
-                sections->getChildren()[i]->setVisibility(
-                    index == i ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-                setSidebarButtonActive(static_cast<brls::Button*>(rail->getChildren()[i]), i == index);
-            }
-        });
-        button->registerClickAction([controls](brls::View*) {
-            if (auto* first = controls->getDefaultFocus()) brls::Application::giveFocus(first);
-            return true;
-        });
-        button->setCustomNavigationRoute(brls::FocusDirection::RIGHT, controls);
+        layout->addSection(title, subtitle, icon, controls);
     };
 
     const bool addGlobalSettings = scope_ != StreamSettingsScope::Xbox;
@@ -704,24 +658,13 @@ brls::View* StreamSettingsActivity::createContentView() {
                 UiIcon::Account, account);
     }
 
-    auto* close = new brls::Button();
-    close->setText(brls::getStr("lunarnx/common/done"));
-    styleSecondaryButton(close);
-    close->setBackgroundColor(uiPalette().card);
-    close->setMarginTop(14);
-    close->registerClickAction([this](brls::View*) -> bool {
+    layout->addTile(brls::getStr("lunarnx/common/done"), UiIcon::None, [this] {
         closeSettings();
         return true;
     });
-    rail->addView(close);
-
-    auto* hint = makeMutedLabel(brls::getStr("lunarnx/settings/footer_back"), 13);
-    hint->setHeight(34);
-    hint->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
-    rail->addView(hint);
     return makeAppFrame(brls::getStr(scope_ == StreamSettingsScope::Global
         ? "lunarnx/common/global_settings"
-        : scope_ == StreamSettingsScope::Dashboard ? "lunarnx/common/settings"
+        : scope_ == StreamSettingsScope::Dashboard ? "lunarnx/dashboard/stream"
         : "lunarnx/common/xbox_settings"), layout);
 }
 

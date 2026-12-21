@@ -113,6 +113,25 @@ def main() -> None:
         require("makeAppFrame" in source,
                 f"{name} Activity must use the shared AppletFrame shell")
 
+    deck = read("src/ui/ui_style.cpp").split("SettingsDeck::SettingsDeck", 1)[1]
+    appearance = main_source.split("class AppearanceActivity final", 1)[1].split("struct DashboardEntry", 1)[0]
+    require("new SettingsDeck()" in settings_source and "new SettingsDeck()" in appearance and
+            "makeSettingsTile(entry.label, entry.icon)" in main_source and
+            "makeSettingsTile(label, icon)" in deck,
+            "dashboard, stream and appearance settings share the wide tile style")
+    require("backToMenu()" in settings_source and "backToMenu()" in appearance and
+            "giveFocus(return_focus_)" in deck and "wireVerticalGridNavigation(routes_)" in deck,
+            "category navigation must restore focus and preserve the page state")
+    require('addSection(brls::getStr("lunarnx/dashboard/color")' in appearance and
+            'addSection(brls::getStr("lunarnx/dashboard/wallpaper")' in appearance and
+            'addTile(brls::getStr("lunarnx/dashboard/game_wallpaper")' in appearance and
+            'addTile(brls::getStr("lunarnx/dashboard/home_preferences")' in appearance,
+            "personalization retains all four paths with independent color and wallpaper panes")
+    gradient = read("src/ui/ui_style.cpp").split("void GuidePanel::draw", 1)[1].split("static bool dashboardMotion", 1)[0]
+    require("new GuidePanel(brls::Axis::ROW)" in guide and
+            "nvgLerpRGBA(base, uiPalette().accent" in gradient and
+            "nvgLinearGradient" in gradient,
+            "Guide backdrop must use the live accent as its lower gradient")
     require("class StreamSettingsActivity : public brls::Activity" in settings_header,
             "stream settings must live in a dedicated Activity")
     require("SelectorCell" in settings_source and "BooleanCell" in settings_source,

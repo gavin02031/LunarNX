@@ -2,6 +2,13 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.9.1 (2026-12-21)
+
+- Unify Stream settings and Personalize Home with the existing Settings tile style, with category pages, larger color swatches and wallpaper previews.
+- Preserve all existing settings and save behavior; restore the focused category when backing out of a detail page.
+- Restore the live accent-color gradient on the lower portion of the dashboard and in-game Guide.
+- Retain all v0.9.0 streaming changes without further performance tuning in this UI follow-up.
+
 ## 0.9.0 (2026-12-21)
 
 - Start the streaming performance phase: cap cloud encoded-video ingress at 12 access units, 8 MiB and 180 ms, using keyframe recovery on overflow rather than displaying a growing backlog.

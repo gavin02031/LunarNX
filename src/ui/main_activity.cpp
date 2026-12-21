@@ -382,20 +382,19 @@ public:
 
     brls::View* createContentView() override {
         const auto& p = uiPalette();
-        auto* page = new brls::Box(brls::Axis::COLUMN);
-        page->setPadding(18, 52, 24, 52);
+        auto* page = new SettingsDeck();
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
-            [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
-        page->addView(makeSectionHeader(brls::getStr("lunarnx/dashboard/color")));
+            [page](brls::View*) { return page->backToMenu() || brls::Application::popActivity(brls::TransitionAnimation::NONE); });
+        auto* colors = new brls::Box(brls::Axis::COLUMN);
         std::vector<std::vector<brls::View*>> routes;
         for (int base = 0; base < kAccentCount; base += 6) {
             auto* row = new brls::Box(brls::Axis::ROW);
-            row->setMarginTop(10);
+            row->setMarginTop(16);
             routes.emplace_back();
             for (int i = base; i < std::min(base + 6, kAccentCount); ++i) {
                 auto* swatch = new brls::Box(brls::Axis::COLUMN);
                 swatch->setWidth(176);
-                swatch->setHeight(51);
+                swatch->setHeight(92);
                 swatch->setMarginRight(12);
                 swatch->setCornerRadius(8);
                 swatch->setFocusable(true);
@@ -413,11 +412,12 @@ public:
                 row->addView(swatch);
                 routes.back().push_back(swatch);
             }
-            page->addView(row);
+            colors->addView(row);
         }
-        auto* section = makeSectionHeader(brls::getStr("lunarnx/dashboard/wallpaper"));
-        section->setMarginTop(18);
-        page->addView(section);
+        wireVerticalGridNavigation(routes);
+        page->addSection(brls::getStr("lunarnx/dashboard/color"), "", UiIcon::Settings, colors);
+        routes.clear();
+        auto* wallpaperPane = new brls::Box(brls::Axis::COLUMN);
         const std::string ids[] = {"", kOrbitWallpaper, kAuroraWallpaper, kDuskWallpaper, kMidnightWallpaper, kAccentWallpaper};
         const char* names[] = {"default_preview", "orbit", "aurora", "dusk", "midnight", "accent_wallpaper"};
         auto* backgrounds = new brls::Box(brls::Axis::ROW);
@@ -425,14 +425,14 @@ public:
         routes.emplace_back();
         for (int i = 0; i < 6; ++i) {
             auto* tile = new brls::Box(brls::Axis::COLUMN);
-            tile->setWidth(176); tile->setHeight(145);
+            tile->setWidth(176); tile->setHeight(184);
             tile->setMarginRight(12);
             tile->setCornerRadius(8);
-            tile->setBackgroundColor(wallpaperUrl() == ids[i] ? p.accent_soft : p.surface);
+            tile->setBackgroundColor(wallpaperUrl() == ids[i] ? p.accent_soft : p.surface_alt);
             tile->setFocusable(true);
             tile->setHideHighlightBackground(true);
             auto* preview = new WallpaperPreview(ids[i]);
-            preview->setHeight(88);
+            preview->setHeight(116);
             tile->addView(preview);
             auto* label = makeMutedLabel(brls::getStr(std::string("lunarnx/dashboard/") + names[i]), 15);
             label->setHeight(32);
@@ -449,23 +449,19 @@ public:
             backgrounds->addView(tile);
             routes.back().push_back(tile);
         }
-        page->addView(backgrounds);
-        auto* browse = makeSidebarButton(brls::getStr("lunarnx/dashboard/game_wallpaper"), false, UiIcon::Library);
-        browse->setHeight(52);
-        browse->setMarginTop(14);
-        browse->registerClickAction([done = done_](brls::View*) {
+        wallpaperPane->addView(backgrounds);
+        auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/wallpaper_hint"), 18);
+        hint->setHeight(40);
+        hint->setMarginTop(16);
+        wallpaperPane->addView(hint);
+        wireVerticalGridNavigation(routes);
+        page->addSection(brls::getStr("lunarnx/dashboard/wallpaper"), "", UiIcon::Home, wallpaperPane);
+        page->addTile(brls::getStr("lunarnx/dashboard/game_wallpaper"), UiIcon::Library, [done = done_] {
             return brls::Application::popActivity(brls::TransitionAnimation::NONE, [done] { done(true); });
         });
-        auto* extra = makeSidebarButton(brls::getStr("lunarnx/dashboard/home_preferences"), false, UiIcon::Settings);
-        extra->setHeight(52); extra->setMarginTop(8);
-        extra->registerClickAction([action = preferences_](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE, action); });
-        page->addView(browse);
-        page->addView(extra);
-        routes.push_back({browse}); routes.push_back({extra});
-        wireVerticalGridNavigation(routes);
-        auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/wallpaper_hint"), 15);
-        hint->setHeight(26);
-        page->addView(hint);
+        page->addTile(brls::getStr("lunarnx/dashboard/home_preferences"), UiIcon::Settings, [action = preferences_] {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+        });
         return makeAppFrame(brls::getStr("lunarnx/dashboard/personalize"), page);
     }
 
@@ -515,11 +511,7 @@ public:
                 page->addView(row);
             }
             const auto& entry = entries_[i];
-            auto* tile = makeSidebarButton(entry.label, false, entry.icon);
-            tile->setWidth(548);
-            tile->setHeight(104);
-            tile->setMarginRight(16);
-            tile->setBackgroundColor(uiPalette().surface_alt);
+            auto* tile = makeSettingsTile(entry.label, entry.icon);
             tile->registerClickAction([action = entry.action](brls::View*) {
                 return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
             });
@@ -1367,11 +1359,10 @@ public:
         shade->setPadding(24, 32, 24, 32);
         // The Guide is an independent two-column dock. Its layout is fixed
         // for its lifetime; no Home shelf geometry or startup views are changed.
-        auto* panel = new brls::Box(brls::Axis::ROW);
+        auto* panel = new GuidePanel(brls::Axis::ROW);
         panel->setWidth(514);
         panel->setPadding(12, 12, 12, 12);
         panel->setCornerRadius(18);
-        panel->setBackgroundColor(nvgRGB(21, 23, 28));
         auto* rail = new brls::Box(brls::Axis::COLUMN);
         rail->setWidth(76);
         rail->setPadding(8, 8, 8, 8);
