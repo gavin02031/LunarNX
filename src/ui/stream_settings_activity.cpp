@@ -330,17 +330,17 @@ StreamSettingsActivity::StreamSettingsActivity(
 
 brls::View* StreamSettingsActivity::createContentView() {
     auto* layout = new brls::Box(brls::Axis::ROW);
-    layout->setPadding(16, 52, 28, 52);
+    layout->setPadding(10, 40, 24, 40);
     layout->registerAction(brls::getStr("lunarnx/settings/back_action"),
         brls::ControllerButton::BUTTON_B, [this](brls::View*) {
             closeSettings();
             return true;
         });
     auto* rail = new brls::Box(brls::Axis::COLUMN);
-    rail->setWidth(280);
-    rail->setMarginRight(26);
+    rail->setWidth(256);
+    rail->setMarginRight(32);
     rail->setBackgroundColor(uiPalette().surface);
-    rail->setCornerRadius(8);
+    rail->setCornerRadius(14);
     rail->setPadding(12, 10, 12, 10);
     layout->addView(rail);
     auto* sections = new brls::Box(brls::Axis::COLUMN);
@@ -359,9 +359,9 @@ brls::View* StreamSettingsActivity::createContentView() {
         rail->addView(button);
         auto* pane = new brls::Box(brls::Axis::COLUMN);
         pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
-        pane->setPadding(20, 24, 20, 24);
+        pane->setPadding(14, 12, 20, 12);
         pane->setCornerRadius(9);
-        pane->setBackgroundColor(uiPalette().surface);
+        pane->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
         auto* heading = makeMutedLabel(title, 32);
         heading->setTextColor(uiPalette().text);
         heading->setHeight(46);
@@ -375,10 +375,10 @@ brls::View* StreamSettingsActivity::createContentView() {
         controls->setBorderThickness(0);
         controls->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
         for (auto* cell : controls->getChildren()) {
-            cell->setHeight(72);
-            cell->setCornerRadius(5);
+            cell->setHeight(82);
+            cell->setCornerRadius(10);
             cell->setHideHighlightBackground(true);
-            cell->setMarginBottom(10);
+            cell->setMarginBottom(12);
             cell->setBackgroundColor(uiPalette().card);
             cell->setCustomNavigationRoute(brls::FocusDirection::LEFT, button);
         }

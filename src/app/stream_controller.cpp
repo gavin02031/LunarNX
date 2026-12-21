@@ -236,6 +236,27 @@ std::string StreamController::getGamertag() const {
     return auth_ ? auth_->getGamertag() : "";
 }
 
+api::HttpResponse StreamController::sendDashboardMessage(
+    const std::string& recipient, const std::string& text, api::HttpClient::CancelCallback cancel) {
+    const auto payload = api::dashboardMessagePayload(recipient, text);
+    if (payload.empty() || cancel()) return {};
+    std::string credential;
+    {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if (!auth_ || mock_mode_ || signing_out_ || cancel()) return {};
+        const auto token = auth_->getWebToken();
+        const auto hash = auth_->getUserHash();
+        if (token.empty() || hash.empty()) return {};
+        credential = "XBL3.0 x=" + hash + ";" + token;
+    }
+    api::HttpClient client;
+    const auto url = "https://xblmessaging.xboxlive.com/network/Xbox/users/me/conversations/users/xuid(" + recipient + ")";
+    return client.postSensitive(url, "Xbox message", payload,
+        {{"Authorization", credential}, {"Content-Type", "application/json"},
+         {"Accept", "application/json"}, {"Accept-Language", getPreferredGameLanguage()},
+         {"x-xbl-contract-version", "1"}}, cancel);
+}
+
 api::DashboardAccount StreamController::fetchDashboardAccount(
     api::AccountPage page, api::HttpClient::CancelCallback cancel, const std::string& recipient) {
     std::string credential;
@@ -308,7 +329,7 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
             const auto xuid = api::parseDashboardAccount(api::AccountPage::Profile, profile.body).xuid;
             if (!xuid.empty() && xuid.size() <= 20 && xuid.find_first_not_of("0123456789") == std::string::npos)
                 response = fetch("https://peoplehub.xboxlive.com/users/xuid(" + xuid +
-                    ")/people/friends/decoration/bio,detail,multiplayerSummary,preferredColor,presenceDetail", "7");
+                    ")/people/friends/decoration/detail,presenceDetail", "7");
         }
     }
     if (page == api::AccountPage::Friends && !cancel() && !response.network_error &&

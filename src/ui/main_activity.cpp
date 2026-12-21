@@ -20,6 +20,8 @@
 #include <ctime>
 #include <chrono>
 #include <cmath>
+#include <fstream>
+#include <cstdio>
 #include <borealis/views/widgets/battery.hpp>
 #include <borealis/views/widgets/wireless.hpp>
 
@@ -450,15 +452,16 @@ public:
         auto* page = new brls::Box(brls::Axis::ROW);
         page->setPadding(20, 52, 32, 52);
         auto* identity = new brls::Box(brls::Axis::COLUMN);
-        identity->setWidth(330);
+        identity->setWidth(350);
         identity->setMarginRight(24);
         identity->setPadding(24, 24, 24, 24);
         identity->setBackgroundColor(uiPalette().surface);
-        identity->setCornerRadius(10);
+        identity->setCornerRadius(14);
+        identity->setAlignItems(brls::AlignItems::CENTER);
         auto* avatar = new brls::Image();
-        avatar->setWidth(144);
-        avatar->setHeight(144);
-        avatar->setCornerRadius(72);
+        avatar->setWidth(164);
+        avatar->setHeight(164);
+        avatar->setCornerRadius(82);
         avatar->setScalingType(brls::ImageScalingType::FILL);
         avatar->setBackgroundColor(uiPalette().surface_alt);
         avatar->setImageFromRes("img/platform/xbox.png");
@@ -473,6 +476,7 @@ public:
         name->setMarginTop(18);
         name->setHeight(44);
         name->setSingleLine(true);
+        name->setHorizontalAlign(brls::HorizontalAlign::CENTER);
         name->setTextColor(uiPalette().text);
         identity->addView(name);
         auto* score = makeMutedLabel("", 32);
@@ -542,65 +546,157 @@ private:
 class ConversationActivity final : public brls::Activity {
 public:
     ConversationActivity(std::shared_ptr<app::StreamController> controller,
-                         std::string recipient, std::string name)
-        : controller_(std::move(controller)), recipient_(std::move(recipient)), name_(std::move(name)) {}
+                         std::string recipient, std::string name, std::string image = {})
+        : controller_(std::move(controller)), recipient_(std::move(recipient)),
+          name_(std::move(name)), image_(std::move(image)) {}
     ~ConversationActivity() { alive_->store(false); }
+    bool isTranslucent() override { return true; }
     brls::View* createContentView() override {
-        auto* page = new brls::Box(brls::Axis::COLUMN);
-        page->setPadding(16, 52, 24, 52);
+        auto* shade = new brls::Box(brls::Axis::ROW);
+        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 145));
+        shade->setPadding(22, 30, 22, 30);
+        auto* page = new GuidePanel();
+        page->setWidth(580);
+        page->setPadding(20, 24, 18, 24);
         auto* header = new brls::Box(brls::Axis::ROW);
-        header->setHeight(52);
-        auto* name = makeMutedLabel(name_, 25);
-        name->setGrow(1);
+        header->setHeight(66);
+        header->setAlignItems(brls::AlignItems::CENTER);
+        auto* avatar = new brls::Image();
+        avatar->setWidth(56); avatar->setHeight(56);
+        avatar->setCornerRadius(28); avatar->setMarginRight(14);
+        avatar->setImageFromRes("img/platform/xbox.png");
+        const auto url = api::dashboardImageUrl(image_);
+        if (!url.empty()) {
+            auto& loader = PosterLoader::instance();
+            loader.preview(avatar, url); loader.load(avatar, url, loader.currentBatch());
+        }
+        header->addView(avatar);
+        auto* name = makeMutedLabel(name_, 24);
+        name->setGrow(1); name->setWidth(0); name->setSingleLine(true);
+        name->setTextColor(uiPalette().text);
         header->addView(name);
-        auto* back = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::Home);
-        back->setWidth(170);
+        auto* back = makeSidebarButton("", false, UiIcon::None);
+        back->setText("B"); back->setWidth(52);
         back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
         header->addView(back);
         page->addView(header);
+        status_ = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 16);
+        status_->setHeight(33);
+        page->addView(status_);
         auto* scroll = new brls::ScrollingFrame();
-        scroll->setGrow(1);
-        auto* list = new brls::Box(brls::Axis::COLUMN);
-        scroll->setContentView(list);
+        scroll->setHeight(0); scroll->setGrow(1);
+        list_ = new brls::Box(brls::Axis::COLUMN);
+        scroll->setContentView(list_);
         page->addView(scroll);
-        auto* status = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
-        list->addView(status);
-        auto alive = alive_;
-        if (!lunar::platform::startNetworkWorker("social-conversation", [alive, ctrl = controller_, recipient = recipient_, name = name_, list, status] {
-            auto result = ctrl->fetchDashboardAccount(api::AccountPage::Conversation,
-                [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); }, recipient);
-            brls::sync([alive, name, list, status, result = std::move(result)] {
+        draft_label_ = makeMutedLabel("", 17);
+        draft_label_->setHeight(52);
+        draft_label_->setSingleLine(true);
+        page->addView(draft_label_);
+        auto* actions = new brls::Box(brls::Axis::ROW);
+        auto* compose = makeSidebarButton(brls::getStr("lunarnx/dashboard/compose"), false, UiIcon::Message);
+        compose->setGrow(1); compose->setWidth(0);
+        compose->registerClickAction([this](brls::View*) {
+            if (busy_) return true;
+            auto alive = alive_;
+            brls::Application::getImeManager()->openForText([this, alive](const std::string& value) {
                 if (!alive->load()) return;
-                if (!result.available || result.rows.empty()) {
-                    status->setText(brls::getStr(result.available ? "lunarnx/dashboard/empty" : "lunarnx/dashboard/unavailable"));
-                    return;
-                }
-                status->setVisibility(brls::Visibility::GONE);
-                for (const auto& message : result.rows) {
-                    auto* bubble = new brls::Box(brls::Axis::COLUMN);
-                    bubble->setPadding(10, 14, 10, 14);
-                    bubble->setMarginBottom(8);
-                    bubble->setCornerRadius(7);
-                    bubble->setBackgroundColor(message.mine ? uiPalette().accent_soft : uiPalette().card);
-                    auto* sender = makeMutedLabel(message.mine ? brls::getStr("lunarnx/dashboard/you") : name, 16);
-                    sender->setHeight(24);
-                    bubble->addView(sender);
-                    auto* text = makeMutedLabel(message.detail, 19);
-                    text->setTextColor(uiPalette().text);
-                    bubble->addView(text);
-                    bubble->setFocusable(true);
-                    bubble->setHideHighlightBackground(true);
-                    list->addView(bubble);
-                }
-            });
-        })) status->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+                draft_ = value;
+                updateDraft();
+            }, brls::getStr("lunarnx/dashboard/compose"), "", 256, draft_, 0);
+            return true;
+        });
+        actions->addView(compose);
+        draft_focus_ = compose;
+        auto* send = makeSidebarButton(brls::getStr("lunarnx/dashboard/send"), false, UiIcon::None);
+        send->setWidth(130); send->setBackgroundColor(uiPalette().accent_soft);
+        send->registerClickAction([this](brls::View*) { sendDraft(); return true; });
+        actions->addView(send);
+        page->addView(actions);
+        updateDraft();
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
                              [](brls::View*) { return brls::Application::popActivity(); });
-        return makeAppFrame(brls::getStr("lunarnx/dashboard/messages"), page);
+        page->registerAction(brls::getStr("lunarnx/dashboard/retry"), brls::ControllerButton::BUTTON_X,
+                             [this](brls::View*) { reload(); return true; });
+        shade->addView(page);
+        reload();
+        return shade;
     }
 private:
+    void updateDraft() {
+        draft_label_->setText(draft_.empty() ? brls::getStr("lunarnx/dashboard/compose") :
+            std::to_string(draft_.size()) + "/256  " + draft_);
+    }
+    void addBubble(const api::DashboardAccountRow& message) {
+        auto* line = new brls::Box(brls::Axis::ROW);
+        line->setJustifyContent(message.mine ? brls::JustifyContent::FLEX_END : brls::JustifyContent::FLEX_START);
+        line->setMarginBottom(12);
+        auto* bubble = new brls::Box(brls::Axis::COLUMN);
+        bubble->setWidth(410);
+        bubble->setPadding(12, 16, 12, 16);
+        bubble->setCornerRadius(12);
+        bubble->setBackgroundColor(message.mine ? uiPalette().accent_soft : uiPalette().surface_alt);
+        auto* sender = makeMutedLabel(message.mine ? brls::getStr("lunarnx/dashboard/you") : name_, 15);
+        sender->setHeight(22);
+        bubble->addView(sender);
+        auto* text = makeMutedLabel(message.detail, 20);
+        text->setTextColor(uiPalette().text);
+        bubble->addView(text);
+        bubble->setFocusable(true);
+        bubble->setHideHighlightBackground(true);
+        line->addView(bubble);
+        list_->addView(line);
+    }
+    void reload() {
+        if (busy_) return;
+        busy_ = true;
+        status_->setText(brls::getStr("lunarnx/dashboard/loading"));
+        auto alive = alive_;
+        if (!lunar::platform::startNetworkWorker("social-conversation", [this, alive, ctrl = controller_, recipient = recipient_] {
+            auto result = ctrl->fetchDashboardAccount(api::AccountPage::Conversation,
+                [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); }, recipient);
+            brls::sync([this, alive, result = std::move(result)] {
+                if (!alive->load()) return;
+                busy_ = false;
+                if (!result.available) {
+                    status_->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+                    return;
+                }
+                // Move focus outside the old message list before destroying it.
+                if (auto* focus = draft_focus_) brls::Application::giveFocus(focus);
+                list_->clearViews();
+                for (const auto& message : result.rows) addBubble(message);
+                status_->setText(result.rows.empty() ? brls::getStr("lunarnx/dashboard/empty")
+                    : brls::getStr("lunarnx/dashboard/chat_refresh"));
+            });
+        })) { busy_ = false; status_->setText(brls::getStr("lunarnx/dashboard/unavailable")); }
+    }
+    void sendDraft() {
+        if (busy_ || draft_.empty()) return;
+        if (api::dashboardMessagePayload(recipient_, draft_).empty()) {
+            status_->setText(brls::getStr("lunarnx/dashboard/invalid_message")); return;
+        }
+        // The keyboard edits only; the separate Send action authorizes one POST.
+        busy_ = true;
+        status_->setText(brls::getStr("lunarnx/dashboard/sending"));
+        auto alive = alive_;
+        if (!lunar::platform::startNetworkWorker("social-send", [this, alive, ctrl = controller_, recipient = recipient_, text = draft_] {
+            auto response = ctrl->sendDashboardMessage(recipient, text,
+                [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); });
+            const bool sent = !response.network_error && response.status_code >= 200 && response.status_code < 300;
+            brls::sync([this, alive, sent] {
+                if (!alive->load()) return;
+                busy_ = false;
+                if (sent) { draft_.clear(); updateDraft(); reload(); }
+                else status_->setText(brls::getStr("lunarnx/dashboard/send_uncertain"));
+            });
+        })) { busy_ = false; status_->setText(brls::getStr("lunarnx/dashboard/unavailable")); }
+    }
     std::shared_ptr<app::StreamController> controller_;
-    std::string recipient_, name_;
+    std::string recipient_, name_, image_, draft_;
+    brls::Box* list_ = nullptr;
+    brls::Label *status_ = nullptr, *draft_label_ = nullptr;
+    brls::View* draft_focus_ = nullptr;
+    bool busy_ = false;
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 };
 
@@ -620,10 +716,10 @@ public:
         shade->setBackgroundColor(nvgRGBA(0, 0, 0, 150));
         shade->setPadding(18, 24, 18, 24);
         auto* panel = new GuidePanel();
-        panel->setWidth(440);
+        panel->setWidth(456);
         panel->setPadding(16, 18, 16, 18);
         auto* profile = new brls::Box(brls::Axis::ROW);
-        profile->setHeight(60);
+        profile->setHeight(68);
         profile->setAlignItems(brls::AlignItems::CENTER);
         auto* image = new brls::Image();
         image->setWidth(48);
@@ -659,7 +755,7 @@ public:
         const UiIcon icons[] = {UiIcon::Home, UiIcon::People, UiIcon::Message, UiIcon::Trophy, UiIcon::Settings};
         for (int i = 0; i < 5; ++i) {
             auto* tab = makeSidebarButton("", i == 0, icons[i]);
-            tab->setWidth(74);
+            tab->setWidth(76);
             tab->setHeight(48);
             tab->setHideHighlightBackground(true);
             tab->setMarginRight(i == 4 ? 0 : 8);
@@ -678,7 +774,7 @@ public:
         for (auto* tab : tabs_)
             tab->setCustomNavigationRoute(brls::FocusDirection::UP, profile);
         heading_ = makeMutedLabel("", 26);
-        heading_->setHeight(48);
+        heading_->setHeight(44);
         heading_->setTextColor(nvgRGB(244, 246, 248));
         heading_->setVerticalAlign(brls::VerticalAlign::CENTER);
         panel->addView(heading_);
@@ -765,7 +861,7 @@ private:
                             auto* row = makeAccountRow(display, index != 3, count++ < 12);
                             if ((index == 1 || index == 2) && api::dashboardXuid(value.xuid))
                                 row->registerClickAction([ctrl, value](brls::View*) {
-                                    brls::Application::pushActivity(new ConversationActivity(ctrl, value.xuid, value.name));
+                                    brls::Application::pushActivity(new ConversationActivity(ctrl, value.xuid, value.name, value.image));
                                     return true;
                                 });
                             list->addView(row);
@@ -795,8 +891,8 @@ private:
             body_->addView(label);
             for (const auto& entry : recent) {
                 auto* row = new brls::Box(brls::Axis::ROW);
-                row->setHeight(68);
-                row->setMarginBottom(6);
+                row->setHeight(58);
+                row->setMarginBottom(4);
                 row->setPadding(6, 10, 6, 10);
                 row->setAlignItems(brls::AlignItems::CENTER);
                 row->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
@@ -804,8 +900,8 @@ private:
                 row->setFocusable(true);
                 row->setHideHighlightBackground(true);
                 auto* art = new brls::Image();
-                art->setWidth(54);
-                art->setHeight(54);
+                art->setWidth(46);
+                art->setHeight(46);
                 art->setMarginRight(12);
                 art->setCornerRadius(4);
                 art->setScalingType(brls::ImageScalingType::FIT);
@@ -845,6 +941,28 @@ void MainActivity::applyWallpaper(PosterLoader::BatchId batch) {
     static_cast<GameArt*>(wallpaper_)->load(tile, wallpaperUrl(), batch);
 }
 
+void MainActivity::toggleFavorite(const api::CloudTitle& title) {
+    const auto key = cloudFavoriteKey(title);
+    if (key.empty()) return;
+    auto next = favorites_;
+    if (!next.erase(key)) next.insert(key);
+    constexpr const char* path = "sdmc:/switch/LunarNX/favorites.txt";
+    constexpr const char* temp = "sdmc:/switch/LunarNX/favorites.tmp";
+    std::ofstream output(temp, std::ios::trunc);
+    for (const auto& value : next) output << value << '\n';
+    output.close();
+    if (!output || std::rename(temp, path) != 0) {
+        std::remove(temp);
+        brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+        return;
+    }
+    favorites_ = std::move(next);
+    brls::Application::notify(brls::getStr(favorites_.count(key)
+        ? "lunarnx/dashboard/favorite_added" : "lunarnx/dashboard/favorite_removed"));
+    if (cloud_filter_ == CloudLibraryFilter::Favorites && library_->getVisibility() == brls::Visibility::VISIBLE)
+        rebuildCloudList();
+}
+
 void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title) {
     const auto url = artworkSource(title.product_id, title.hero_url, title.image_url);
     tile->registerAction(brls::getStr("lunarnx/dashboard/options"),
@@ -868,6 +986,10 @@ void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title)
                     brls::Application::notify(brls::getStr("lunarnx/dashboard/saved"));
                 }}
             };
+            if (!cloudFavoriteKey(title).empty()) entries.push_back({
+                brls::getStr(favorites_.count(cloudFavoriteKey(title))
+                    ? "lunarnx/dashboard/favorite_remove" : "lunarnx/dashboard/favorite_add"),
+                UiIcon::Library, [this, title] { toggleFavorite(title); }});
             brls::Application::pushActivity(new DashboardMenu(title.name, "", std::move(entries)));
             return true;
         });
@@ -892,6 +1014,7 @@ void MainActivity::openGuide() {
     guide->home = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/dashboard/my_games"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
+        {brls::getStr("lunarnx/dashboard/favorites"), UiIcon::Library, [this] { browse(CloudLibraryFilter::Favorites); }},
         {brls::getStr("lunarnx/dashboard/search"), UiIcon::Search, [this] { browse(CloudLibraryFilter::All, true); }}
     };
     for (const auto& game : ctrl_->getRecentCloudTitles()) {
@@ -1035,7 +1158,7 @@ brls::View* MainActivity::createContentView() {
             const auto model = buildCloudLibraryViewModel(
                 ctrl_->getCloudTitles(), ctrl_->getRecentCloudTitles(),
                 ctrl_->getNewCloudTitles(), cloud_search_query_, cloud_filter_,
-                cloud_sort_, cloud_visible_limit_);
+                cloud_sort_, cloud_visible_limit_, favorites_);
             if (model.total_matches > model.items.size()) loadMoreCloudTitles();
             else refreshCurrentSource();
             return true;
@@ -1222,10 +1345,10 @@ brls::View* MainActivity::createContentView() {
     body->setGrow(1);
     body->setHeight(0);
     cloud_toolbar_ = new brls::Box(brls::Axis::COLUMN);
-    cloud_toolbar_->setWidth(224);
+    cloud_toolbar_->setWidth(208);
     cloud_toolbar_->setBackgroundColor(p.surface);
-    cloud_toolbar_->setCornerRadius(8);
-    cloud_toolbar_->setMarginRight(24);
+    cloud_toolbar_->setCornerRadius(12);
+    cloud_toolbar_->setMarginRight(20);
     cloud_toolbar_->setPadding(12, 10, 12, 10);
     body->addView(cloud_toolbar_);
 
@@ -1244,6 +1367,15 @@ brls::View* MainActivity::createContentView() {
     add_cloud_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
     add_cloud_tab(cloud_new_tab_, CloudLibraryFilter::New);
     add_cloud_tab(cloud_all_tab_, CloudLibraryFilter::All);
+    add_cloud_tab(favorites_tab_, CloudLibraryFilter::Favorites);
+    {
+        std::ifstream input("sdmc:/switch/LunarNX/favorites.txt");
+        std::string key;
+        while (favorites_.size() < 4096 && std::getline(input, key)) {
+            if (key.size() <= 128 && key.size() > 2 &&
+                (key.rfind("p:", 0) == 0 || key.rfind("t:", 0) == 0)) favorites_.insert(key);
+        }
+    }
 
     apps_tab_ = makeSidebarButton(brls::getStr("lunarnx/dashboard/apps"), false, UiIcon::Console);
     apps_tab_->registerClickAction([this](brls::View*) {
@@ -1567,11 +1699,11 @@ void MainActivity::prepareConsoleListForReplacement(brls::View* preferred_focus)
     // Persistent controls can retain raw custom routes into the dynamic list.
     // Rewire them to persistent peers before any card is queued for deletion.
     wireVerticalGridNavigation({{refresh_btn_, cloud_search_btn_, cloud_sort_btn_}});
-    wireVerticalGridNavigation({{cloud_recent_tab_}, {cloud_new_tab_}, {cloud_all_tab_}, {apps_tab_}, {density_tab_}});
+    wireVerticalGridNavigation({{cloud_recent_tab_}, {cloud_new_tab_}, {cloud_all_tab_}, {favorites_tab_}, {apps_tab_}, {density_tab_}});
     apps_tab_->setCustomNavigationRoute(brls::FocusDirection::RIGHT, refresh_btn_);
     cloud_recent_tab_->setCustomNavigationRoute(brls::FocusDirection::UP, refresh_btn_);
     refresh_btn_->setCustomNavigationRoute(brls::FocusDirection::LEFT, cloud_recent_tab_);
-    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, favorites_tab_})
         tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, refresh_btn_);
 
     console_list_->clearViews();
@@ -1620,7 +1752,7 @@ void MainActivity::resetToAuthActivity() {
 
 void MainActivity::updateRefreshButtonLabel() {
     refresh_btn_->setText(brls::getStr("lunarnx/main/refresh_library"));
-    content_title_->setText(brls::getStr("lunarnx/dashboard/my_games"));
+    content_title_->setText(brls::getStr("lunarnx/dashboard/full_library"));
     content_subtitle_->setText(brls::getStr("lunarnx/dashboard/library_hint"));
 }
 
@@ -1643,6 +1775,7 @@ void MainActivity::showAppsLibrary() {
     scroll_frame_->setContentOffsetY(0, false);
     console_list_->setVisibility(brls::Visibility::VISIBLE);
     content_title_->setText(brls::getStr("lunarnx/dashboard/apps"));
+    content_subtitle_->setText(brls::getStr("lunarnx/dashboard/library_hint"));
     updateCloudToolbar();
     const std::vector<DashboardEntry> entries{
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
@@ -1690,6 +1823,7 @@ void MainActivity::updateCloudToolbar() {
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
     update_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
     update_tab(cloud_new_tab_, CloudLibraryFilter::New);
+    update_tab(favorites_tab_, CloudLibraryFilter::Favorites);
     setSidebarButtonActive(apps_tab_, apps_mode_);
     if (cloud_sort_btn_) {
         cloud_sort_btn_->setText(brls::getStr(
@@ -1699,11 +1833,11 @@ void MainActivity::updateCloudToolbar() {
 
 void MainActivity::selectCloudTab(CloudLibraryFilter filter, bool focus_tab) {
     apps_mode_ = false;
-    content_title_->setText(brls::getStr("lunarnx/dashboard/my_games"));
+    content_title_->setText(brls::getStr("lunarnx/dashboard/full_library"));
     cloud_filter_ = filter;
     brls::Button* selected = filter == CloudLibraryFilter::Recent
         ? cloud_recent_tab_
-        : filter == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        : filter == CloudLibraryFilter::New ? cloud_new_tab_ : filter == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     if (focus_tab && selected) brls::Application::giveFocus(selected);
     cloud_visible_limit_ = 20;
     cloud_page_start_ = 0;
@@ -1711,12 +1845,11 @@ void MainActivity::selectCloudTab(CloudLibraryFilter filter, bool focus_tab) {
 }
 
 void MainActivity::stepCloudTab(int direction) {
-    int index = cloud_filter_ == CloudLibraryFilter::Recent
-        ? 0 : cloud_filter_ == CloudLibraryFilter::New ? 1 : 2;
-    index = (index + (direction < 0 ? 2 : 1)) % 3;
-    selectCloudTab(index == 0 ? CloudLibraryFilter::Recent
-                              : index == 1 ? CloudLibraryFilter::New
-                                           : CloudLibraryFilter::All);
+    const CloudLibraryFilter filters[] = {CloudLibraryFilter::Recent, CloudLibraryFilter::New,
+        CloudLibraryFilter::All, CloudLibraryFilter::Favorites};
+    int index = 0;
+    for (int i = 0; i < 4; ++i) if (cloud_filter_ == filters[i]) index = i;
+    selectCloudTab(filters[(index + (direction < 0 ? 3 : 1)) % 4]);
 }
 
 void MainActivity::cycleCloudSort() {
@@ -1762,8 +1895,8 @@ brls::View* MainActivity::appendCloudCards(
         new_ids.insert(title.product_id.empty() ? title.title_id : title.product_id);
     }
     brls::View* first_new_card = nullptr;
-    const size_t columns = large_covers_ ? 4 : 5;
-    const int cover_size = large_covers_ ? 208 : 164;
+    const size_t columns = large_covers_ ? 4 : 6;
+    const int cover_size = large_covers_ ? 208 : 142;
     for (size_t start = start_index; start < items.size(); start += columns) {
         auto* row = new brls::Box(brls::Axis::ROW);
         row->setHeight(cover_size + 14);
@@ -1820,10 +1953,10 @@ void MainActivity::rewireCloudNavigation() {
     // Enter the first actual game, skipping the previous-page sentinel.
     const size_t first = cloud_prev_sentinel_ ? 2 : 1;
     if (first >= cloud_navigation_rows_.size()) return;
-    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, favorites_tab_})
         tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, rows[first].front());
     auto* active = cloud_filter_ == CloudLibraryFilter::Recent ? cloud_recent_tab_ :
-        cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_filter_ == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     for (size_t i = first; i < cloud_navigation_rows_.size(); ++i)
         rows[i].front()->setCustomNavigationRoute(brls::FocusDirection::LEFT, active);
 }
@@ -1845,7 +1978,7 @@ void MainActivity::rebuildCloudList() {
     cloud_poster_batch_ = PosterLoader::instance().beginBatch();
     brls::Button* selected_tab = cloud_filter_ == CloudLibraryFilter::Recent
         ? cloud_recent_tab_
-        : cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        : cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_filter_ == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     if (scroll_frame_) scroll_frame_->setContentOffsetY(0, false);
     prepareConsoleListForReplacement(selected_tab);
     cloud_navigation_rows_.push_back({refresh_btn_, cloud_search_btn_, cloud_sort_btn_});
@@ -1859,14 +1992,17 @@ void MainActivity::rebuildCloudList() {
 
     auto view_model = buildCloudLibraryViewModel(
         titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-        cloud_visible_limit_);
+        cloud_visible_limit_, favorites_);
     if (cloud_page_start_ >= view_model.total_matches) {
         cloud_page_start_ = 0;
         cloud_visible_limit_ = 20;
         view_model = buildCloudLibraryViewModel(
             titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-            cloud_visible_limit_);
+            cloud_visible_limit_, favorites_);
     }
+    if (content_subtitle_) content_subtitle_->setText(brls::getStr(
+        cloud_search_query_.empty()
+            ? "lunarnx/main/library_count" : "lunarnx/main/search_count", view_model.total_matches));
     if (status_) status_->setText(brls::getStr(
         cloud_search_query_.empty()
             ? "lunarnx/main/library_count"

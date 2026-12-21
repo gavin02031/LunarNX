@@ -47,6 +47,27 @@ inline bool dashboardXuid(const std::string& value) {
     return !value.empty() && value.size() <= 20 && value.find_first_not_of("0123456789") == std::string::npos;
 }
 
+// Text-only composition. Reject rather than truncate UTF-8 sequences.
+inline std::string dashboardMessagePayload(const std::string& recipient, const std::string& text) {
+    if (!dashboardXuid(recipient) || text.empty() || text.size() > 256 ||
+        text.find_first_not_of(" \t\r\n") == std::string::npos ||
+        text.find('\0') != std::string::npos) return {};
+    std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_CreateObject(), cJSON_Delete);
+    if (!root) return {};
+    auto* parts = cJSON_AddArrayToObject(root.get(), "parts");
+    if (!parts) return {};
+    auto* part = cJSON_CreateObject();
+    if (!part || !cJSON_AddItemToArray(parts, part)) { cJSON_Delete(part); return {}; }
+    if (!cJSON_AddStringToObject(part, "contentType", "text") ||
+        !cJSON_AddNumberToObject(part, "version", 0) ||
+        !cJSON_AddStringToObject(part, "text", text.c_str())) return {};
+    char* encoded = cJSON_PrintUnformatted(root.get());
+    if (!encoded) return {};
+    std::string result(encoded);
+    cJSON_free(encoded);
+    return result;
+}
+
 // Service schema reference: denpingus/NXCloud, source/xbox.cpp (GPL-3.0).
 // Independently implemented against the existing LunarNX cJSON model.
 inline DashboardAccount parseDashboardAccount(AccountPage page, const std::string& body, const std::string& own_xuid = {}) {

@@ -305,6 +305,7 @@ HttpResponse HttpClient::getImpl(const std::string& url,
     lunar::diagnosticLog("http", "GET %s begin", diagnostic_url.c_str());
     apply_common_options(curl, url, hlist, &body_buf_, &resp_headers_, &cancel, error_buffer);
 
+    if (url != diagnostic_url) curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L);
     struct BoundedBody {
         std::string& body;
         size_t limit;
@@ -342,13 +343,20 @@ HttpResponse HttpClient::getImpl(const std::string& url,
     return response;
 }
 
-HttpResponse HttpClient::post(const std::string& url,
+HttpResponse HttpClient::post(const std::string& url, const std::string& body,
+                              const std::map<std::string, std::string>& headers,
+                              CancelCallback cancel) {
+    return postSensitive(url, url, body, headers, std::move(cancel));
+}
+
+HttpResponse HttpClient::postSensitive(const std::string& url,
+                               const std::string& diagnostic_url,
                                const std::string& body,
                                const std::map<std::string, std::string>& headers,
                                CancelCallback cancel) {
     std::unique_lock<std::timed_mutex> lock(mutex_, std::defer_lock);
     if (!lockUnlessCancelled(lock, cancel)) {
-        return cancelledResponse("POST", url);
+        return cancelledResponse("POST", diagnostic_url);
     }
     HttpResponse response;
     body_buf_.clear();
@@ -364,19 +372,23 @@ HttpResponse HttpClient::post(const std::string& url,
         response.network_error = true;
         response.error_message = "curl init failed";
         lunar::diagnosticLog("http", "POST %s failed: %s",
-                             url.c_str(), response.error_message.c_str());
+                             diagnostic_url.c_str(), response.error_message.c_str());
         curl_slist_free_all(hlist);
         return response;
     }
     curl_easy_reset(curl);
-    lunar::diagnosticLog("http", "POST %s begin body_len=%zu", url.c_str(), body.size());
+    lunar::diagnosticLog("http", "POST %s begin body_len=%zu", diagnostic_url.c_str(), body.size());
     apply_common_options(curl, url, hlist, &body_buf_, &resp_headers_, &cancel, error_buffer);
+    if (url != diagnostic_url) {
+        curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L);
+        curl_easy_setopt(curl, CURLOPT_FOLLOWLOCATION, 0L);
+    }
     curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.c_str());
     curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, static_cast<long>(body.size()));
 
     CURLcode res = curl_easy_perform(curl);
     const char* error_text = curl_error_text(res, error_buffer);
-    log_curl_result(curl, "POST", url, res, error_text);
+    log_curl_result(curl, "POST", diagnostic_url, res, error_text);
     curl_slist_free_all(hlist);
     // Always capture HTTP status when the peer started responding, even on timeout.
     {
@@ -387,9 +399,9 @@ HttpResponse HttpClient::post(const std::string& url,
     if (res != CURLE_OK) {
         response.network_error = true;
         response.error_message = error_text;
-        fprintf(stderr, "[http] POST %s failed: %s\n", url.c_str(), error_text);
+        fprintf(stderr, "[http] POST %s failed: %s\n", diagnostic_url.c_str(), error_text);
         lunar::diagnosticLog("http", "POST %s failed: %s body_len=%zu status=%d",
-                             url.c_str(), response.error_message.c_str(),
+                             diagnostic_url.c_str(), response.error_message.c_str(),
                              body_buf_.size(), response.status_code);
     }
     response.body = std::move(body_buf_);

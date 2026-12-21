@@ -102,6 +102,18 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "favorites": "收藏",
+  "favorite_add": "新增至收藏",
+  "favorite_remove": "從收藏移除",
+  "favorite_added": "已新增至本機收藏",
+  "favorite_removed": "已從本機收藏移除",
+  "compose": "撰寫訊息",
+  "send": "傳送",
+  "chat_refresh": "X 重新整理 · B 返回",
+  "invalid_message": "請輸入 1–256 位元組文字。",
+  "sending": "正在傳送…",
+  "send_uncertain": "未確認傳送。請重新整理後再試。",
+  "full_library": "雲端遊戲庫",
   "messages": "訊息",
   "you": "你",
   "message_attachment": "附件或非文字訊息",

@@ -30,6 +30,10 @@ public:
     HttpResponse post(const std::string& url, const std::string& body,
                       const std::map<std::string, std::string>& headers = {},
                       CancelCallback cancel = {});
+    HttpResponse postSensitive(const std::string& url, const std::string& diagnostic_url,
+                               const std::string& body,
+                               const std::map<std::string, std::string>& headers,
+                               CancelCallback cancel = {});
     HttpResponse del(const std::string& url, const std::map<std::string, std::string>& headers = {},
                      CancelCallback cancel = {});
 

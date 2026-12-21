@@ -80,9 +80,9 @@ def main() -> None:
             "recent and new title IDs must be known before catalog hydration")
     require("kMaxCatalogHydrate = 80" in api_source,
             "one catalog request should cover recent, new, and first-screen titles")
-    require("large_covers_ ? 4 : 5" in main_source and "start += columns" in main_source and
+    require("large_covers_ ? 4 : 6" in main_source and "start += columns" in main_source and
             "cloud_visible_limit_ = 20" in main_header,
-            "the cloud library must use a bounded four- or five-column, 20-item grid")
+            "the cloud library must use a bounded four- or six-column, 20-item grid")
     require("new CloudGameCard" in main_source and
             "PosterLoader::instance().load" in cloud_card,
             "cloud cards must own bounded poster loading")

@@ -102,6 +102,18 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "favorites": "Favorites",
+  "favorite_add": "Add to favorites",
+  "favorite_remove": "Remove from favorites",
+  "favorite_added": "Added to local favorites",
+  "favorite_removed": "Removed from local favorites",
+  "compose": "Compose message",
+  "send": "Send",
+  "chat_refresh": "X Refresh  ·  B Back",
+  "invalid_message": "Enter 1–256 bytes of text.",
+  "sending": "Sending…",
+  "send_uncertain": "Send not confirmed. Refresh before sending again.",
+  "full_library": "Cloud library",
   "messages": "Messages",
   "you": "You",
   "message_attachment": "Attachment or non-text message",

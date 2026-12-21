@@ -102,6 +102,18 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "favorites": "收藏",
+  "favorite_add": "添加到收藏",
+  "favorite_remove": "从收藏移除",
+  "favorite_added": "已添加到本地收藏",
+  "favorite_removed": "已从本地收藏移除",
+  "compose": "撰写消息",
+  "send": "发送",
+  "chat_refresh": "X 刷新 · B 返回",
+  "invalid_message": "请输入 1–256 字节文本。",
+  "sending": "正在发送…",
+  "send_uncertain": "未确认发送。请刷新后再试。",
+  "full_library": "云游戏库",
   "messages": "消息",
   "you": "你",
   "message_attachment": "附件或非文本消息",

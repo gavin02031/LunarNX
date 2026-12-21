@@ -246,7 +246,8 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgSave(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
-    nvgFillColor(vg, nvgRGB(10, 14, 20));
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x + width * .45f, y + height,
+        nvgRGB(24, 25, 33), nvgRGB(18, 17, 28)));
     nvgFill(vg);
 
     nvgRestore(vg);

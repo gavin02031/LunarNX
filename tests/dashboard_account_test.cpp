@@ -3,6 +3,15 @@
 
 int main() {
     using namespace lunar::api;
+    assert(dashboardMessagePayload("bad", "hello").empty());
+    assert(dashboardMessagePayload("123", "  ").empty());
+    assert(dashboardMessagePayload("123", std::string(257, 'x')).empty());
+    auto payload = dashboardMessagePayload("123", "Hi \"friend\"");
+    auto* encoded = cJSON_Parse(payload.c_str());
+    assert(encoded);
+    auto* part = cJSON_GetArrayItem(cJSON_GetObjectItem(encoded, "parts"), 0);
+    assert(std::string(cJSON_GetObjectItem(part, "text")->valuestring) == "Hi \"friend\"");
+    cJSON_Delete(encoded);
     auto profile = parseDashboardAccount(AccountPage::Profile,
         R"({"profileUsers":[{"id":"123","settings":[{"id":"GameDisplayPicRaw","value":"https://example.org/pic"}]}]})");
     assert(profile.available && profile.xuid == "123" && profile.picture == "https://example.org/pic");

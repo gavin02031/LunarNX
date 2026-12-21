@@ -45,6 +45,8 @@ public:
     api::DashboardAccount fetchDashboardAccount(api::AccountPage page,
                                                  api::HttpClient::CancelCallback cancel,
                                                  const std::string& recipient = {});
+    api::HttpResponse sendDashboardMessage(const std::string& recipient, const std::string& text,
+                                          api::HttpClient::CancelCallback cancel);
     std::string getAuthCode() const;
     std::string getAuthUrl() const;
 

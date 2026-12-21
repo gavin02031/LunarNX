@@ -2,6 +2,16 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.7.0 (2026-12-20)
+
+- Add a translucent conversation panel with avatars, alternating message bubbles, a draft editor and explicit Send action.
+- Implement text-only Xbox message requests with conservative 256-byte validation, redacted diagnostics and no automatic resend on failure.
+- Refresh the conversation after a successful request and preserve pending drafts on unconfirmed delivery.
+- Add device-local favorites with a persistent library filter and game context menu actions.
+- Refine the Guide background and profile presentation; improve library density with six compact square covers per row and visible match counts.
+- Restyle Settings categories and controls while retaining all existing settings functionality.
+- Live presence, message delivery and hardware appearance still require account and Switch testing.
+
 ## 0.6.5 (2026-12-20)
 
 - Use NXCloud's documented-in-source minimal PeopleHub decorations and localized service headers; retain the working profile fallback and prefer online friends.
