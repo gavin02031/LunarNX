@@ -2,6 +2,13 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.9 (2026-12-21)
+
+- Add a profile overview with a controller-friendly recent cloud cover grid and an independent achievement tab.
+- Feature an unlocked achievement on the local profile, persist it per account, and reset it to the automatic spotlight at any time.
+- Recover additional friend and achievement artwork from alternate account fields, a profile lookup for missing friend photos, normalized thumbnail parameters, and alternate PNG/JPEG/original requests. Retain bounded downloads and focus retries.
+- Preserve the in-game Capture Guide and the verified v0.8.8 updater changes.
+
 ## 0.8.8 (2026-12-21)
 
 - Stream updater downloads directly to the SD card with bounded memory and verify the staged executable before replacing it.

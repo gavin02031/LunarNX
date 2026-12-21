@@ -19,6 +19,7 @@ struct DashboardPreferences {
     bool private_profile = false;
     bool auto_update = false;
     std::string motto;
+    std::string featured_achievement; // local showcase, not a service setting
     bool motion = true;
     int dim = 0; // additional darkening, percent
 };
@@ -43,6 +44,9 @@ inline bool validGroupName(const std::string& name) {
     return !name.empty() && name.size()<=48 && std::any_of(name.begin(),name.end(),[](unsigned char c){return !std::isspace(c);}) &&
         std::none_of(name.begin(),name.end(),[](unsigned char c){return c<32 || c==127;});
 }
+inline bool validFeaturedAchievement(const std::string& name) {
+    return name.size() <= 192 && std::none_of(name.begin(), name.end(), [](unsigned char c) { return c < 32 || c == 127; });
+}
 inline std::string encodeDashboardPreferences(const DashboardPreferences& state,const std::string& owner) {
     if(owner.empty()||owner.size()>128)return {};
     std::ostringstream out;out<<"LNX85 "<<std::quoted(owner)<<'\n'<<state.motion<<' '<<state.dim<<'\n';
@@ -50,6 +54,7 @@ inline std::string encodeDashboardPreferences(const DashboardPreferences& state,
     list(state.pins);list(state.recent);
     for(const auto& group:state.groups){out<<std::quoted(group.name)<<'\n';list(group.titles);}
     out<<"profile86 "<<state.banner<<' '<<state.private_profile<<' '<<state.auto_update<<' '<<std::quoted(state.motto)<<'\n';
+    out<<"showcase89 "<<std::quoted(state.featured_achievement)<<'\n';
     return out.str();
 }
 inline DashboardPreferences decodeDashboardPreferences(const std::string& data,const std::string& owner) {
@@ -70,6 +75,9 @@ inline DashboardPreferences decodeDashboardPreferences(const std::string& data,c
         state.private_profile=privacy;
         state.auto_update=updates;
         state.motto=motto;
+        std::string featured;
+        if (in >> marker >> std::quoted(featured) && marker == "showcase89" && validFeaturedAchievement(featured))
+            state.featured_achievement = featured;
     }
     return state;
 }

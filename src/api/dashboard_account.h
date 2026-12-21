@@ -18,6 +18,7 @@ struct DashboardAccountRow {
     std::string xuid, timestamp;
     bool unread = false, mine = false;
     std::string description;
+    std::string image_fallback;
 };
 
 struct DashboardAccount {
@@ -53,12 +54,29 @@ inline bool dashboardSupportedImage(const std::string& bytes) {
            (bytes.size() >= 8 && bytes.compare(0, 8, "\x89PNG\r\n\x1a\n", 8) == 0);
 }
 
-inline std::string dashboardThumbnailUrl(const std::string& raw) {
+inline std::string dashboardThumbnailUrl(const std::string& raw, bool jpeg = false) {
     const auto url = dashboardImageUrl(raw);
     if (url.empty()) return {};
     if (url.find("images-eds") == std::string::npos && url.find("images.xboxlive.com") == std::string::npos)
         return url;
-    return url + (url.find('?') == std::string::npos ? "?" : "&") + "w=256&h=256&format=png";
+    // Replace existing size/format parameters instead of appending conflicting values.
+    const auto query = url.find('?');
+    std::string result = url.substr(0, query);
+    if (query != std::string::npos) {
+        size_t start = query + 1;
+        while (start < url.size()) {
+            const auto end = url.find('&', start);
+            const auto part = url.substr(start, end == std::string::npos ? end : end - start);
+            const auto key = part.substr(0, part.find('='));
+            if (!part.empty() && key != "w" && key != "h" && key != "width" &&
+                key != "height" && key != "format")
+                result += (result.find('?') == std::string::npos ? "?" : "&") + part;
+            if (end == std::string::npos) break;
+            start = end + 1;
+        }
+    }
+    return result + (result.find('?') == std::string::npos ? "?" : "&") +
+        (jpeg ? "w=256&h=256&format=jpg" : "w=256&h=256&format=png");
 }
 
 inline bool dashboardXuid(const std::string& value) {
@@ -93,6 +111,13 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
     auto field = [](const cJSON* item, const char* name) -> std::string {
         const auto* value = cJSON_GetObjectItemCaseSensitive(item, name);
         return cJSON_IsString(value) ? value->valuestring : "";
+    };
+    auto picture = [&field](const cJSON* item, const char* key) {
+        auto value = field(item, key);
+        const auto* object = cJSON_GetObjectItemCaseSensitive(item, key);
+        if (value.empty()) value = field(object, "url");
+        if (value.empty()) value = field(object, "uri");
+        return dashboardImageUrl(value);
     };
     DashboardAccount out;
     auto messageText = [&field](const cJSON* message) {
@@ -186,7 +211,14 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 const auto id = field(setting, "id");
                 const auto value = field(setting, "value");
                 if (id == "Gamertag") row.name = value;
-                else if (id == "GameDisplayPicRaw" || (id == "GameDisplayPic" && row.image.empty())) row.image = value;
+                else if (id == "GameDisplayPicRaw" || id == "GameDisplayPic") {
+                    auto url = dashboardImageUrl(value);
+                    if (!url.empty() && id == "GameDisplayPicRaw") {
+                        if (row.image != url) row.image_fallback = row.image;
+                        row.image = url;
+                    } else if (!url.empty() && row.image.empty()) row.image = url;
+                    else if (!url.empty() && row.image != url) row.image_fallback = url;
+                }
                 else if (id == "Gamerscore") row.score = value;
             }
             if (!row.name.empty()) out.rows.push_back(std::move(row));
@@ -202,15 +234,18 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         auto detail = page == AccountPage::Friends ? field(entry, "presenceState") :
             field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
         bool favorite = false, online = false;
-        std::string image, score;
+        std::string image, score, alternate;
         if (page == AccountPage::Friends) {
             favorite = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(entry, "isFavorite"));
             online = detail == "Online" || detail == "Away";
             const auto presence = field(entry, "presenceText");
             if (!presence.empty()) detail = presence;
-            image = field(entry, "displayPicRaw");
-            if (image.empty()) image = field(entry, "displayPic");
-            if (image.empty()) image = field(entry, "gamerpic");
+            for (const char* key : {"displayPicRaw", "displayPic", "gamerpic", "gamerPic", "gamerPicUrl", "picture"}) {
+                const auto candidate = picture(entry, key);
+                if (candidate.empty()) continue;
+                if (image.empty()) image = candidate;
+                else if (candidate != image && alternate.empty()) alternate = candidate;
+            }
             score = field(entry, "gamerScore");
             const auto* numeric_score = cJSON_GetObjectItemCaseSensitive(entry, "gamerScore");
             if (score.empty() && cJSON_IsNumber(numeric_score) && numeric_score->valuedouble >= 0 &&
@@ -223,19 +258,31 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 auto candidate = field(asset, "url");
                 if (candidate.empty()) candidate = field(asset, "uri");
                 if (dashboardImageUrl(candidate).empty()) continue;
-                if (kind == "Icon" || kind == "icon") { image = candidate; break; }
-                if (image.empty() && (kind == "Image" || kind == "Art")) image = candidate;
+                if (kind == "Icon" || kind == "icon") {
+                    if (image.empty()) image = candidate;
+                    else if (image != candidate) alternate = candidate;
+                } else if (alternate.empty() && candidate != image) alternate = candidate;
             }
-            if (image.empty()) image = field(entry, "imageUrl");
+            for (const char* key : {"imageUrl", "imageUri", "iconUrl", "tileUrl", "image"}) {
+                const auto candidate = picture(entry, key);
+                if (candidate.empty()) continue;
+                if (image.empty()) image = candidate;
+                else if (candidate != image && alternate.empty()) alternate = candidate;
+            }
+            if (image.empty()) { image = alternate; alternate.clear(); }
             const cJSON* reward;
             cJSON_ArrayForEach(reward, cJSON_GetObjectItemCaseSensitive(entry, "rewards")) {
                 if (field(reward, "type") != "Gamerscore") continue;
                 score = field(reward, "value");
+                const auto* points = cJSON_GetObjectItemCaseSensitive(reward, "value");
+                if (score.empty() && cJSON_IsNumber(points) && points->valuedouble >= 0 &&
+                    points->valuedouble <= 99999) score = std::to_string(points->valueint);
                 if (!score.empty()) detail += (detail.empty() ? "" : "  ·  ") + score + " G";
                 break;
             }
         }
         DashboardAccountRow row{name, detail, favorite, online, image, score, field(entry, "xuid")};
+        row.image_fallback = alternate;
         if (page == AccountPage::Achievements) {
             row.description = field(entry, "description");
             row.timestamp = field(cJSON_GetObjectItemCaseSensitive(entry, "progression"), "timeUnlocked");

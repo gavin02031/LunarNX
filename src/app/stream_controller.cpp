@@ -304,6 +304,7 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
                     if (row.xuid != person.xuid) continue;
                     row.name = person.name;
                     row.image = person.image;
+                    row.image_fallback = person.image_fallback;
                     break;
                 }
             }
@@ -357,7 +358,26 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         result.http_status = response.status_code;
         return result;
     }
-    return api::parseDashboardAccount(page, response.body);
+    auto result = api::parseDashboardAccount(page, response.body);
+    if (page == api::AccountPage::Friends && result.available && !cancel() &&
+        std::any_of(result.rows.begin(), result.rows.end(), [](const auto& row) { return row.image.empty(); })) {
+        const auto fallback = fetch("https://profile.xboxlive.com/users/me/profile/settings/people/people?settings=GameDisplayPicRaw,GameDisplayPic,Gamertag,Gamerscore", "2");
+        if (!cancel() && !fallback.network_error && fallback.status_code == 200) {
+            const auto profiles = api::parseDashboardAccount(api::AccountPage::FriendProfiles, fallback.body);
+            for (auto& row : result.rows) {
+                if (!api::dashboardXuid(row.xuid)) continue;
+                for (const auto& profile : profiles.rows) {
+                    if (row.xuid != profile.xuid) continue;
+                    if (row.image.empty()) {
+                        row.image = profile.image;
+                        row.image_fallback = profile.image_fallback;
+                    } else if (row.image_fallback.empty() && row.image != profile.image) row.image_fallback = profile.image;
+                    break;
+                }
+            }
+        }
+    }
+    return result;
 }
 
 std::string StreamController::getAuthError() const {

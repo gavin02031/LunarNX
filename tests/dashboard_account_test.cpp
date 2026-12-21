@@ -40,6 +40,19 @@ int main() {
     auto artwork = parseDashboardAccount(AccountPage::Achievements,
         R"({"achievements":[{"name":"Launch","mediaAssets":[{"type":"Icon","url":"https://images-eds.xboxlive.com/a"}],"rewards":[{"type":"Gamerscore","value":"10"}]}]})");
     assert(artwork.rows.size() == 1 && artwork.rows[0].score == "10" && !artwork.rows[0].image.empty());
+    auto alternate = parseDashboardAccount(AccountPage::Achievements,
+        R"({"achievements":[{"name":"Alternate","mediaAssets":[{"type":"Image","uri":"https://images-eds.xboxlive.com/large"},{"type":"Icon","url":"https://images-eds.xboxlive.com/small"}],"rewards":[{"type":"Gamerscore","value":15}]},{"name":"Legacy","image":{"uri":"//images-eds.xboxlive.com/legacy"}}]})");
+    assert(alternate.rows.size() == 2 && alternate.rows[0].image == "https://images-eds.xboxlive.com/small");
+    assert(alternate.rows[0].image_fallback == "https://images-eds.xboxlive.com/large" && alternate.rows[0].score == "15");
+    assert(alternate.rows[1].image == "https://images-eds.xboxlive.com/legacy");
+    auto mixed = parseDashboardAccount(AccountPage::Friends,
+        R"({"people":[{"gamertag":"Nova","displayPicRaw":"https://invalid.example/pic","displayPic":{"url":"//images-eds.xboxlive.com/nova"},"gamerPicUrl":"https://images-eds.xboxlive.com/alt"}]})");
+    assert(mixed.rows.size() == 1 && mixed.rows[0].image == "https://images-eds.xboxlive.com/nova");
+    assert(mixed.rows[0].image_fallback == "https://images-eds.xboxlive.com/alt");
+    assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a?w=999&h=999&format=webp&foo=1") ==
+        "https://images-eds.xboxlive.com/a?foo=1&w=256&h=256&format=png");
+    assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a", true) ==
+        "https://images-eds.xboxlive.com/a?w=256&h=256&format=jpg");
     auto friends = parseDashboardAccount(AccountPage::Friends,
         R"({"people":[{"gamertag":"Atlas","presenceState":"Online"},{"gamertag":null}]})");
     assert(friends.rows.size() == 1 && friends.rows[0].name == "Atlas" && friends.rows[0].detail == "Online");

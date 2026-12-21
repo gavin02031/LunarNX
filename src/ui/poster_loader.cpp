@@ -311,15 +311,22 @@ void runQueueWorker() {
                 lunar::api::HttpResponse resp{};
                 if (!download.empty() && !cancelled())
                     resp = http.getSensitive(download, "cover artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
+                const auto jpeg = lunar::api::dashboardThumbnailUrl(job.url, true);
+                if (!job.landscape && !jpeg.empty() && jpeg != download && jpeg != job.url && !cancelled() &&
+                    (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
+                    resp = http.getSensitive(jpeg, "JPEG thumbnail", {{"Accept", "image/jpeg,image/png"}}, cancelled, kMaximumPosterBytes);
                 if (!job.landscape && download != job.url && !cancelled() &&
                     (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
                     resp = http.getSensitive(job.url, "original artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
-                if (job.landscape && !job.fallback.empty() && !cancelled() &&
+                if (!job.fallback.empty() && !cancelled() &&
                     (resp.status_code != 200 || !hasImageSignature(resp.body) ||
                      resp.body.size() > kMaximumPosterBytes)) {
-                    const auto fallback = posterThumbnailUrl(job.fallback, true);
+                    const auto fallback = posterThumbnailUrl(job.fallback, job.landscape);
                     if (fallback != download)
                         resp = http.getSensitive(fallback, "fallback artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
+                    if (!job.landscape && fallback != job.fallback && !cancelled() &&
+                        (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
+                        resp = http.getSensitive(job.fallback, "original fallback artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
                 }
                 if (g_shutting_down.load() ||
                     lunar::platform::networkWorkersShuttingDown()) {
@@ -462,6 +469,9 @@ void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch
             return;
         }
 
+        if (std::any_of(g_queue.begin(), g_queue.end(), [view, batch, &url](const PosterJob& job) {
+            return job.image == view && job.batch == batch && job.url == url;
+        })) return;
         view->ptrLock();
         g_queue.push_back(PosterJob{view, url, seq, batch, landscape, fallback});
         if (!g_running) {
