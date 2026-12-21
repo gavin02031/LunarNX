@@ -25,6 +25,7 @@ struct StreamSettingsSnapshot {
 enum class StreamSettingsScope {
     Global,
     Xbox,
+    Dashboard,
 };
 
 StreamSettingsSnapshot loadStreamSettings();
@@ -38,7 +39,9 @@ public:
     StreamSettingsActivity(std::shared_ptr<app::StreamController> ctrl,
                            StreamSettingsSnapshot settings,
                            CompletionCallback completion,
-                           StreamSettingsScope scope = StreamSettingsScope::Xbox);
+                           StreamSettingsScope scope = StreamSettingsScope::Xbox,
+                           std::function<void()> personalize = {},
+                           std::function<void()> signOut = {});
 
     brls::View* createContentView() override;
 
@@ -47,9 +50,10 @@ private:
     StreamSettingsSnapshot settings_;
     CompletionCallback completion_;
     StreamSettingsScope scope_ = StreamSettingsScope::Xbox;
+    std::function<void()> personalize_, sign_out_;
     bool closed_ = false;
 
-    void closeSettings();
+    void closeSettings(std::function<void()> next = {});
 };
 
 } // namespace lunar::ui

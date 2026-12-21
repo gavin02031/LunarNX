@@ -320,11 +320,13 @@ StreamSettingsActivity::StreamSettingsActivity(
     std::shared_ptr<app::StreamController> ctrl,
     StreamSettingsSnapshot settings,
     CompletionCallback completion,
-    StreamSettingsScope scope)
+    StreamSettingsScope scope,
+    std::function<void()> personalize,
+    std::function<void()> signOut)
     : ctrl_(std::move(ctrl)),
       settings_(settings),
       completion_(std::move(completion)),
-      scope_(scope) {}
+      scope_(scope), personalize_(std::move(personalize)), sign_out_(std::move(signOut)) {}
 
 brls::View* StreamSettingsActivity::createContentView() {
     auto* layout = new brls::Box(brls::Axis::ROW);
@@ -347,8 +349,8 @@ brls::View* StreamSettingsActivity::createContentView() {
                                     UiIcon icon, brls::Box* controls) {
         const size_t index = sections->getChildren().size();
         auto* button = makeSidebarButton(title, index == 0, icon);
-        button->setHeight(68);
-        button->setMarginBottom(6);
+        button->setHeight(55);
+        button->setMarginBottom(4);
         rail->addView(button);
         auto* pane = new brls::Box(brls::Axis::COLUMN);
         pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
@@ -383,9 +385,9 @@ brls::View* StreamSettingsActivity::createContentView() {
         button->setCustomNavigationRoute(brls::FocusDirection::RIGHT, controls);
     };
 
-    const bool addGlobalSettings = scope_ == StreamSettingsScope::Global;
-    const bool addXboxSettings = scope_ == StreamSettingsScope::Xbox;
-    if (scope_ == StreamSettingsScope::Global) {
+    const bool addGlobalSettings = scope_ != StreamSettingsScope::Xbox;
+    const bool addXboxSettings = scope_ != StreamSettingsScope::Global;
+    if (addGlobalSettings) {
     auto* app_card = makeUiCard();
     app_card->setPadding(4, 8, 4, 8);
     std::vector<std::string> language_labels;
@@ -511,7 +513,7 @@ brls::View* StreamSettingsActivity::createContentView() {
             UiIcon::Library, image_card);
     }
 
-    if (scope_ == StreamSettingsScope::Xbox) {
+    if (addXboxSettings) {
     auto* controller_card = makeUiCard();
     controller_card->setPadding(4, 8, 4, 8);
 
@@ -599,10 +601,33 @@ brls::View* StreamSettingsActivity::createContentView() {
             UiIcon::Cloud, cloud_card);
     }
 
+    if (scope_ == StreamSettingsScope::Dashboard) {
+        auto* appearance = makeUiCard();
+        auto* customize = new brls::DetailCell();
+        customize->setText(brls::getStr("lunarnx/dashboard/personalize"));
+        customize->setDetailText(brls::getStr("lunarnx/dashboard/color"));
+        customize->registerClickAction([this](brls::View*) {
+            closeSettings(personalize_);
+            return true;
+        });
+        appearance->addView(customize);
+        section(brls::getStr("lunarnx/dashboard/personalize"), "", UiIcon::Home, appearance);
+        auto* account = makeUiCard();
+        auto* signOut = new brls::DetailCell();
+        signOut->setText(brls::getStr("lunarnx/common/sign_out"));
+        signOut->registerClickAction([this](brls::View*) {
+            closeSettings(sign_out_);
+            return true;
+        });
+        account->addView(signOut);
+        section(brls::getStr("lunarnx/dashboard/system"), ctrl_ ? ctrl_->getGamertag() : "",
+                UiIcon::Account, account);
+    }
+
     auto* close = new brls::Button();
     close->setText(brls::getStr("lunarnx/common/done"));
     stylePrimaryButton(close);
-    close->setMarginTop(28);
+    close->setMarginTop(14);
     close->registerClickAction([this](brls::View*) -> bool {
         closeSettings();
         return true;
@@ -615,15 +640,16 @@ brls::View* StreamSettingsActivity::createContentView() {
     rail->addView(hint);
     return makeAppFrame(brls::getStr(scope_ == StreamSettingsScope::Global
         ? "lunarnx/common/global_settings"
+        : scope_ == StreamSettingsScope::Dashboard ? "lunarnx/common/settings"
         : "lunarnx/common/xbox_settings"), layout);
 }
 
-void StreamSettingsActivity::closeSettings() {
+void StreamSettingsActivity::closeSettings(std::function<void()> next) {
     if (closed_) return;
     closed_ = true;
     saveStreamSettings(settings_);
     if (completion_) completion_(settings_);
-    brls::Application::popActivity(brls::TransitionAnimation::NONE);
+    brls::Application::popActivity(brls::TransitionAnimation::NONE, next ? std::move(next) : [] {});
 }
 
 } // namespace lunar::ui

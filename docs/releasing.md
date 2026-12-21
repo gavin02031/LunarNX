@@ -4,7 +4,17 @@ LunarNX uses Release Please and Conventional Commits to prepare releases from
 `main`. The tracked `version.txt` file is the single source of truth for the
 current stable version.
 
-## Normal release flow
+## Xbox cloud dashboard releases
+
+On `xbox-cloud-lite`, update `version.txt`, the release manifest and the
+matching dated heading in `CHANGELOG.md` together. Pushing the branch builds
+every change and publishes a new version when its tag does not exist yet.
+The release job runs only after the host regression tests and Switch build
+succeed. The release includes the changelog entry, installation instructions,
+standalone NRO, ZIP, and SHA256 checksums. Subsequent commits to the same
+version produce development artifacts. Use a new version for each update.
+
+## Normal release flow (main)
 
 1. Merge normally named commits or pull requests into `main`.
 2. Release Please creates or updates one release pull request containing the

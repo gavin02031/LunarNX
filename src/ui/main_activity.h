@@ -38,6 +38,10 @@ private:
     std::shared_ptr<std::atomic<bool>> connecting_ = std::make_shared<std::atomic<bool>>(false);
     std::shared_ptr<std::atomic<bool>> fetching_cloud_ = std::make_shared<std::atomic<bool>>(false);
     brls::Label* gamer_tag_ = nullptr;
+    brls::Image* avatar_ = nullptr;
+    std::shared_ptr<const std::string> gamerpic_;
+    bool gamerpic_loading_ = false;
+    void refreshGamerpic();
     brls::ScrollingFrame* scroll_frame_ = nullptr;
     brls::Box* console_list_ = nullptr; // current library page
     brls::Label* status_ = nullptr;
@@ -101,7 +105,7 @@ private:
     void resetToAuthActivity();
     void refreshCurrentSource();
     void openDashboardSettings();
-    void openStreamSettings(bool global = false);
+    void openStreamSettings();
 };
 
 } // namespace lunar::ui

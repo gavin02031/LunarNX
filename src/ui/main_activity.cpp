@@ -371,6 +371,7 @@ private:
 class Guide final : public brls::Activity {
 public:
     std::string account;
+    std::shared_ptr<const std::string> gamerpic;
     std::shared_ptr<app::StreamController> controller;
     std::vector<DashboardEntry> home, system;
     ~Guide() { alive_->store(false); }
@@ -383,7 +384,26 @@ public:
         auto* panel = new GuidePanel();
         panel->setWidth(456);
         panel->setPadding(24, 18, 20, 18);
-        panel->addView(makeGuideHeader(account));
+        auto* profile = new brls::Box(brls::Axis::ROW);
+        profile->setHeight(68);
+        profile->setAlignItems(brls::AlignItems::CENTER);
+        auto* image = new brls::Image();
+        image->setWidth(48);
+        image->setHeight(48);
+        image->setMarginRight(14);
+        image->setCornerRadius(24);
+        image->setBackgroundColor(uiPalette().accent_soft);
+        if (gamerpic) {
+            image->setImageFromMem(reinterpret_cast<const unsigned char*>(gamerpic->data()),
+                                  static_cast<int>(gamerpic->size()));
+            image->setFreeTexture(true);
+        }
+        profile->addView(image);
+        auto* name = makeMutedLabel(account, 24);
+        name->setSingleLine(true);
+        name->setGrow(1);
+        profile->addView(name);
+        panel->addView(profile);
         auto* strip = new brls::Box(brls::Axis::ROW);
         const UiIcon icons[] = {UiIcon::Home, UiIcon::Account, UiIcon::Controller, UiIcon::Settings};
         for (int i = 0; i < 4; ++i) {
@@ -410,7 +430,7 @@ public:
         shade->addView(panel);
         auto close = [](brls::View*) { return brls::Application::popActivity(); };
         shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B, close);
-        shade->registerAction("Guide", brls::ControllerButton::BUTTON_BACK, close);
+        shade->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK, close);
         auto step = [this](int d) {
             brls::Application::giveFocus(tabs_[(selected_ + d + 4) % 4]);
             return true;
@@ -541,6 +561,7 @@ void MainActivity::openGuide() {
     guide->account = ctrl_->getGamertag();
     if (guide->account.empty()) guide->account = "Xbox";
     guide->controller = ctrl_;
+    guide->gamerpic = gamerpic_;
     guide->home = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/dashboard/my_games"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
@@ -713,6 +734,7 @@ brls::View* MainActivity::createContentView() {
     auto* bar = new brls::Box(brls::Axis::ROW);
     bar->setAlignItems(brls::AlignItems::CENTER);
     auto* avatar = new brls::Image();
+    avatar_ = avatar;
     avatar->setWidth(42);
     avatar->setHeight(42);
     avatar->setCornerRadius(21);
@@ -822,21 +844,7 @@ brls::View* MainActivity::createContentView() {
     if (ctrl_->isMockMode()) {
         gamer_tag_->setText(brls::getStr("lunarnx/common/mock_mode"));
     } else if (signed_in) {
-        lunar::platform::startNetworkWorker("account-picture", [alive = alive_, ctrl = ctrl_, avatar] {
-            auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
-            const auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
-            if (cancel() || profile.picture.rfind("https://", 0) != 0) return;
-            api::HttpClient images;
-            auto response = images.getSensitive(profile.picture, "Xbox gamerpic", {}, cancel, 4 * 1024 * 1024);
-            if (cancel() || response.network_error || response.status_code != 200 ||
-                response.body.empty() || response.body.size() > 4 * 1024 * 1024) return;
-            brls::sync([alive, avatar, bytes = std::move(response.body)] {
-                if (!alive->load()) return;
-                avatar->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes.data()),
-                    static_cast<int>(bytes.size()));
-                avatar->setFreeTexture(true);
-            });
-        });
+        refreshGamerpic();
         std::string gamertag = ctrl_->getGamertag();
         gamer_tag_->setText(gamertag.empty()
             ? brls::getStr("lunarnx/common/signed_in_microsoft")
@@ -966,8 +974,36 @@ brls::View* MainActivity::createContentView() {
     return workspace;
 }
 
+void MainActivity::refreshGamerpic() {
+    if (!avatar_ || gamerpic_loading_ || gamerpic_ || ctrl_->isMockMode() || !ctrl_->hasCredentials()) return;
+    gamerpic_loading_ = true;
+    if (!lunar::platform::startNetworkWorker("account-picture", [this, alive = alive_, ctrl = ctrl_] {
+        auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
+        const auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
+        std::shared_ptr<const std::string> bytes;
+        if (!cancel() && profile.picture.rfind("https://", 0) == 0) {
+            api::HttpClient images;
+            auto response = images.getSensitive(profile.picture, "Xbox gamerpic", {}, cancel, 4 * 1024 * 1024);
+            if (!response.network_error && response.status_code == 200 && !response.body.empty())
+                bytes = std::make_shared<const std::string>(std::move(response.body));
+        }
+        brls::sync([this, alive, bytes] {
+            if (!alive->load()) return;
+            gamerpic_loading_ = false;
+            if (!bytes) return;
+            avatar_->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes->data()),
+                                     static_cast<int>(bytes->size()));
+            if (avatar_->getTexture() > 0) {
+                avatar_->setFreeTexture(true);
+                gamerpic_ = bytes;
+            }
+        });
+    })) gamerpic_loading_ = false;
+}
+
 void MainActivity::onResume() {
     installStateCallback();
+    refreshGamerpic();
 }
 
 void MainActivity::installStateCallback() {
@@ -983,18 +1019,10 @@ void MainActivity::installStateCallback() {
 }
 
 void MainActivity::openDashboardSettings() {
-    std::vector<DashboardEntry> entries{
-        {brls::getStr("lunarnx/dashboard/stream"), UiIcon::Cloud, [this] { openStreamSettings(); }},
-        {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Home, [this] { openAppearance(); }},
-        {brls::getStr("lunarnx/common/global_settings"), UiIcon::Settings, [this] { openStreamSettings(true); }},
-        {brls::getStr("lunarnx/common/sign_out"), UiIcon::SignOut, [this] { confirmSignOut(); }}
-    };
-    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/common/settings"),
-        ctrl_->getGamertag(), std::move(entries)));
+    openStreamSettings();
 }
 
-void MainActivity::openStreamSettings(bool global) {
-
+void MainActivity::openStreamSettings() {
     StreamSettingsSnapshot snapshot;
     snapshot.width = stream_width_;
     snapshot.height = stream_height_;
@@ -1034,7 +1062,9 @@ void MainActivity::openStreamSettings(bool global) {
                 if (game_language_changed) {
                     refreshCurrentSource();
                 }
-            }, global ? StreamSettingsScope::Global : StreamSettingsScope::Xbox),
+            }, StreamSettingsScope::Dashboard,
+            [this, alive] { if (alive->load()) openAppearance(); },
+            [this, alive] { if (alive->load()) confirmSignOut(); }),
         brls::TransitionAnimation::NONE);
 }
 
