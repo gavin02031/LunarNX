@@ -1411,65 +1411,96 @@ private:
             for (const auto& entry : system) body_->addView(actionButton(entry));
             return;
         }
-        // Primary destinations first, then a real recent-games section and
-        // compact utility actions. Keep controls available, not decorative.
-        for (size_t i = 0; i < home.size() && i < 2; ++i)
-            body_->addView(actionButton(home[i]));
-        if (index == 0 && !recent.empty()) {
-            auto* label = makeMutedLabel(brls::getStr("lunarnx/main/filter_recent"), 16);
-            label->setHeight(36);
+        std::vector<std::vector<brls::View*>> routes;
+        auto pair=[&](size_t first, bool primary) {
+            auto* strip=new brls::Box(brls::Axis::ROW);
+            strip->setHeight(primary ? 70 : 60);
+            routes.emplace_back();
+            for (size_t i=first; i<home.size() && i<first+2; ++i) {
+                auto* button=actionButton(home[i]);
+                button->setWidth(0);
+                button->setGrow(1);
+                button->setHeight(primary ? 60 : 50);
+                button->setFontSize(15);
+                if (i==first && i+1<home.size()) button->setMarginRight(10);
+                button->setBackgroundColor(primary ? nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.23f)
+                                                   : nvgRGB(32,35,44));
+                if (i>first) {
+                    routes.back().front()->setCustomNavigationRoute(brls::FocusDirection::RIGHT,button);
+                    button->setCustomNavigationRoute(brls::FocusDirection::LEFT,routes.back().front());
+                }
+                strip->addView(button);
+                routes.back().push_back(button);
+            }
+            body_->addView(strip);
+        };
+        if (!home.empty()) pair(0,true);
+        if (!recent.empty()) {
+            auto* label=makeMutedLabel(brls::getStr("lunarnx/main/filter_recent"),16);
+            label->setHeight(38);
             label->setVerticalAlign(brls::VerticalAlign::CENTER);
             body_->addView(label);
             for (const auto& entry : recent) {
-                auto* row = new brls::Box(brls::Axis::ROW);
-                row->setHeight(64);
-                row->setMarginBottom(4);
-                row->setPadding(6, 10, 6, 10);
+                const bool featured=&entry==&recent.front();
+                const float side=featured ? 92.f : 56.f;
+                auto* row=new brls::Box(brls::Axis::ROW);
+                row->setHeight(side+12);
+                row->setMarginBottom(6);
+                row->setPadding(6,10,6,6);
                 row->setAlignItems(brls::AlignItems::CENTER);
-                row->setBackgroundColor(nvgRGB(31, 34, 41));
+                row->setBackgroundColor(featured ? nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.15f)
+                                                 : nvgRGBA(0,0,0,0));
                 row->setCornerRadius(10);
                 row->setFocusable(true);
-                row->setCustomNavigationRoute(brls::FocusDirection::LEFT, tabs_[index]);
-                row->setHideHighlightBackground(true);
-                auto* art = new brls::Image();
-                art->setWidth(46);
-                art->setHeight(46);
-                art->setMarginRight(12);
-                art->setCornerRadius(4);
-                art->setScalingType(brls::ImageScalingType::FIT);
+                row->setCustomNavigationRoute(brls::FocusDirection::LEFT,tabs_[0]);
+                row->getFocusEvent()->subscribe([row](brls::View*) {
+                    row->setBackgroundColor(nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.38f));
+                });
+                row->getFocusLostEvent()->subscribe([row,featured](brls::View*) {
+                    row->setBackgroundColor(featured ? nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.15f)
+                                                     : nvgRGBA(0,0,0,0));
+                });
+                auto* art=new brls::Image();
+                art->setWidth(side);
+                art->setHeight(side);
+                art->setMarginRight(14);
+                art->setCornerRadius(7);
+                art->setScalingType(brls::ImageScalingType::FILL);
                 art->setImageFromRes("img/platform/xbox.png");
                 PosterLoader::instance().preview(art, entry.cover);
-                if (!entry.cover.empty()) PosterLoader::instance().load(art, entry.cover, PosterLoader::instance().currentBatch());
+                if (!entry.cover.empty()) PosterLoader::instance().load(art,entry.cover,PosterLoader::instance().currentBatch());
                 row->addView(art);
-                auto* title = makeMutedLabel(entry.label, 19);
+                auto* copy=new brls::Box(brls::Axis::COLUMN);
+                copy->setWidth(0);
+                copy->setGrow(1);
+                auto* title=makeMutedLabel(entry.label,featured ? 20 : 18);
                 title->setTextColor(uiPalette().text);
-                title->setSingleLine(true);
-                title->setGrow(1);
-                row->addView(title);
-                row->registerClickAction([action = entry.action](brls::View*) {
-                    return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+                title->setHeight(featured ? 52 : 32);
+                title->setIsWrapping(featured);
+                title->setSingleLine(!featured);
+                title->setVerticalAlign(brls::VerticalAlign::CENTER);
+                copy->addView(title);
+                if (featured) {
+                    auto* play=makeMutedLabel(brls::getStr("lunarnx/dashboard/quick_launch"),15);
+                    play->setHeight(24);
+                    play->setTextColor(uiPalette().accent);
+                    copy->addView(play);
+                }
+                row->addView(copy);
+                row->registerClickAction([action=entry.action](brls::View*) {
+                    return brls::Application::popActivity(brls::TransitionAnimation::NONE,action);
                 });
                 body_->addView(row);
+                routes.push_back({row});
             }
         }
-        if (home.size() > 2) {
-            auto* utilities = new brls::Box(brls::Axis::ROW);
-            utilities->setMarginTop(14);
-            brls::Button* previous = nullptr;
-            for (size_t i = 2; i < home.size(); ++i) {
-                auto* button = actionButton(home[i]);
-                button->setWidth(176);
-                button->setHeight(52);
-                button->setMarginRight(8);
-                utilities->addView(button);
-                if (previous) {
-                    previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT, button);
-                    button->setCustomNavigationRoute(brls::FocusDirection::LEFT, previous);
-                }
-                previous = button;
-            }
-            body_->addView(utilities);
+        if (home.size()>2) {
+            auto* space=new brls::Box(brls::Axis::COLUMN);
+            space->setGrow(1);
+            body_->addView(space);
+            for (size_t i=2;i<home.size();i+=2) pair(i,false);
         }
+        wireVerticalGridNavigation(routes);
     }
     std::shared_ptr<std::atomic<bool>> request_;
 };
@@ -1831,6 +1862,8 @@ void MainActivity::openGuide() {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/dashboard/my_games"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
         {brls::getStr("lunarnx/dashboard/groups"), UiIcon::Library, [this] { openGroups(); }},
+        {brls::getStr("lunarnx/dashboard/catalog"), UiIcon::Cloud, [this] { openCatalog(); }},
+        {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
         {brls::getStr("lunarnx/dashboard/search"), UiIcon::Search, [this] { browse(CloudLibraryFilter::Catalog, true); }}
     };
     for (const auto& game : effectiveRecentTitles()) {

@@ -4,6 +4,7 @@ Notable LunarNX changes are recorded here by the automated release workflow.
 
 ## 0.8.6 (2026-12-21)
 
+- Redesign Guide Home with a featured recent game, compact navigation and a bottom grid for groups, catalog, settings and search.
 - Keep large Home covers, align the animated focus border and place the game title above the shelf.
 - Customize your local profile with six banners, a motto, personal detail visibility and a recent achievement spotlight.
 - Read cloud access fields across title response layouts and refresh legacy cached classifications. The service may omit purchases and non-cloud games.
