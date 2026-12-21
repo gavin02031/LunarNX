@@ -40,6 +40,15 @@ public:
         loader.load(full_, source, batch, true, tile);
     }
 
+    void loadLocal() {
+        if (source_ == kLocalWallpaper && full_ && full_->getTexture() > 0) return;
+        clearViews(); preview_ = full_ = nullptr; source_ = kLocalWallpaper;
+        const auto bytes = readDashboardWallpaper();
+        if (bytes.empty()) return;
+        full_ = new brls::Image(); full_->setVisibility(brls::Visibility::GONE); addView(full_);
+        full_->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes.data()),static_cast<int>(bytes.size()));
+        if(full_->getTexture()>0) full_->setFreeTexture(true);
+    }
     bool hasArtwork() const {
         return (full_ && full_->getTexture() > 0) || (preview_ && preview_->getTexture() > 0);
     }
@@ -69,6 +78,10 @@ public:
         nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*(wallpaper_ ? .3f : .62f), x, y+h,
             nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,225)));
         nvgFill(vg);
+        if (wallpaper_ && dashboardDimPercent() > 0) {
+            nvgFillColor(vg, nvgRGBA(0,0,0, dashboardDimPercent()*255/100));
+            nvgFill(vg);
+        }
         nvgRestore(vg);
     }
 private:

@@ -254,6 +254,12 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     Box::draw(vg, x, y, width, height, style, ctx);
 }
 
+static bool dashboardMotion = true;
+static int dashboardDim = 0;
+void setDashboardVisualPreferences(bool motion, int dim) { dashboardMotion = motion; dashboardDim = std::clamp(dim, 0, 60); }
+bool dashboardMotionEnabled() { return dashboardMotion; }
+int dashboardDimPercent() { return dashboardDim; }
+
 int accentIndex() { return currentAccent; }
 const std::string& wallpaperUrl() { return wallpaper; }
 
@@ -268,7 +274,7 @@ NVGcolor accentColor(int index) {
 }
 
 static bool validWallpaper(const std::string& url) {
-    return url.empty() || isBuiltinWallpaper(url) || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
+    return url.empty() || url == kLocalWallpaper || isBuiltinWallpaper(url) || (url.size() <= 4096 && url.rfind("https://", 0) == 0 &&
                            url.find_first_of("\r\n") == std::string::npos);
 }
 

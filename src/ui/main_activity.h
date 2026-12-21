@@ -4,12 +4,15 @@
 #include "../app/stream_controller.h"
 #include "poster_loader.h"
 #include "cloud_library_model.h"
+#include "dashboard_preferences.h"
 #include <memory>
 #include <atomic>
 #include <string>
 #include <vector>
 
 namespace lunar::ui {
+
+brls::Activity* makeInGameAccountGuide(std::shared_ptr<app::StreamController> controller);
 
 class MainActivity : public brls::Activity {
 public:
@@ -25,6 +28,15 @@ private:
     brls::Box* shelf_ = nullptr;
     brls::Button* home_button_ = nullptr;
     brls::Label* home_status_ = nullptr;
+    DashboardPreferences dashboard_prefs_;
+    bool persistDashboard(const DashboardPreferences& next);
+    void openGroups();
+    void openGroup(size_t index);
+    void editGameGroups(const api::CloudTitle& title);
+    void togglePin(const api::CloudTitle& title);
+    void openHomePreferences();
+    void checkForUpdate();
+    bool update_check_running_ = false;
     void openGuide();
     void openProfile();
     void openAppearance();

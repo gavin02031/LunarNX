@@ -1,5 +1,6 @@
 #ifdef __SWITCH__
 #include "stream_view.h"
+#include "main_activity.h"
 #include "button_mapping_activity.h"
 #include "stream_overlay.h"
 #include "perf_overlay.h"
@@ -330,11 +331,11 @@ brls::View* StreamView::createContentView() {
     menu_hint->setFontSize(16);
     menu_hint->setIsWrapping(true);
     menu_hint->setTextColor(p.text_muted);
-    menu_hint->setHeight(58);
+    menu_hint->setHeight(44);
     quick_menu_->addView(menu_hint);
 
     resume_button_ = makeSidebarButton("", false, UiIcon::Resume);
-    resume_button_->setHeight(60);
+    resume_button_->setHeight(52);
     resume_button_->setMarginBottom(4);
     resume_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     resume_button_->setText(brls::getStr("lunarnx/stream/menu_resume"));
@@ -345,7 +346,7 @@ brls::View* StreamView::createContentView() {
     quick_menu_->addView(resume_button_);
 
     performance_button_ = makeSidebarButton("", false, UiIcon::Info);
-    performance_button_->setHeight(60);
+    performance_button_->setHeight(52);
     performance_button_->setMarginBottom(4);
     performance_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     performance_button_->registerClickAction([this](brls::View*) -> bool {
@@ -356,7 +357,7 @@ brls::View* StreamView::createContentView() {
     quick_menu_->addView(performance_button_);
 
     auto* settings_button = makeSidebarButton("", false, UiIcon::Settings);
-    settings_button->setHeight(60);
+    settings_button->setHeight(52);
     settings_button->setMarginBottom(4);
     settings_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     settings_button->setText(
@@ -374,7 +375,7 @@ brls::View* StreamView::createContentView() {
     quick_menu_->addView(settings_button);
 
     auto* mapping_button = makeSidebarButton("", false, UiIcon::Controller);
-    mapping_button->setHeight(60);
+    mapping_button->setHeight(52);
     mapping_button->setMarginBottom(4);
     mapping_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     mapping_button->setText(brls::getStr("lunarnx/stream/menu_button_mapping"));
@@ -390,7 +391,7 @@ brls::View* StreamView::createContentView() {
     quick_menu_->addView(mapping_button);
 
     auto* platform_button = makeSidebarButton("", false, UiIcon::Console);
-    platform_button->setHeight(60);
+    platform_button->setHeight(52);
     platform_button->setMarginBottom(4);
     platform_button->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     platform_button->setText(brls::getStr(
@@ -401,13 +402,25 @@ brls::View* StreamView::createContentView() {
         return true;
     });
     quick_menu_->addView(platform_button);
+    if (auto xbox = std::dynamic_pointer_cast<app::StreamController>(runtime_)) {
+        auto* social = makeSidebarButton(brls::getStr("lunarnx/dashboard/social_guide"),false,UiIcon::People);
+        social->setHeight(48); social->setMarginBottom(4);
+        social->registerClickAction([this,xbox](brls::View*) {
+            child_activity_visible_=true;
+            runtime_->setVideoPresentationSuspended(true);
+            setQuickMenuVisible(false);
+            brls::Application::pushActivity(makeInGameAccountGuide(xbox),brls::TransitionAnimation::NONE);
+            return true;
+        });
+        quick_menu_->addView(social);
+    }
 
     auto* spacer = new brls::Box(brls::Axis::COLUMN);
     spacer->setGrow(1.0f);
     quick_menu_->addView(spacer);
 
     disconnect_button_ = makeSidebarButton("", false, UiIcon::SignOut);
-    disconnect_button_->setHeight(60);
+    disconnect_button_->setHeight(52);
     disconnect_button_->setMarginBottom(4);
     disconnect_button_->setBackgroundColor(nvgRGBA(0, 0, 0, 85));
     disconnect_button_->setTextColor(p.error);

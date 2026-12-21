@@ -4,6 +4,7 @@
 #include <borealis.hpp>
 
 #include <string>
+#include "local_wallpaper.h"
 
 namespace lunar::ui {
 
@@ -31,15 +32,20 @@ inline constexpr char kOrbitWallpaper[] = "lunar:orbit";
 inline constexpr char kAuroraWallpaper[] = "lunar:aurora";
 inline constexpr char kDuskWallpaper[] = "lunar:dusk";
 inline constexpr char kMidnightWallpaper[] = "lunar:midnight";
+inline constexpr char kPrismWallpaper[] = "lunar:prism";
+inline constexpr char kTideWallpaper[] = "lunar:tide";
 inline constexpr char kAccentWallpaper[] = "lunar:accent";
 inline bool isBuiltinWallpaper(const std::string& id) {
     return id == kOrbitWallpaper || id == kAuroraWallpaper || id == kDuskWallpaper ||
-        id == kMidnightWallpaper || id == kAccentWallpaper;
+        id == kMidnightWallpaper || id == kAccentWallpaper || id == kPrismWallpaper || id == kTideWallpaper;
 }
 constexpr int kAccentCount = 12;
 bool saveAppearance(int index, const std::string& wallpaper);
 const std::string& wallpaperUrl();
 const UiPalette& uiPalette();
+void setDashboardVisualPreferences(bool motion, int dim);
+bool dashboardMotionEnabled();
+int dashboardDimPercent();
 
 brls::Box* makeUiCard(brls::Axis axis = brls::Axis::COLUMN);
 brls::Box* makeFlatSection(const std::string& title,

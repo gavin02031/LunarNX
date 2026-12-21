@@ -2,6 +2,15 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.5 (2026-12-21)
+
+- Pin up to seven games to Home and create three named groups (eight games each), with square cover shelves and direct launch/details actions. Preserve owned/catalog filtering separately.
+- Persist account-specific pins, groups, local successful-launch history and visual preferences through bounded, recoverable writes. Resolve saved identities against current catalog data.
+- Add reduced-motion Home rendering, background dimming, Prism and Tide dynamic artwork, and bounded local PNG/JPEG wallpapers from the SD card.
+- Extend the Guide with an unread-message view, friend summaries and achievement detail pages; use actual returned service data only.
+- Open the same account/social Guide from the in-stream options without terminating the session, using existing UI input ownership and presentation suspension paths.
+- Add an on-demand GitHub release check. No background polling, credential sharing, auto-install or changes to the streaming engine.
+
 ## 0.8.1 (2026-12-21)
 
 - Split Owned games (conservative direct-license inference from account entitlement metadata) from the full cloud catalog; label subscription, free, unknown and unavailable access rather than guessing purchase status.

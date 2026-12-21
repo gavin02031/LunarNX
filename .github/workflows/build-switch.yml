@@ -167,6 +167,10 @@ jobs:
           /tmp/cloud-library-model-test
           g++ -std=c++17 -Ilib tests/catalog_artwork_test.cpp lib/cJSON.c -o /tmp/catalog-artwork-test
           /tmp/catalog-artwork-test
+          g++ -std=c++17 tests/dashboard_preferences_test.cpp -o /tmp/dashboard-preferences-test
+          /tmp/dashboard-preferences-test
+          python3 tests/stream_quick_menu_test.py
+          python3 tests/stream_input_ownership_test.py
           git diff --check
 
       - name: Package build artifact
