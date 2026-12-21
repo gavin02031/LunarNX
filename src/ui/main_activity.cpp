@@ -1275,9 +1275,9 @@ private:
                 [alive, request, index, ctrl = controller, list, state, tab = tabs_[index]] {
                     auto result = ctrl->fetchDashboardAccount(index == 1 ? api::AccountPage::Friends :
                         (index == 2 || index == 5) ? api::AccountPage::Inbox : api::AccountPage::Achievements, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); });
+                    if (index == 5) result.rows.erase(std::remove_if(result.rows.begin(),result.rows.end(),[](const auto& row){return !row.unread;}),result.rows.end());
                     brls::sync([alive, request, list, state, index, ctrl, tab, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
-                        if (index == 5) result.rows.erase(std::remove_if(result.rows.begin(),result.rows.end(),[](const auto& row){return !row.unread;}),result.rows.end());
                         if (!result.available || result.rows.empty()) {
                             state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
                                 (result.http_status > 0 ? " (" + std::to_string(result.http_status) + ")" : ""));
