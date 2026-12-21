@@ -253,18 +253,18 @@ public:
     brls::View* createContentView() override {
         const auto& p = uiPalette();
         auto* page = new brls::Box(brls::Axis::COLUMN);
-        page->setPadding(28, 64, 32, 64);
+        page->setPadding(18, 52, 24, 52);
         page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         page->addView(makeSectionHeader(brls::getStr("lunarnx/dashboard/color")));
         auto* row = new brls::Box(brls::Axis::ROW);
         row->setMarginTop(14);
-        row->setMarginBottom(34);
+        row->setMarginBottom(26);
         for (int i = 0; i < kAccentCount; ++i) {
             auto* swatch = new brls::Box(brls::Axis::COLUMN);
-            swatch->setWidth(128);
-            swatch->setHeight(110);
-            swatch->setMarginRight(16);
+            swatch->setWidth(126);
+            swatch->setHeight(86);
+            swatch->setMarginRight(i == kAccentCount - 1 ? 0 : 16);
             swatch->setCornerRadius(5);
             swatch->setFocusable(true);
             swatch->setHideHighlightBackground(true);
@@ -293,15 +293,26 @@ public:
         browse->registerClickAction([done = done_](brls::View*) {
             return brls::Application::popActivity(brls::TransitionAnimation::NONE, [done] { done(true); });
         });
-        page->addView(browse);
+        auto* backgrounds = new brls::Box(brls::Axis::ROW);
+        browse->setWidth(362);
+        browse->setHeight(110);
+        browse->setBackgroundColor(p.surface);
+        browse->setMarginRight(14);
+        backgrounds->addView(browse);
         auto* orbit = makeSidebarButton(brls::getStr("lunarnx/dashboard/orbit"), wallpaperUrl() == kOrbitWallpaper, UiIcon::Cloud);
         orbit->registerClickAction([this](brls::View*) { return save(accentIndex(), kOrbitWallpaper); });
-        page->addView(orbit);
+        orbit->setWidth(362);
+        orbit->setHeight(110);
+        orbit->setMarginRight(14);
+        orbit->setBackgroundColor(wallpaperUrl() == kOrbitWallpaper ? p.accent_soft : p.surface);
+        backgrounds->addView(orbit);
         auto* reset = makeSidebarButton(brls::getStr("lunarnx/dashboard/default_wallpaper"), false, UiIcon::Home);
-        reset->setHeight(64);
-        reset->setMarginTop(8);
+        reset->setWidth(362);
+        reset->setHeight(110);
+        reset->setBackgroundColor(wallpaperUrl().empty() ? p.accent_soft : p.surface);
         reset->registerClickAction([this](brls::View*) { return save(accentIndex(), ""); });
-        page->addView(reset);
+        backgrounds->addView(reset);
+        page->addView(backgrounds);
         return makeAppFrame(brls::getStr("lunarnx/dashboard/personalize"), page);
     }
 
@@ -321,6 +332,7 @@ struct DashboardEntry {
     std::string label;
     UiIcon icon;
     std::function<void()> action;
+    std::string cover;
 };
 
 class DashboardMenu final : public brls::Activity {
@@ -373,19 +385,19 @@ public:
     std::string account;
     std::shared_ptr<const std::string> gamerpic;
     std::shared_ptr<app::StreamController> controller;
-    std::vector<DashboardEntry> home, system;
+    std::vector<DashboardEntry> home, recent, system;
     ~Guide() { alive_->store(false); }
     bool isTranslucent() override { return true; }
 
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 180));
-        shade->setPadding(26, 32, 26, 32);
+        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 150));
+        shade->setPadding(18, 24, 18, 24);
         auto* panel = new GuidePanel();
-        panel->setWidth(440);
-        panel->setPadding(24, 18, 20, 18);
+        panel->setWidth(460);
+        panel->setPadding(18, 20, 16, 20);
         auto* profile = new brls::Box(brls::Axis::ROW);
-        profile->setHeight(68);
+        profile->setHeight(60);
         profile->setAlignItems(brls::AlignItems::CENTER);
         auto* image = new brls::Image();
         image->setWidth(48);
@@ -406,12 +418,13 @@ public:
         profile->addView(name);
         panel->addView(profile);
         auto* strip = new brls::Box(brls::Axis::ROW);
-        const UiIcon icons[] = {UiIcon::Home, UiIcon::Account, UiIcon::Controller, UiIcon::Settings};
+        const UiIcon icons[] = {UiIcon::Home, UiIcon::People, UiIcon::Trophy, UiIcon::Settings};
         for (int i = 0; i < 4; ++i) {
             auto* tab = makeSidebarButton("", i == 0, icons[i]);
-            tab->setWidth(94);
+            tab->setWidth(99);
+            tab->setHeight(48);
             tab->setHideHighlightBackground(true);
-            tab->setMarginRight(8);
+            tab->setMarginRight(i == 3 ? 0 : 8);
             tabs_.push_back(tab);
             tab->getFocusEvent()->subscribe([this, i](brls::View*) { select(i); });
             tab->registerClickAction([this, i](brls::View*) {
@@ -423,17 +436,31 @@ public:
         }
         panel->addView(strip);
         heading_ = makeMutedLabel("", 26);
-        heading_->setHeight(58);
+        heading_->setHeight(53);
         heading_->setTextColor(nvgRGB(244, 246, 248));
         heading_->setVerticalAlign(brls::VerticalAlign::CENTER);
         panel->addView(heading_);
         body_ = new brls::Box(brls::Axis::COLUMN);
+        body_->setGrow(1);
         panel->addView(body_);
+        auto* footer = makeMutedLabel(brls::getStr("lunarnx/dashboard/guide_controls"), 15);
+        footer->setHeight(30);
+        footer->setVerticalAlign(brls::VerticalAlign::CENTER);
+        panel->addView(footer);
         select(0);
         shade->addView(panel);
         auto close = [](brls::View*) { return brls::Application::popActivity(); };
         shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B, close);
         shade->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK, close);
+        shade->registerAction(brls::getStr("lunarnx/dashboard/retry"), brls::ControllerButton::BUTTON_X,
+            [this](brls::View*) {
+                if (selected_ != 1 && selected_ != 2) return false;
+                const int index = selected_;
+                brls::Application::giveFocus(tabs_[index]);
+                selected_ = -1;
+                select(index);
+                return true;
+            });
         auto step = [this](int d) {
             brls::Application::giveFocus(tabs_[(selected_ + d + 4) % 4]);
             return true;
@@ -457,14 +484,14 @@ private:
         body_->clearViews();
         for (int i = 0; i < 4; ++i) {
             setSidebarButtonActive(tabs_[i], i == index);
-            tabs_[i]->setBackgroundColor(i == index ? nvgRGB(43, 47, 57) : nvgRGB(21, 24, 31));
+            tabs_[i]->setBackgroundColor(i == index ? uiPalette().accent_soft : nvgRGBA(0, 0, 0, 0));
         }
         const char* names[] = {"lunarnx/dashboard/home", "lunarnx/dashboard/friends",
             "lunarnx/dashboard/achievements", "lunarnx/dashboard/system"};
         heading_->setText(brls::getStr(names[index]));
         if (index == 1 || index == 2) {
             auto* scroll = new brls::ScrollingFrame();
-            scroll->setHeight(422);
+            scroll->setHeight(450);
             auto* list = new brls::Box(brls::Axis::COLUMN);
             scroll->setContentView(list);
             body_->addView(scroll);
@@ -490,16 +517,20 @@ private:
                         for (const auto& value : result.rows) {
                             auto* item = new brls::Box(brls::Axis::COLUMN);
                             item->setPadding(8, 12, 8, 12);
+                            item->setHeight(68);
+                            item->setCornerRadius(5);
                             item->setMarginBottom(5);
-                            item->setBackgroundColor(nvgRGB(35, 39, 48));
+                            item->setBackgroundColor(nvgRGB(20, 25, 33));
                             auto* title = makeMutedLabel(value.name, 19);
                             title->setTextColor(nvgRGB(244, 246, 248));
                             title->setSingleLine(true);
+                            title->setHeight(25);
                             item->addView(title);
                             if (!value.detail.empty()) {
                                 auto* detail = makeMutedLabel(value.detail, 15);
                                 detail->setTextColor(nvgRGB(175, 185, 198));
                                 detail->setSingleLine(true);
+                                detail->setHeight(23);
                                 item->addView(detail);
                             }
                             item->setFocusable(true);
@@ -514,7 +545,8 @@ private:
         for (const auto& entry : index == 0 ? home : system) {
             auto* button = makeSidebarButton(entry.label, false, entry.icon);
             button->setTextColor(nvgRGB(244, 246, 248));
-            button->setBackgroundColor(nvgRGB(35, 39, 48));
+            button->setBackgroundColor(nvgRGB(20, 25, 33));
+            button->setHeight(46);
             button->setHideHighlightBackground(true);
             button->setCornerRadius(5);
             button->setMarginBottom(5);
@@ -522,6 +554,41 @@ private:
                 return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
             });
             body_->addView(button);
+        }
+        if (index == 0 && !recent.empty()) {
+            auto* label = makeMutedLabel(brls::getStr("lunarnx/main/filter_recent"), 16);
+            label->setHeight(36);
+            label->setVerticalAlign(brls::VerticalAlign::CENTER);
+            body_->addView(label);
+            for (const auto& entry : recent) {
+                auto* row = new brls::Box(brls::Axis::ROW);
+                row->setHeight(68);
+                row->setMarginBottom(6);
+                row->setPadding(6, 10, 6, 10);
+                row->setAlignItems(brls::AlignItems::CENTER);
+                row->setBackgroundColor(nvgRGB(20, 25, 33));
+                row->setCornerRadius(5);
+                row->setFocusable(true);
+                row->setHideHighlightBackground(true);
+                auto* art = new brls::Image();
+                art->setWidth(54);
+                art->setHeight(54);
+                art->setMarginRight(12);
+                art->setCornerRadius(4);
+                art->setScalingType(brls::ImageScalingType::FIT);
+                art->setImageFromRes("img/platform/xbox.png");
+                PosterLoader::instance().preview(art, entry.cover);
+                row->addView(art);
+                auto* title = makeMutedLabel(entry.label, 19);
+                title->setTextColor(uiPalette().text);
+                title->setSingleLine(true);
+                title->setGrow(1);
+                row->addView(title);
+                row->registerClickAction([action = entry.action](brls::View*) {
+                    return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+                });
+                body_->addView(row);
+            }
         }
     }
     std::shared_ptr<std::atomic<bool>> request_;
@@ -594,8 +661,8 @@ void MainActivity::openGuide() {
     };
     for (const auto& game : ctrl_->getRecentCloudTitles()) {
         if (game.title_id.empty()) continue;
-        guide->home.push_back({game.name, UiIcon::Resume, [this, game] { startCloudTitleStream(game); }});
-        if (guide->home.size() == 6) break;
+        guide->recent.push_back({game.name, UiIcon::Resume, [this, game] { startCloudTitleStream(game); }, game.image_url});
+        if (guide->recent.size() == 3) break;
     }
     guide->system = {
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
@@ -869,22 +936,27 @@ brls::View* MainActivity::createContentView() {
 
 
     auto* content_header = new brls::Box(brls::Axis::ROW);
-    content_header->setHeight(78);
+    content_header->setHeight(88);
     content_header->setAlignItems(brls::AlignItems::CENTER);
     auto* content_labels = new brls::Box(brls::Axis::COLUMN);
     content_labels->setGrow(1.0f);
     content_title_ = new brls::Label();
-    content_title_->setFontSize(32);
+    content_title_->setFontSize(31);
+    content_title_->setHeight(42);
+    content_title_->setSingleLine(true);
     content_title_->setTextColor(p.text);
     content_labels->addView(content_title_);
-    content_subtitle_ = makeMutedLabel("", 16);
+    content_subtitle_ = makeMutedLabel("", 15);
+    content_subtitle_->setHeight(25);
+    content_subtitle_->setSingleLine(true);
     content_labels->addView(content_subtitle_);
     content_header->addView(content_labels);
 
     auto* refreshBtn = new brls::Button();
     refresh_btn_ = refreshBtn;
     styleSecondaryButton(refreshBtn);
-    refreshBtn->setWidth(190);
+    refreshBtn->setWidth(166);
+    refreshBtn->setFontSize(16);
     updateRefreshButtonLabel();
     refreshBtn->registerClickAction([this](brls::View*) -> bool {
         refreshCurrentSource();
@@ -895,7 +967,8 @@ brls::View* MainActivity::createContentView() {
     auto* searchBtn = new brls::Button();
     cloud_search_btn_ = searchBtn;
     styleSecondaryButton(searchBtn);
-    searchBtn->setWidth(226);
+    searchBtn->setWidth(178);
+    searchBtn->setFontSize(16);
     searchBtn->setMarginLeft(10);
     updateCloudSearchButtonLabel();
     searchBtn->registerClickAction([this](brls::View*) -> bool {
@@ -910,14 +983,16 @@ brls::View* MainActivity::createContentView() {
     body->setHeight(0);
     cloud_toolbar_ = new brls::Box(brls::Axis::COLUMN);
     cloud_toolbar_->setWidth(224);
+    cloud_toolbar_->setBackgroundColor(p.surface);
+    cloud_toolbar_->setCornerRadius(8);
     cloud_toolbar_->setMarginRight(24);
-    cloud_toolbar_->setPaddingTop(8);
+    cloud_toolbar_->setPadding(12, 10, 12, 10);
     body->addView(cloud_toolbar_);
 
     auto add_cloud_tab = [this](brls::Button*& tab, CloudLibraryFilter filter) {
         const auto icon = filter == CloudLibraryFilter::Recent ? UiIcon::Recent :
             filter == CloudLibraryFilter::New ? UiIcon::Cloud : UiIcon::Library;
-        tab = makeSidebarButton("", false, icon);
+        tab = makeSidebarButton(brls::getStr(cloudLibraryFilterKey(filter)), false, icon);
         tab->setMarginBottom(8);
         tab->registerClickAction([this, filter](brls::View*) -> bool {
             selectCloudTab(filter);
@@ -952,7 +1027,8 @@ brls::View* MainActivity::createContentView() {
 
     cloud_sort_btn_ = new brls::Button();
     styleSecondaryButton(cloud_sort_btn_);
-    cloud_sort_btn_->setWidth(240);
+    cloud_sort_btn_->setWidth(228);
+    cloud_sort_btn_->setFontSize(16);
     cloud_sort_btn_->setMarginLeft(10);
     cloud_sort_btn_->registerClickAction([this](brls::View*) -> bool {
         cycleCloudSort();
@@ -1327,7 +1403,7 @@ void MainActivity::updateCloudToolbar() {
         if (!tab) return;
         tab->setText(brls::getStr(cloudLibraryFilterKey(filter)));
         setSidebarButtonActive(tab, cloud_filter_ == filter);
-        tab->setHeight(60);
+        tab->setHeight(52);
         tab->setCornerRadius(4);
     };
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
@@ -1403,7 +1479,7 @@ brls::View* MainActivity::appendCloudCards(
     }
     brls::View* first_new_card = nullptr;
     const size_t columns = large_covers_ ? 4 : 5;
-    const int cover_size = large_covers_ ? 222 : 176;
+    const int cover_size = large_covers_ ? 208 : 164;
     for (size_t start = start_index; start < items.size(); start += columns) {
         auto* row = new brls::Box(brls::Axis::ROW);
         row->setHeight(cover_size + 14);

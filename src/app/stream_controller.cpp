@@ -254,7 +254,7 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
     };
     std::string endpoint = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw";
     if (page == api::AccountPage::Friends) {
-        endpoint = "https://peoplehub.xboxlive.com/users/me/people/social/decoration/preferredcolor,detail,multiplayersummary,presencedetail";
+        endpoint = "https://peoplehub.xboxlive.com/users/me/people/friends/decoration/detail,preferredColor,presenceDetail,multiplayerSummary";
     } else if (page == api::AccountPage::Achievements) {
         const auto profile = fetch(endpoint, "2");
         if (profile.network_error || profile.status_code != 200 || cancel()) return {};
@@ -263,7 +263,19 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
     }
-    const auto response = fetch(endpoint, "2");
+    auto response = fetch(endpoint, page == api::AccountPage::Friends ? "7" : "2");
+    // Some accounts require an explicit owner identifier. Resolve it from the
+    // authenticated profile, never from an arbitrary account or local cache.
+    if (page == api::AccountPage::Friends && !cancel() && !response.network_error &&
+            (response.status_code == 400 || response.status_code == 404)) {
+        const auto profile = fetch("https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw", "2");
+        if (!cancel() && !profile.network_error && profile.status_code == 200) {
+            const auto xuid = api::parseDashboardAccount(api::AccountPage::Profile, profile.body).xuid;
+            if (!xuid.empty() && xuid.size() <= 20 && xuid.find_first_not_of("0123456789") == std::string::npos)
+                response = fetch("https://peoplehub.xboxlive.com/users/xuid(" + xuid +
+                    ")/people/friends/decoration/bio,detail,multiplayerSummary,preferredColor,presenceDetail", "7");
+        }
+    }
     if (cancel()) return {};
     if (response.network_error || response.status_code != 200) {
         api::DashboardAccount result;

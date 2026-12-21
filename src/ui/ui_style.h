@@ -59,6 +59,8 @@ enum class UiIcon {
     Settings,
     Info,
     Account,
+    People,
+    Trophy,
     Link,
     SignOut,
 };

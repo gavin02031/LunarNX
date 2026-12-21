@@ -15,16 +15,16 @@ int currentAccent = 0;
 std::string wallpaper;
 
 UiPalette kDarkPalette{
-    .background = nvgRGB(16, 17, 18),
-    .surface = nvgRGB(32, 33, 34),
-    .surface_alt = nvgRGB(54, 54, 54),
-    .card = nvgRGB(39, 39, 39),
-    .card_muted = nvgRGB(54, 54, 54),
+    .background = nvgRGB(11, 14, 19),
+    .surface = nvgRGB(22, 27, 34),
+    .surface_alt = nvgRGB(35, 41, 49),
+    .card = nvgRGB(27, 32, 40),
+    .card_muted = nvgRGB(35, 41, 49),
     .accent = nvgRGB(116, 210, 54),
     .accent_soft = nvgRGBA(35, 65, 21, 220),
     .text = nvgRGB(244, 246, 248),
     .text_muted = nvgRGB(154, 163, 173),
-    .border = nvgRGB(62, 62, 62),
+    .border = nvgRGB(47, 55, 66),
     .success = nvgRGB(76, 195, 138),
     .warning = nvgRGB(224, 169, 75),
     .error = nvgRGB(229, 96, 90),
@@ -128,6 +128,27 @@ public:
                 nvgBeginPath(vg); nvgCircle(vg, cx, cy - 5, 1.5f); nvgFill(vg);
                 nvgBeginPath(vg); nvgMoveTo(vg, cx, cy - 1); nvgLineTo(vg, cx, cy + 6);
                 break;
+            case UiIcon::Trophy:
+                nvgMoveTo(vg, cx-7, cy-10); nvgLineTo(vg, cx+7, cy-10);
+                nvgLineTo(vg, cx+7, cy-3); nvgQuadTo(vg, cx+7, cy+4, cx, cy+4);
+                nvgQuadTo(vg, cx-7, cy+4, cx-7, cy-3); nvgClosePath(vg);
+                nvgMoveTo(vg, cx-7, cy-7); nvgLineTo(vg, cx-12, cy-7);
+                nvgQuadTo(vg, cx-12, cy+1, cx-5, cy+1);
+                nvgMoveTo(vg, cx+7, cy-7); nvgLineTo(vg, cx+12, cy-7);
+                nvgQuadTo(vg, cx+12, cy+1, cx+5, cy+1);
+                nvgMoveTo(vg, cx, cy+4); nvgLineTo(vg, cx, cy+10);
+                nvgMoveTo(vg, cx-6, cy+10); nvgLineTo(vg, cx+6, cy+10);
+                break;
+            case UiIcon::People:
+                nvgCircle(vg, cx-4, cy-5, 4);
+                nvgMoveTo(vg, cx-12, cy+9);
+                nvgQuadTo(vg, cx-12, cy+1, cx-4, cy+1);
+                nvgQuadTo(vg, cx+4, cy+1, cx+4, cy+9);
+                nvgMoveTo(vg, cx+4, cy-9);
+                nvgQuadTo(vg, cx+12, cy-5, cx+5, cy-1);
+                nvgMoveTo(vg, cx+7, cy+2);
+                nvgQuadTo(vg, cx+12, cy+3, cx+12, cy+9);
+                break;
             case UiIcon::Account:
                 nvgCircle(vg, cx, cy - 5, 5);
                 nvgMoveTo(vg, cx - 9, cy + 10);
@@ -174,7 +195,7 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
     theme.addColor("brls/accent", p.accent);
     theme.addColor("brls/click_pulse", p.accent_soft);
     theme.addColor("brls/highlight/background", dark
-        ? nvgRGB(54, 54, 54)
+        ? nvgRGB(35, 41, 49)
         : nvgRGB(220, 235, 234));
     theme.addColor("brls/highlight/color1", dark
         ? p.accent
@@ -217,14 +238,12 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
                       brls::Style style, brls::FrameContext* ctx) {
     nvgSave(vg);
     nvgBeginPath(vg);
-    nvgRoundedRect(vg, x, y, width, height, 10);
-    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .43f, x, y + height,
-        nvgRGB(17, 20, 26), nvgRGB(28, 32, 40)));
+    nvgRoundedRect(vg, x, y, width, height, 12);
+    nvgFillColor(vg, nvgRGB(10, 14, 20));
     nvgFill(vg);
-    nvgBeginPath(vg);
-    nvgRoundedRect(vg, x + 18, y + 9, 58, 4, 2);
-    nvgFillColor(vg, uiPalette().accent);
-    nvgFill(vg);
+    nvgStrokeColor(vg, nvgRGB(42, 50, 62));
+    nvgStrokeWidth(vg, 1.0f);
+    nvgStroke(vg);
     nvgRestore(vg);
     Box::draw(vg, x, y, width, height, style, ctx);
 }
@@ -402,14 +421,7 @@ brls::Box* makeGuideHeader(const std::string& title) {
     auto* row = new brls::Box(brls::Axis::ROW);
     row->setHeight(68);
     row->setAlignItems(brls::AlignItems::CENTER);
-    auto* logo = new brls::Image();
-    logo->setWidth(36);
-    logo->setHeight(36);
-    logo->setMarginRight(16);
-    logo->setCornerRadius(18);
-    logo->setImageFromRes("img/platform/xbox.png");
-    row->addView(logo);
-    auto* label = makeMutedLabel(title, 25);
+    auto* label = makeMutedLabel(title, 32);
     label->setSingleLine(true);
     label->setTextColor(uiPalette().text);
     label->setGrow(1);
@@ -423,7 +435,8 @@ brls::Box* makeAppFrame(const std::string& title, brls::View* content) {
     auto* header = makeGuideHeader(title);
     header->setMarginLeft(52);
     header->setMarginRight(52);
-    header->setMarginTop(10);
+    header->setMarginTop(16);
+    header->setMarginBottom(4);
     page->addView(header);
     content->setGrow(1);
     page->addView(content);
@@ -435,10 +448,11 @@ brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon ic
     button->setText(label);
     button->setStyle(&brls::BUTTONSTYLE_BORDERLESS);
     button->setHeight(52);
-    button->setCornerRadius(0);
-    button->setHighlightCornerRadius(8);
+    button->setCornerRadius(5);
+    button->setHighlightCornerRadius(5);
+    button->setHideHighlightBackground(true);
     button->setJustifyContent(brls::JustifyContent::FLEX_START);
-    button->setPaddingLeft(icon == UiIcon::None ? 18 : 46);
+    button->setPaddingLeft(label.empty() ? 0 : icon == UiIcon::None ? 18 : 48);
     button->setFontSize(18);
     setSidebarButtonActive(button, active);
     return button;
@@ -447,8 +461,8 @@ brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon ic
 void setSidebarButtonActive(brls::Button* button, bool active) {
     if (!button) return;
     const auto& p = uiPalette();
-    button->setTextColor(active ? p.accent : p.text);
-    button->setBackgroundColor(active ? p.accent_soft : p.surface);
+    button->setTextColor(p.text);
+    button->setBackgroundColor(active ? p.accent_soft : nvgRGBA(0, 0, 0, 0));
     if (auto* sidebar = dynamic_cast<SidebarButton*>(button)) {
         sidebar->setActive(active);
     }

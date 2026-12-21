@@ -102,6 +102,8 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "guide_controls": "L / R 切換     X 重試     B 關閉",
+  "retry": "重試",
   "friends": "好友",
   "achievements": "近期成就",
   "system": "個人檔案與系統",

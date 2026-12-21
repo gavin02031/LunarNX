@@ -330,18 +330,22 @@ StreamSettingsActivity::StreamSettingsActivity(
 
 brls::View* StreamSettingsActivity::createContentView() {
     auto* layout = new brls::Box(brls::Axis::ROW);
-    layout->setPadding(26, 52, 38, 52);
+    layout->setPadding(16, 52, 28, 52);
     layout->registerAction(brls::getStr("lunarnx/settings/back_action"),
         brls::ControllerButton::BUTTON_B, [this](brls::View*) {
             closeSettings();
             return true;
         });
     auto* rail = new brls::Box(brls::Axis::COLUMN);
-    rail->setWidth(296);
-    rail->setMarginRight(42);
+    rail->setWidth(280);
+    rail->setMarginRight(26);
+    rail->setBackgroundColor(uiPalette().surface);
+    rail->setCornerRadius(8);
+    rail->setPadding(12, 10, 12, 10);
     layout->addView(rail);
     auto* sections = new brls::Box(brls::Axis::COLUMN);
-    sections->setWidth(838);
+    sections->setGrow(1);
+    sections->setWidth(0);
     layout->addView(sections);
 
     // Sections retain their selector state while focus moves between categories.
@@ -349,24 +353,31 @@ brls::View* StreamSettingsActivity::createContentView() {
                                     UiIcon icon, brls::Box* controls) {
         const size_t index = sections->getChildren().size();
         auto* button = makeSidebarButton(title, index == 0, icon);
-        button->setHeight(55);
-        button->setMarginBottom(4);
+        button->setHeight(54);
+        button->setMarginBottom(5);
         rail->addView(button);
         auto* pane = new brls::Box(brls::Axis::COLUMN);
         pane->setVisibility(index ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        pane->setPadding(18, 24, 20, 24);
+        pane->setCornerRadius(9);
+        pane->setBackgroundColor(uiPalette().surface);
         auto* heading = makeMutedLabel(title, 32);
         heading->setTextColor(uiPalette().text);
-        heading->setHeight(50);
+        heading->setHeight(46);
+        heading->setSingleLine(true);
         pane->addView(heading);
         auto* detail = makeMutedLabel(subtitle, 18);
-        detail->setHeight(54);
+        detail->setHeight(subtitle.empty() ? 12 : 40);
         pane->addView(detail);
         controls->setPadding(0, 0, 0, 0);
         controls->setBorderThickness(0);
+        controls->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
         for (auto* cell : controls->getChildren()) {
-            cell->setHeight(76);
-            cell->setMarginBottom(5);
-            cell->setBackgroundColor(uiPalette().surface_alt);
+            cell->setHeight(72);
+            cell->setCornerRadius(5);
+            cell->setHideHighlightBackground(true);
+            cell->setMarginBottom(10);
+            cell->setBackgroundColor(uiPalette().card);
             cell->setCustomNavigationRoute(brls::FocusDirection::LEFT, button);
         }
         pane->addView(controls);
@@ -626,7 +637,8 @@ brls::View* StreamSettingsActivity::createContentView() {
 
     auto* close = new brls::Button();
     close->setText(brls::getStr("lunarnx/common/done"));
-    stylePrimaryButton(close);
+    styleSecondaryButton(close);
+    close->setBackgroundColor(uiPalette().card);
     close->setMarginTop(14);
     close->registerClickAction([this](brls::View*) -> bool {
         closeSettings();

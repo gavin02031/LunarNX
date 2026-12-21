@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cJSON.h>
+#include <algorithm>
 #include <memory>
 #include <string>
 #include <vector>
@@ -8,7 +9,7 @@
 namespace lunar::api {
 enum class AccountPage { Profile, Friends, Achievements };
 
-struct DashboardAccountRow { std::string name, detail; };
+struct DashboardAccountRow { std::string name, detail; bool favorite = false; bool online = false; };
 
 struct DashboardAccount {
     bool available = false;
@@ -47,7 +48,10 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         if (name.empty()) continue;
         auto detail = page == AccountPage::Friends ? field(entry, "presenceState") :
             field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
+        bool favorite = false, online = false;
         if (page == AccountPage::Friends) {
+            favorite = cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(entry, "isFavorite"));
+            online = detail == "Online" || detail == "Away";
             const auto presence = field(entry, "presenceText");
             if (!presence.empty()) detail = presence;
         } else {
@@ -59,8 +63,15 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 break;
             }
         }
-        out.rows.push_back({name, detail});
+        out.rows.push_back({name, detail, favorite, online});
     }
+    if (page == AccountPage::Friends) {
+        std::stable_sort(out.rows.begin(), out.rows.end(), [](const auto& a, const auto& b) {
+            if (a.favorite != b.favorite) return a.favorite > b.favorite;
+            return a.online > b.online;
+        });
+    }
+    if (out.rows.size() > 100) out.rows.resize(100);
     return out;
 }
 } // namespace lunar::api

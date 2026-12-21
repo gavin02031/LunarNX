@@ -50,10 +50,10 @@ def main() -> None:
             "Theme::getLightTheme" in style_source,
             "shared UI style must support Borealis light and dark themes")
     for color in (
-        "nvgRGB(16, 17, 18)", "nvgRGB(32, 33, 34)",
-        "nvgRGB(39, 39, 39)", "nvgRGB(116, 210, 54)",
+        "nvgRGB(11, 14, 19)", "nvgRGB(22, 27, 34)",
+        "nvgRGB(27, 32, 40)", "nvgRGB(116, 210, 54)",
         "nvgLerpRGBA(p.accent", "nvgRGB(154, 163, 173)",
-        "nvgRGB(62, 62, 62)",
+        "nvgRGB(47, 55, 66)",
     ):
         require(color in style_source, f"approved UI token missing: {color}")
     require("makeFlatSection" in style_header and "addFlatRow" in style_header,
@@ -64,6 +64,16 @@ def main() -> None:
     require("enum class UiIcon" in style_header and
             "UiIcon::Search" in main_source and "UiIcon::Cloud" in ps_source,
             "sidebar navigation must use local vector icons")
+    require('makeSidebarButton(brls::getStr(cloudLibraryFilterKey(filter)), false, icon)' in main_source,
+            "library tabs must be constructed with labels to avoid centered icons overlapping text")
+    require("PosterLoader::instance().preview(art, entry.cover)" in main_source and
+            "guide->recent.push_back" in main_source,
+            "Guide recent game shortcuts must restore artwork")
+    require("UiIcon::Trophy" in main_source and "UiIcon::People" in main_source,
+            "Guide account tabs must use distinct icons")
+    require("content_title_->setHeight(42)" in main_source and
+            "content_subtitle_->setHeight(25)" in main_source,
+            "library title and controls must have independent height")
     require("ConsoleGlyphView" in style_header,
             "Remote Play cards need a code-native console identity view")
 

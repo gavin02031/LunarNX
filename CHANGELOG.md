@@ -2,6 +2,19 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.5.0 (2026-12-20)
+
+### Dashboard redesign
+
+- Rebuild the Guide with a dark inset panel, dedicated People and trophy icons, a recent games section with cached square artwork, and a controller footer.
+- Fix overlapping icons and text in library filters; separate header title and controller hints, darken navigation surfaces, and provide more room around the game grid.
+- Reshape Settings with a dedicated category rail, separate content surface, darker controls, and improved spacing.
+- Make personalization color choices compact and arrange wallpaper shortcuts as cards.
+- Request the PeopleHub Friends collection using contract 7, with a signed-in XUID fallback and retry shortcut. Sort favorites and online friends first.
+- Preserve instant A-button launch, the actual gamerpic, and title artwork behavior.
+
+Friends and the updated visual layout still require real-account Switch validation.
+
 ## 0.4.1 (2026-12-20)
 
 - Prefer genuine square catalog artwork using asset dimensions, with aspect-preserving fallbacks when square art is unavailable.
