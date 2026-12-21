@@ -1089,7 +1089,17 @@ void MainActivity::refreshShelf() {
         cover->setImageFromRes("img/platform/xbox.png");
         tile->addView(cover);
         covers_.push_back(cover);
-        tile->getFocusEvent()->subscribe([this, name = game.name](brls::View*) {
+        tile->getFocusEvent()->subscribe([this, tile, name = game.name](brls::View*) {
+            // Keep exactly one featured cover; the total shelf width is constant.
+            // Update layout, not texture size: existing cover textures are reused.
+            const auto& children = shelf_->getChildren();
+            for (size_t i = 0; i < children.size() && i < covers_.size(); ++i) {
+                const float size = children[i] == tile ? 168.0f : 108.0f;
+                children[i]->setWidth(size);
+                children[i]->setHeight(size);
+                covers_[i]->setWidth(size);
+                covers_[i]->setHeight(size);
+            }
             home_status_->setText(name);
         });
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
@@ -1099,6 +1109,14 @@ void MainActivity::refreshShelf() {
         });
         bindWallpaper(tile, game);
         shelf_->addView(tile);
+        // Explicit left/right neighbors keep D-pad navigation deterministic
+        // even as the focused card changes the shelf's geometry.
+        const auto& children = shelf_->getChildren();
+        if (children.size() > 1) {
+            auto* previous = children[children.size() - 2];
+            previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT, tile);
+            tile->setCustomNavigationRoute(brls::FocusDirection::LEFT, previous);
+        }
         lead = false;
     }
 }

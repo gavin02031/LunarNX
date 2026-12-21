@@ -2,6 +2,11 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.7.1 (2026-12-20)
+
+- Home shelf transfers the large featured cover to whichever game receives controller focus. Other games return to compact size, keeping the shelf width constant.
+- Explicit left/right routes preserve navigation as cover sizes change; A still launches immediately and Plus still opens game options.
+
 ## 0.7.0 (2026-12-20)
 
 - Add a translucent conversation panel with avatars, alternating message bubbles, a draft editor and explicit Send action.
