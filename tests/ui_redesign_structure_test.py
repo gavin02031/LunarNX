@@ -136,6 +136,11 @@ def main() -> None:
             "video_backend_btn_" not in main_header + main_source and
             "region_btn_" not in main_header + main_source,
             "home content must no longer contain inline stream settings controls")
+    shelf = main_source.split("void MainActivity::refreshShelf()", 1)[1].split("brls::View* MainActivity::createContentView()", 1)[0]
+    require("tile->setWidth(lead ? 168 : 108)" in shelf and
+            "children[i]->setWidth" not in shelf and
+            "setCustomNavigationRoute" not in shelf,
+            "recovery shelf must not resize views or install neighbor routes during focus handling")
     require("DashboardLink" in main_source and "refreshShelf()" in main_source,
             "Home must provide a game shelf and dashboard links")
 

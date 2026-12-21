@@ -5,7 +5,8 @@ Notable LunarNX changes are recorded here by the automated release workflow.
 ## 0.7.2 (2026-12-20)
 
 - Recovery build for reported instant exit to Switch home on 0.7.1.
-- Restore 0.6.5 dashboard construction, library layout and fixed-size Home shelf; temporarily disable local favorites and focused tile resizing without deleting stored data.
+- Hardware comparison: 0.7.0 opens successfully; 0.7.1 exits immediately. Restore the exact 0.7.0 Home shelf and navigation, removing the focus-resize and explicit neighbor-route changes.
+- Preserve the 0.7.0 six-column library and local favorites.
 - Retain 0.7 conversation overlay, messaging implementation, profile presentation and Settings changes.
 - Add release-enabled startup breadcrumbs to switch/LunarNX/lunarnx.log for each major initialization stage.
 - Actual hardware startup remains to be verified.

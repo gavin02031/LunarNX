@@ -55,6 +55,14 @@ int main() {
     assert(new_only.items.size() == 1);
     assert(new_only.items[0].title_id == "2");
 
+    auto favorites = buildCloudLibraryViewModel(
+        library, recent, newly_added, "", CloudLibraryFilter::Favorites,
+        CloudLibrarySort::Title, 20, {lunar::ui::cloudFavoriteKey(library[2])});
+    assert(favorites.total_matches == 1 && favorites.items[0].title_id == "2");
+    auto empty_favorites = buildCloudLibraryViewModel(
+        library, recent, newly_added, "", CloudLibraryFilter::Favorites,
+        CloudLibrarySort::Title, 20);
+    assert(empty_favorites.items.empty());
     auto recent_order = buildCloudLibraryViewModel(
         library, {library[2], library[0]}, {}, "", CloudLibraryFilter::All,
         CloudLibrarySort::RecentFirst, 20);

@@ -20,6 +20,8 @@
 #include <ctime>
 #include <chrono>
 #include <cmath>
+#include <fstream>
+#include <cstdio>
 #include <borealis/views/widgets/battery.hpp>
 #include <borealis/views/widgets/wireless.hpp>
 
@@ -939,6 +941,28 @@ void MainActivity::applyWallpaper(PosterLoader::BatchId batch) {
     static_cast<GameArt*>(wallpaper_)->load(tile, wallpaperUrl(), batch);
 }
 
+void MainActivity::toggleFavorite(const api::CloudTitle& title) {
+    const auto key = cloudFavoriteKey(title);
+    if (key.empty()) return;
+    auto next = favorites_;
+    if (!next.erase(key)) next.insert(key);
+    constexpr const char* path = "sdmc:/switch/LunarNX/favorites.txt";
+    constexpr const char* temp = "sdmc:/switch/LunarNX/favorites.tmp";
+    std::ofstream output(temp, std::ios::trunc);
+    for (const auto& value : next) output << value << '\n';
+    output.close();
+    if (!output || std::rename(temp, path) != 0) {
+        std::remove(temp);
+        brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+        return;
+    }
+    favorites_ = std::move(next);
+    brls::Application::notify(brls::getStr(favorites_.count(key)
+        ? "lunarnx/dashboard/favorite_added" : "lunarnx/dashboard/favorite_removed"));
+    if (cloud_filter_ == CloudLibraryFilter::Favorites && library_->getVisibility() == brls::Visibility::VISIBLE)
+        rebuildCloudList();
+}
+
 void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title) {
     const auto url = artworkSource(title.product_id, title.hero_url, title.image_url);
     tile->registerAction(brls::getStr("lunarnx/dashboard/options"),
@@ -962,6 +986,10 @@ void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title)
                     brls::Application::notify(brls::getStr("lunarnx/dashboard/saved"));
                 }}
             };
+            if (!cloudFavoriteKey(title).empty()) entries.push_back({
+                brls::getStr(favorites_.count(cloudFavoriteKey(title))
+                    ? "lunarnx/dashboard/favorite_remove" : "lunarnx/dashboard/favorite_add"),
+                UiIcon::Library, [this, title] { toggleFavorite(title); }});
             brls::Application::pushActivity(new DashboardMenu(title.name, "", std::move(entries)));
             return true;
         });
@@ -986,6 +1014,7 @@ void MainActivity::openGuide() {
     guide->home = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/dashboard/my_games"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
+        {brls::getStr("lunarnx/dashboard/favorites"), UiIcon::Library, [this] { browse(CloudLibraryFilter::Favorites); }},
         {brls::getStr("lunarnx/dashboard/search"), UiIcon::Search, [this] { browse(CloudLibraryFilter::All, true); }}
     };
     for (const auto& game : ctrl_->getRecentCloudTitles()) {
@@ -1129,7 +1158,7 @@ brls::View* MainActivity::createContentView() {
             const auto model = buildCloudLibraryViewModel(
                 ctrl_->getCloudTitles(), ctrl_->getRecentCloudTitles(),
                 ctrl_->getNewCloudTitles(), cloud_search_query_, cloud_filter_,
-                cloud_sort_, cloud_visible_limit_);
+                cloud_sort_, cloud_visible_limit_, favorites_);
             if (model.total_matches > model.items.size()) loadMoreCloudTitles();
             else refreshCurrentSource();
             return true;
@@ -1316,10 +1345,10 @@ brls::View* MainActivity::createContentView() {
     body->setGrow(1);
     body->setHeight(0);
     cloud_toolbar_ = new brls::Box(brls::Axis::COLUMN);
-    cloud_toolbar_->setWidth(224);
+    cloud_toolbar_->setWidth(208);
     cloud_toolbar_->setBackgroundColor(p.surface);
-    cloud_toolbar_->setCornerRadius(8);
-    cloud_toolbar_->setMarginRight(24);
+    cloud_toolbar_->setCornerRadius(12);
+    cloud_toolbar_->setMarginRight(20);
     cloud_toolbar_->setPadding(12, 10, 12, 10);
     body->addView(cloud_toolbar_);
 
@@ -1338,6 +1367,15 @@ brls::View* MainActivity::createContentView() {
     add_cloud_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
     add_cloud_tab(cloud_new_tab_, CloudLibraryFilter::New);
     add_cloud_tab(cloud_all_tab_, CloudLibraryFilter::All);
+    add_cloud_tab(favorites_tab_, CloudLibraryFilter::Favorites);
+    {
+        std::ifstream input("sdmc:/switch/LunarNX/favorites.txt");
+        std::string key;
+        while (favorites_.size() < 4096 && std::getline(input, key)) {
+            if (key.size() <= 128 && key.size() > 2 &&
+                (key.rfind("p:", 0) == 0 || key.rfind("t:", 0) == 0)) favorites_.insert(key);
+        }
+    }
 
     apps_tab_ = makeSidebarButton(brls::getStr("lunarnx/dashboard/apps"), false, UiIcon::Console);
     apps_tab_->registerClickAction([this](brls::View*) {
@@ -1663,11 +1701,11 @@ void MainActivity::prepareConsoleListForReplacement(brls::View* preferred_focus)
     // Persistent controls can retain raw custom routes into the dynamic list.
     // Rewire them to persistent peers before any card is queued for deletion.
     wireVerticalGridNavigation({{refresh_btn_, cloud_search_btn_, cloud_sort_btn_}});
-    wireVerticalGridNavigation({{cloud_recent_tab_}, {cloud_new_tab_}, {cloud_all_tab_}, {apps_tab_}, {density_tab_}});
+    wireVerticalGridNavigation({{cloud_recent_tab_}, {cloud_new_tab_}, {cloud_all_tab_}, {favorites_tab_}, {apps_tab_}, {density_tab_}});
     apps_tab_->setCustomNavigationRoute(brls::FocusDirection::RIGHT, refresh_btn_);
     cloud_recent_tab_->setCustomNavigationRoute(brls::FocusDirection::UP, refresh_btn_);
     refresh_btn_->setCustomNavigationRoute(brls::FocusDirection::LEFT, cloud_recent_tab_);
-    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, favorites_tab_})
         tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, refresh_btn_);
 
     console_list_->clearViews();
@@ -1716,7 +1754,7 @@ void MainActivity::resetToAuthActivity() {
 
 void MainActivity::updateRefreshButtonLabel() {
     refresh_btn_->setText(brls::getStr("lunarnx/main/refresh_library"));
-    content_title_->setText(brls::getStr("lunarnx/dashboard/my_games"));
+    content_title_->setText(brls::getStr("lunarnx/dashboard/full_library"));
     content_subtitle_->setText(brls::getStr("lunarnx/dashboard/library_hint"));
 }
 
@@ -1739,6 +1777,7 @@ void MainActivity::showAppsLibrary() {
     scroll_frame_->setContentOffsetY(0, false);
     console_list_->setVisibility(brls::Visibility::VISIBLE);
     content_title_->setText(brls::getStr("lunarnx/dashboard/apps"));
+    content_subtitle_->setText(brls::getStr("lunarnx/dashboard/library_hint"));
     updateCloudToolbar();
     const std::vector<DashboardEntry> entries{
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
@@ -1786,6 +1825,7 @@ void MainActivity::updateCloudToolbar() {
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
     update_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
     update_tab(cloud_new_tab_, CloudLibraryFilter::New);
+    update_tab(favorites_tab_, CloudLibraryFilter::Favorites);
     setSidebarButtonActive(apps_tab_, apps_mode_);
     if (cloud_sort_btn_) {
         cloud_sort_btn_->setText(brls::getStr(
@@ -1795,11 +1835,11 @@ void MainActivity::updateCloudToolbar() {
 
 void MainActivity::selectCloudTab(CloudLibraryFilter filter, bool focus_tab) {
     apps_mode_ = false;
-    content_title_->setText(brls::getStr("lunarnx/dashboard/my_games"));
+    content_title_->setText(brls::getStr("lunarnx/dashboard/full_library"));
     cloud_filter_ = filter;
     brls::Button* selected = filter == CloudLibraryFilter::Recent
         ? cloud_recent_tab_
-        : filter == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        : filter == CloudLibraryFilter::New ? cloud_new_tab_ : filter == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     if (focus_tab && selected) brls::Application::giveFocus(selected);
     cloud_visible_limit_ = 20;
     cloud_page_start_ = 0;
@@ -1807,12 +1847,11 @@ void MainActivity::selectCloudTab(CloudLibraryFilter filter, bool focus_tab) {
 }
 
 void MainActivity::stepCloudTab(int direction) {
-    int index = cloud_filter_ == CloudLibraryFilter::Recent
-        ? 0 : cloud_filter_ == CloudLibraryFilter::New ? 1 : 2;
-    index = (index + (direction < 0 ? 2 : 1)) % 3;
-    selectCloudTab(index == 0 ? CloudLibraryFilter::Recent
-                              : index == 1 ? CloudLibraryFilter::New
-                                           : CloudLibraryFilter::All);
+    const CloudLibraryFilter filters[] = {CloudLibraryFilter::Recent, CloudLibraryFilter::New,
+        CloudLibraryFilter::All, CloudLibraryFilter::Favorites};
+    int index = 0;
+    for (int i = 0; i < 4; ++i) if (cloud_filter_ == filters[i]) index = i;
+    selectCloudTab(filters[(index + (direction < 0 ? 3 : 1)) % 4]);
 }
 
 void MainActivity::cycleCloudSort() {
@@ -1858,8 +1897,8 @@ brls::View* MainActivity::appendCloudCards(
         new_ids.insert(title.product_id.empty() ? title.title_id : title.product_id);
     }
     brls::View* first_new_card = nullptr;
-    const size_t columns = large_covers_ ? 4 : 5;
-    const int cover_size = large_covers_ ? 208 : 164;
+    const size_t columns = large_covers_ ? 4 : 6;
+    const int cover_size = large_covers_ ? 208 : 142;
     for (size_t start = start_index; start < items.size(); start += columns) {
         auto* row = new brls::Box(brls::Axis::ROW);
         row->setHeight(cover_size + 14);
@@ -1916,10 +1955,10 @@ void MainActivity::rewireCloudNavigation() {
     // Enter the first actual game, skipping the previous-page sentinel.
     const size_t first = cloud_prev_sentinel_ ? 2 : 1;
     if (first >= cloud_navigation_rows_.size()) return;
-    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_})
+    for (auto* tab : {cloud_recent_tab_, cloud_new_tab_, cloud_all_tab_, favorites_tab_})
         tab->setCustomNavigationRoute(brls::FocusDirection::RIGHT, rows[first].front());
     auto* active = cloud_filter_ == CloudLibraryFilter::Recent ? cloud_recent_tab_ :
-        cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_filter_ == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     for (size_t i = first; i < cloud_navigation_rows_.size(); ++i)
         rows[i].front()->setCustomNavigationRoute(brls::FocusDirection::LEFT, active);
 }
@@ -1941,7 +1980,7 @@ void MainActivity::rebuildCloudList() {
     cloud_poster_batch_ = PosterLoader::instance().beginBatch();
     brls::Button* selected_tab = cloud_filter_ == CloudLibraryFilter::Recent
         ? cloud_recent_tab_
-        : cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_all_tab_;
+        : cloud_filter_ == CloudLibraryFilter::New ? cloud_new_tab_ : cloud_filter_ == CloudLibraryFilter::Favorites ? favorites_tab_ : cloud_all_tab_;
     if (scroll_frame_) scroll_frame_->setContentOffsetY(0, false);
     prepareConsoleListForReplacement(selected_tab);
     cloud_navigation_rows_.push_back({refresh_btn_, cloud_search_btn_, cloud_sort_btn_});
@@ -1955,14 +1994,17 @@ void MainActivity::rebuildCloudList() {
 
     auto view_model = buildCloudLibraryViewModel(
         titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-        cloud_visible_limit_);
+        cloud_visible_limit_, favorites_);
     if (cloud_page_start_ >= view_model.total_matches) {
         cloud_page_start_ = 0;
         cloud_visible_limit_ = 20;
         view_model = buildCloudLibraryViewModel(
             titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-            cloud_visible_limit_);
+            cloud_visible_limit_, favorites_);
     }
+    if (content_subtitle_) content_subtitle_->setText(brls::getStr(
+        cloud_search_query_.empty()
+            ? "lunarnx/main/library_count" : "lunarnx/main/search_count", view_model.total_matches));
     if (status_) status_->setText(brls::getStr(
         cloud_search_query_.empty()
             ? "lunarnx/main/library_count"
