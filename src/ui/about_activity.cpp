@@ -410,7 +410,7 @@ brls::View* AboutActivity::createContentView() {
     auto* identity_copy = new brls::Box(brls::Axis::COLUMN);
     identity_copy->setGrow(1.0f);
     identity_copy->setPadding(5, 16, 5, 0);
-    auto* product = makeLabel("LunarNX", 22, p.text);
+    auto* product = makeLabel("Xphere", 22, p.text);
     product->setHeight(28);
     identity_copy->addView(product);
     auto* subtitle = makeMutedLabel(

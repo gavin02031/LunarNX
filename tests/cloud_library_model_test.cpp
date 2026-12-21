@@ -123,6 +123,7 @@ int main() {
     check(R"({"hasEntitlement":false})", Access::Unavailable);
     check(R"({"hasEntitlement":true})", Access::Entitled);
     check(R"({})", Access::Unknown);
+    check(R"({"isOwned":true})", Access::Direct);
     check(R"({"HasEntitlement":true,"UserPrograms":["byog"]})", Access::Direct);
     check(R"({"hasEntitlement":true,"isOwned":false,"userPrograms":["BYOG"]})", Access::Entitled);
     check(R"({"hasEntitlement":true,"userPrograms":["BYOG","GPULTIMATE"]})", Access::Entitled);

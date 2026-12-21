@@ -1,4 +1,5 @@
 #include "dev_bridge_client.h"
+#include "installation_migration.h"
 
 #include "../api/http_client.h"
 #include "../diagnostics.h"
@@ -239,7 +240,7 @@ bool replaceFile(const std::string& target, const std::string& temporary,
 }
 
 std::string deviceIdPath() {
-    return "sdmc:/switch/LunarNX/device_id.txt";
+    static const auto path=lunar::app::dataPath("device_id.txt"); return path.c_str();
 }
 
 std::string loadOrCreateDeviceId() {

@@ -2,6 +2,15 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.9.9 (2026-12-21)
+
+- Xphere v1.0 preview: new original icon, release banner and startup video asset, updated app metadata and user-facing branding. The video is supplied as a release asset, not played during app startup yet.
+- Copy supported account and personalization files into the new installation directory with a staged migration and byte verification. Preserve the original LunarNX files as a recovery copy.
+- Publish canonical Xphere.nro and SD-ready Xphere.zip while retaining identical legacy updater assets and checksums.
+- Improve owned-game detection by combining authenticated title and MRU access evidence, and show ownership as unconfirmed rather than zero when the service does not identify purchases.
+- Refine the library sidebar and focus order; preserve separate ownership and cloud catalog categories.
+- v1.0 stability remains subject to Switch hardware testing, including streaming sessions and upgrade/restart behavior.
+
 ## 0.9.1 (2026-12-21)
 
 - Unify Stream settings and Personalize Home with the existing Settings tile style, with category pages, larger color swatches and wallpaper previews.

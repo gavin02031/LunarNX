@@ -58,6 +58,7 @@ bool hasFullApplicationResources(AppletType type) {
 
 int main(int argc, char* argv[]) {
     if (argc > 0) lunar::app::setRunningNroPath(argv[0]);
+    lunar::app::initializeInstallation(lunar::app::runningNroPath());
     lunar::persistentEventLog("main", "begin argc=%d version=%s", argc, LUNARNX_VERSION);
 
 
@@ -80,7 +81,7 @@ int main(int argc, char* argv[]) {
     lunar::persistentEventLog("main", "borealis init done");
     lunar::ui::installLunarTheme();
     lunar::persistentEventLog("main", "createWindow begin");
-    brls::Application::createWindow("LunarNX");
+    brls::Application::createWindow("Xphere");
     brls::Application::getPlatform()->setThemeVariant(brls::ThemeVariant::DARK);
     brls::Application::setGlobalQuit(false);
     brls::Application::setFPSStatus(false);

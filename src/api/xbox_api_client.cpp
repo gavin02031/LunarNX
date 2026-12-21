@@ -26,7 +26,7 @@ bool isHttpSuccess(int status_code) {
 #if LUNARNX_XBOX_RESPONSE_TRACE
 const char* xboxResponseTracePath() {
 #ifdef __SWITCH__
-    return "sdmc:/switch/LunarNX/xbox_responses.jsonl";
+    static const auto path=lunar::app::dataPath("xbox_responses.jsonl"); return path.c_str();
 #else
     return "/tmp/lunarnx_xbox_responses.jsonl";
 #endif
@@ -1049,17 +1049,17 @@ std::vector<CloudTitle> XboxApiClient::parseCloudTitleList(const std::string& bo
 std::vector<std::string> XboxApiClient::loadOfficialProductIds() const {
     std::vector<std::string> ids;
     // Prefer romfs/local packaged titles.json when available.
-    const char* candidates[] = {
+    const std::string candidates[] = {
 #ifdef __SWITCH__
         "romfs:/xcloud_titles.json",
-        "sdmc:/switch/LunarNX/xcloud_titles.json",
+        lunar::app::dataPath("xcloud_titles.json"),
 #else
         "res/xcloud_titles.json",
         "xcloud_titles.json",
 #endif
     };
-    for (const char* path : candidates) {
-        FILE* f = std::fopen(path, "rb");
+    for (const auto& path : candidates) {
+        FILE* f = std::fopen(path.c_str(), "rb");
         if (!f) continue;
         if (std::fseek(f, 0, SEEK_END) != 0) { std::fclose(f); continue; }
         long len = std::ftell(f);
@@ -1085,7 +1085,7 @@ std::vector<std::string> XboxApiClient::loadOfficialProductIds() const {
         }
         cJSON_Delete(root);
         if (!ids.empty()) {
-            lunar::diagnosticLog("xbox-api", "Loaded official titles list from %s bytes=%ld", path, len);
+            lunar::diagnosticLog("xbox-api", "Loaded official titles list from %s bytes=%ld", path.c_str(), len);
             break;
         }
     }
@@ -1358,6 +1358,26 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
     } else {
         recent_raw = getRecentCloudTitles(cancel);
     }
+    // MRU is another authenticated account response. Fill missing access evidence
+    // without overriding an explicit denial or a known license from the full list.
+    std::map<std::string, CloudAccess> recent_access;
+    for (const auto& title : recent_raw)
+        if (!title.product_id.empty() && title.access != CloudAccess::Unknown)
+            recent_access[normalizeProductId(title.product_id)] = title.access;
+    for (auto& title : v2_titles) {
+        auto it = recent_access.find(normalizeProductId(title.product_id));
+        if (it != recent_access.end() &&
+            (title.access == CloudAccess::Unknown ||
+            (title.access == CloudAccess::Entitled && it->second == CloudAccess::Direct)))
+            title.access = it->second;
+    }
+    size_t confirmed = 0, unknown = 0;
+    for (const auto& title : v2_titles) {
+        confirmed += title.access == CloudAccess::Direct;
+        unknown += title.access == CloudAccess::Unknown || title.access == CloudAccess::Entitled;
+    }
+    lunar::diagnosticLog("xbox-api", "Ownership evidence: confirmed=%zu unresolved=%zu total=%zu",
+        confirmed, unknown, v2_titles.size());
     auto new_ids = getNewCloudProductIds(cancel);
 
     std::map<std::string, CloudTitle> v2_by_product;
@@ -1486,6 +1506,17 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                              library.size(), used_recent_fallback ? "yes" : "no");
     }
 
+    // Public metadata may resolve streaming IDs absent in the account response.
+    // These are catalog entries, never purchase evidence.
+    std::set<std::string> present;
+    for (const auto& title : library) if (!title.product_id.empty()) present.insert(normalizeProductId(title.product_id));
+    for (auto title : hydrated) {
+        if (!title.title_id.empty() && !title.product_id.empty() &&
+            present.insert(normalizeProductId(title.product_id)).second) {
+            title.access = CloudAccess::Unknown;
+            library.push_back(std::move(title));
+        }
+    }
     std::sort(library.begin(), library.end(),
               [](const CloudTitle& a, const CloudTitle& b) { return a.name < b.name; });
     lunar::diagnosticLog("xbox-api",

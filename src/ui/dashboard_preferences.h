@@ -1,4 +1,5 @@
 #pragma once
+#include "../app/installation_migration.h"
 #include <algorithm>
 #include <array>
 #include <cctype>
@@ -83,7 +84,7 @@ inline DashboardPreferences decodeDashboardPreferences(const std::string& data,c
 }
 inline std::string dashboardPreferencesPath(const std::string& owner) {
     uint64_t hash=1469598103934665603ULL;for(unsigned char c:owner){hash^=c;hash*=1099511628211ULL;}
-    std::ostringstream out;out<<"sdmc:/switch/LunarNX/dashboard85-"<<std::hex<<hash<<".txt";return out.str();
+    std::ostringstream out;out<<lunar::app::dataRoot()<<"/dashboard85-"<<std::hex<<hash<<".txt";return out.str();
 }
 inline bool dashboardVersionNewer(std::string release,std::string current) {
     auto parse=[](std::string value,std::array<int,3>& out){

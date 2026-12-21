@@ -72,6 +72,8 @@ jobs:
           make -f Makefile.desktop network_worker_shutdown_tests
           g++ -std=c++17 tests/release_install_test.cpp -lcrypto -o /tmp/release-install-test
           /tmp/release-install-test
+          g++ -std=c++17 tests/installation_migration_test.cpp -o /tmp/installation-migration-test
+          /tmp/installation-migration-test
 
   build-switch:
     runs-on: ubuntu-latest
@@ -237,12 +239,21 @@ jobs:
 
           mv "$package_dir" "$package_root"
           cp "$package_root/LunarNX.nro" "$release_root/LunarNX.nro"
+          cp "$package_root/LunarNX.nro" "$release_root/Xphere.nro"
+          mkdir -p "$release_root/xphere-package/switch/Xphere"
+          cp "$release_root/Xphere.nro" "$release_root/xphere-package/switch/Xphere/"
+          cp "$package_root/LICENSE" "$package_root/THIRD_PARTY_NOTICES.md" "$release_root/xphere-package/"
+          cp -R "$package_root/licenses" "$release_root/xphere-package/"
+          (cd "$release_root/xphere-package" && zip -qr "$release_root/Xphere.zip" .)
+          cp res/branding/Xphere-banner.png res/branding/Xphere-startup.mp4 "$release_root/"
           (
             cd "$release_root"
             zip -qr "LunarNX.zip" "LunarNX-$APP_VERSION"
             sha256sum \
               "LunarNX.nro" \
-              "LunarNX.zip" > SHA256SUMS
+              "LunarNX.zip" \
+              "Xphere.nro" \
+              "Xphere.zip" > SHA256SUMS
           )
 
       - name: Create or update GitHub Release
@@ -269,7 +280,7 @@ jobs:
           notes = "\n".join(lines[start:end]).strip()
           if not notes:
               raise SystemExit("No release notes found")
-          notes += "\n\n### Installation\n\nExtract LunarNX.zip and copy the LunarNX.nro file to /switch/LunarNX/LunarNX.nro on the SD card. Existing settings are stored separately.\n"
+          notes += "\n\n### Installation\n\nExtract Xphere.zip to your SD root. Existing LunarNX users can update in-app: the legacy asset is identical, and Xphere copies supported settings into /switch/Xphere/data on first launch. Keep the legacy folder until you verify your account and settings. This is a v1.0 release candidate, not a hardware-certified stable release.\n"
           Path(destination).write_text(notes)
           PYTHON
 
@@ -277,14 +288,22 @@ jobs:
             gh release create "$RELEASE_TAG" \
               "$RUNNER_TEMP/release/LunarNX.nro" \
               "$RUNNER_TEMP/release/LunarNX.zip" \
+              "$RUNNER_TEMP/release/Xphere.nro" \
+              "$RUNNER_TEMP/release/Xphere.zip" \
+              "$RUNNER_TEMP/release/Xphere-banner.png" \
+              "$RUNNER_TEMP/release/Xphere-startup.mp4" \
               "$RUNNER_TEMP/release/SHA256SUMS" \
               --target "$GITHUB_SHA" \
-              --title "LunarNX $RELEASE_TAG" \
+              --title "Xphere $RELEASE_TAG — v1.0 preview" \
               --notes-file "$notes"
           else
             gh release upload "$RELEASE_TAG" \
               "$RUNNER_TEMP/release/LunarNX.nro" \
               "$RUNNER_TEMP/release/LunarNX.zip" \
+              "$RUNNER_TEMP/release/Xphere.nro" \
+              "$RUNNER_TEMP/release/Xphere.zip" \
+              "$RUNNER_TEMP/release/Xphere-banner.png" \
+              "$RUNNER_TEMP/release/Xphere-startup.mp4" \
               "$RUNNER_TEMP/release/SHA256SUMS" \
               --clobber
             gh release edit "$RELEASE_TAG" --notes-file "$notes"

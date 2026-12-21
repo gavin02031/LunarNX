@@ -1,18 +1,20 @@
-# LunarNX for Xbox Cloud Gaming
+# Xphere — Xbox Cloud Gaming for Switch
 
 This unofficial Nintendo Switch homebrew client opens Xbox Cloud Gaming directly. It uses the Switch Lite’s 1280 × 720 display as its default streaming target. Playing requires a Microsoft account with access to the selected cloud game in a supported region. No Xbox console is required.
 
 ## Install
 
-1. Back up any existing LunarNX installation. This fork shares its settings and sign-in cache.
-2. Copy the built NRO to `sdmc:/switch/LunarNX/LunarNX.nro`.
-3. Open hbmenu in full-memory mode using title override on a homebrew-capable Switch. Launch LunarNX and follow the Microsoft device-code sign-in on your phone.
+1. Back up any existing LunarNX installation. Existing users can use Software updates in the app; the legacy release asset is retained for compatibility.
+2. Extract `Xphere.zip` to the SD root or copy `Xphere.nro` to `sdmc:/switch/Xphere/Xphere.nro`.
+3. Open hbmenu in full-memory mode using title override on a homebrew-capable Switch. Launch Xphere. On first launch it stages supported LunarNX account and preference files into `sdmc:/switch/Xphere/data` and preserves the old files. Rebuild any forwarder in Sphaira after confirming everything works.
+
+**v1.0 preview:** This build requires hardware validation before it can be called stable. Ownership is based on confirmed cloud-access evidence, not a complete Microsoft Store receipt history. An unconfirmed library does not mean you own no games.
 
 The app restores a cached catalog when available. Press **X** on Home to refresh it and fetch square tile artwork. Older catalog entries and titles without a square tile use cropped posters. Never share your sign-in code, token files or SD card data folder.
 
 ## Dashboard
 
-Home follows the [Xbox Series X|S dashboard layout](https://news.xbox.com/en-us/2023/07/26/welcome-to-your-new-xbox-home/). Move up from the games to reach My games, Recently played, Guide, Search and Settings. The Guide includes up to three recent games. Its lower shortcuts open Search, Personalize Home, Settings and Sign out.
+Home uses a controller-first, console-style dashboard with original Xphere branding. Move up from the games to reach My games, Recently played, Guide, Search and Settings. The Guide includes up to three recent games. Its lower shortcuts open Search, Personalize Home, Settings and Sign out.
 
 In My games, choose a category on the left with **A** and press **Right** to enter the grid. Move left from the first column to return to categories.
 
@@ -66,4 +68,4 @@ LunarNX builds on [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng), [libpeer]
 
 Original LunarNX code outside the PlayStation module is available under the MIT License. PlayStation support links against chiaki-ng under AGPL-3.0. A combined binary containing the PlayStation path must be distributed under AGPL-3.0 terms with the complete corresponding source code and applicable dependency modifications available. See [LICENSE](LICENSE), [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-LunarNX is not affiliated with, authorized by, or endorsed by Microsoft, Xbox, Sony Interactive Entertainment, PlayStation, Nintendo, or the maintainers of the referenced projects. All product names and trademarks belong to their respective owners.
+Xphere is a fork of LunarNX and is not affiliated with, authorized by, or endorsed by Microsoft, Xbox, Sony Interactive Entertainment, PlayStation, Nintendo, or the maintainers of the referenced projects. All product names and trademarks belong to their respective owners.

@@ -108,10 +108,10 @@ def main() -> None:
         require(tab in main_header + main_source,
                 f"cloud category must be a directly focusable tab: {tab}")
     require("cloud_filter_ = CloudLibraryFilter::Recent" in main_header and
+            main_source.find("add_cloud_tab(cloud_all_tab_") <
             main_source.find("add_cloud_tab(cloud_recent_tab_") <
-            main_source.find("add_cloud_tab(cloud_new_tab_") <
-            main_source.find("add_cloud_tab(cloud_all_tab_"),
-            "cloud tabs must default to Recently played and order Recent, New, All")
+            main_source.find("add_cloud_tab(cloud_new_tab_"),
+            "cloud tabs default to Recently played, with Owned games first in the sidebar")
     require("stepCloudTab(-1)" in main_source and
             "stepCloudTab(1)" in main_source,
             "ZL/ZR must switch directly between cloud category tabs")

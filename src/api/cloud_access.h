@@ -18,7 +18,7 @@ inline CloudAccess classifyCloudAccess(const cJSON* details, const cJSON* item=n
     const auto* free=field("isFreeInStore");
     const auto* owned=field("isOwned");
     if (cJSON_IsFalse(entitlement)) return CloudAccess::Unavailable;
-    if (!cJSON_IsTrue(entitlement)) return CloudAccess::Unknown;
+    if (!cJSON_IsTrue(entitlement) && !cJSON_IsTrue(owned)) return CloudAccess::Unknown;
     bool free_access=cJSON_IsTrue(free);
     bool byog=false, other=false;
     const cJSON* program;

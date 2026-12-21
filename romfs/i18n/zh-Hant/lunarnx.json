@@ -120,7 +120,7 @@
     "clear_pins": "清除首頁釘選",
     "clear_history": "清除本機遊玩記錄",
     "local_wallpaper": "使用 SD 卡桌布",
-    "local_wallpaper_help": "將 wallpaper.png 或 wallpaper.jpg（不超過 1920×1080、4 MB）放入 switch/LunarNX。",
+    "local_wallpaper_help": "將 wallpaper.png 或 wallpaper.jpg（不超過 1920×1080、4 MB）放入 switch/Xphere/data。",
     "prism": "稜鏡 · 動態",
     "tide": "潮汐 · 動態",
     "notifications": "未讀訊息",
@@ -174,6 +174,7 @@
     "update_current": "最新版本：{0}。",
 
     "owned_games": "擁有的遊戲",
+    "ownership_unconfirmed": "尚未確認購買記錄",
     "no_owned_games": "Xbox 未確認擁有的雲端遊戲。請重新整理或瀏覽雲端遊戲目錄。",
     "access_direct": "直接授權",
     "access_subscription": "訂閱",

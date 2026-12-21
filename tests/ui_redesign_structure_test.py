@@ -18,7 +18,7 @@ def read(path: str) -> str:
 
 def main() -> None:
     main_entry = read("src/main.cpp")
-    create_window = main_entry.find('brls::Application::createWindow("LunarNX")')
+    create_window = main_entry.find('brls::Application::createWindow("Xphere")')
     set_dark_theme = main_entry.find("setThemeVariant(brls::ThemeVariant::DARK)")
     require(create_window >= 0, "main must create the Borealis window")
     require(set_dark_theme > create_window,

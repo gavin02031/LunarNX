@@ -1,5 +1,6 @@
 #ifdef __SWITCH__
 #include "ui_style.h"
+#include "../app/installation_migration.h"
 #include "grid_navigation.h"
 
 #include <algorithm>
@@ -11,7 +12,7 @@
 namespace lunar::ui {
 namespace {
 
-constexpr const char* kAppearancePath = "sdmc:/switch/LunarNX/appearance.txt";
+const char* appearancePath() { static const auto path=lunar::app::dataPath("appearance.txt"); return path.c_str(); }
 int currentAccent = 0;
 std::string wallpaper;
 
@@ -294,18 +295,18 @@ static void applyAppearance(int index, const std::string& url) {
 
 bool saveAppearance(int index, const std::string& url) {
     if (!validWallpaper(url) || index < 0 || index >= kAccentCount) return false;
-    ::mkdir("sdmc:/switch/LunarNX", 0777);
-    const std::string tmp = std::string(kAppearancePath) + ".tmp";
+    ::mkdir(lunar::app::dataRoot().c_str(), 0777);
+    const std::string tmp = std::string(appearancePath()) + ".tmp";
     std::ofstream out(tmp, std::ios::trunc);
     out << index << '\n' << url << '\n';
     out.close();
     if (!out.good()) return false;
     // libnx filesystems can refuse to rename over an existing file.
-    const std::string backup = std::string(kAppearancePath) + ".bak";
+    const std::string backup = std::string(appearancePath()) + ".bak";
     std::remove(backup.c_str());
-    const bool backedUp = std::rename(kAppearancePath, backup.c_str()) == 0;
-    if (std::rename(tmp.c_str(), kAppearancePath) != 0) {
-        if (backedUp) std::rename(backup.c_str(), kAppearancePath);
+    const bool backedUp = std::rename(appearancePath(), backup.c_str()) == 0;
+    if (std::rename(tmp.c_str(), appearancePath()) != 0) {
+        if (backedUp) std::rename(backup.c_str(), appearancePath());
         return false;
     }
     std::remove(backup.c_str());
@@ -314,8 +315,8 @@ bool saveAppearance(int index, const std::string& url) {
 }
 
 void installLunarTheme() {
-    std::ifstream file(kAppearancePath);
-    if (!file) file.open(std::string(kAppearancePath) + ".bak");
+    std::ifstream file(appearancePath());
+    if (!file) file.open(std::string(appearancePath()) + ".bak");
     int index = 0;
     std::string url;
     if (file >> index) file >> url;

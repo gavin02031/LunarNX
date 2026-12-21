@@ -91,8 +91,8 @@ bool hasImageSignature(const std::string& bytes) {
 void ensurePosterCacheDirectory() {
 #ifdef __SWITCH__
     ::mkdir("sdmc:/switch", 0777);
-    ::mkdir("sdmc:/switch/LunarNX", 0777);
-    ::mkdir("sdmc:/switch/LunarNX/cache", 0777);
+    ::mkdir(lunar::app::dataRoot().c_str(), 0777);
+    ::mkdir(lunar::app::dataPath("cache").c_str(), 0777);
     ::mkdir(lunar::get_cover_cache_dir(), 0777);
 #endif
 }

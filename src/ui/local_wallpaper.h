@@ -1,4 +1,5 @@
 #pragma once
+#include "../app/installation_migration.h"
 #include <cstdint>
 #include <fstream>
 #include <string>
@@ -37,7 +38,7 @@ inline std::string readDashboardWallpaper(const std::string& path) {
     return in&&dashboardWallpaperDimensions(data)?data:std::string{};
 }
 inline std::string readDashboardWallpaper() {
-    auto image=readDashboardWallpaper("sdmc:/switch/LunarNX/wallpaper.png");
-    return image.empty()?readDashboardWallpaper("sdmc:/switch/LunarNX/wallpaper.jpg"):image;
+    auto image=readDashboardWallpaper(lunar::app::dataPath("wallpaper.png").c_str());
+    return image.empty()?readDashboardWallpaper(lunar::app::dataPath("wallpaper.jpg").c_str()):image;
 }
 }

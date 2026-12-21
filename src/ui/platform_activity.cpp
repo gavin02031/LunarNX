@@ -190,7 +190,7 @@ brls::View* PlatformActivity::createContentView() {
         });
 
     diagnosticLog("ui-platform", "createContentView complete");
-    return makeAppFrame("LunarNX", workspace);
+    return makeAppFrame("Xphere", workspace);
 }
 
 void PlatformActivity::onResume() {
