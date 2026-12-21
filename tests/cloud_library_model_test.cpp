@@ -123,6 +123,14 @@ int main() {
     check(R"({"hasEntitlement":false})", Access::Unavailable);
     check(R"({"hasEntitlement":true})", Access::Entitled);
     check(R"({})", Access::Unknown);
+    check(R"({"HasEntitlement":true,"UserPrograms":["byog"]})", Access::Direct);
+    check(R"({"hasEntitlement":true,"isOwned":false,"userPrograms":["BYOG"]})", Access::Entitled);
+    check(R"({"hasEntitlement":true,"userPrograms":["BYOG","GPULTIMATE"]})", Access::Entitled);
+    check(R"({"hasEntitlement":true,"isOwned":true,"userSubscriptions":["XGP"]})", Access::Direct);
+    check(R"({"hasEntitlement":false,"isOwned":true})", Access::Unavailable);
+    auto* split=cJSON_Parse(R"({"hasEntitlement":true,"details":{"userPrograms":["BYOG"]}})");
+    assert(lunar::api::classifyCloudAccess(cJSON_GetObjectItem(split,"details"),split)==Access::Direct);
+    cJSON_Delete(split);
 
     std::cout << "cloud library model tests passed\n";
     return 0;

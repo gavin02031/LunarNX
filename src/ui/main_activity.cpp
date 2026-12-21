@@ -1,6 +1,7 @@
 #ifdef __SWITCH__
 #include "main_activity.h"
 #include "game_art.h"
+#include "release_install.h"
 #include "artwork_source.h"
 #include "stream_loading_activity.h"
 #include "stream_settings_activity.h"
@@ -184,6 +185,7 @@ void drawBuiltinWallpaper(NVGcontext* vg, float x, float y, float w, float h,
 
 class WallpaperPreview final : public brls::Box {
 public:
+    void setDesign(const std::string& id) { id_=id; }
     explicit WallpaperPreview(std::string id) : Box(brls::Axis::COLUMN), id_(std::move(id)) {}
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style style, brls::FrameContext* ctx) override {
@@ -260,8 +262,9 @@ private:
 // Stable layout slots: only paint geometry changes when focus moves.
 class HomeGameTile final : public brls::Box {
 public:
-    explicit HomeGameTile(bool lead) : Box(brls::Axis::COLUMN), lead_(lead), size_(lead ? 148.f : 108.f) {
-        setWidth(148); setHeight(160); setMarginRight(12);
+    explicit HomeGameTile(bool lead) : Box(brls::Axis::COLUMN), lead_(lead), size_(lead ? 148.f : 124.f) {
+        setWidth(148); setHeight(148); setMarginRight(15);
+        setHideHighlight(true);
         setFocusable(true); setHideHighlightBackground(true);
         cover_ = new brls::Image();
         cover_->setWidth(148); cover_->setHeight(148);
@@ -276,7 +279,7 @@ public:
         const auto now = std::chrono::steady_clock::now();
         const float elapsed = std::chrono::duration<float>(now - last_).count();
         last_ = now;
-        const float target = focused_ || lead_ ? 148.f : 108.f;
+        const float target = focused_ || lead_ ? 148.f : 124.f;
         size_ += (target - size_) * (dashboardMotionEnabled() ? std::min(1.f, elapsed * 14.f) : 1.f);
         const float left = x + (w - size_) / 2, top = y + h - size_;
         nvgSave(vg);
@@ -286,7 +289,7 @@ public:
         else nvgFillColor(vg, uiPalette().surface);
         nvgFill(vg);
         if (focused_) {
-            nvgBeginPath(vg); nvgRoundedRect(vg, left+2, top+2, size_-4, size_-4, 6);
+            nvgBeginPath(vg); nvgRoundedRect(vg, left-3, top-3, size_+6, size_+6, 9);
             nvgStrokeWidth(vg, 3); nvgStrokeColor(vg, uiPalette().accent); nvgStroke(vg);
         }
         nvgRestore(vg);
@@ -310,6 +313,7 @@ public:
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style style, brls::FrameContext* ctx) override {
         nvgSave(vg);
+        nvgIntersectScissor(vg,x,y,w,h);
         const int count = index_ == 0 ? 4 : 1;
         if (index_ == 1 || index_ == 3) {
             const auto accent = uiPalette().accent;
@@ -682,21 +686,22 @@ class ProfileActivity final : public brls::Activity {
 public:
     ProfileActivity(std::shared_ptr<app::StreamController> ctrl,
                     api::DashboardAccount profile,
-                    std::shared_ptr<const std::string> gamerpic)
-        : ctrl_(std::move(ctrl)), profile_(std::move(profile)), gamerpic_(std::move(gamerpic)) {}
+                    std::shared_ptr<const std::string> gamerpic,
+                    DashboardPreferences prefs, std::function<bool(const DashboardPreferences&)> save)
+        : ctrl_(std::move(ctrl)), profile_(std::move(profile)), gamerpic_(std::move(gamerpic)), prefs_(std::move(prefs)), save_(std::move(save)) {}
     ~ProfileActivity() { alive_->store(false); }
     brls::View* createContentView() override {
         auto* page = new brls::Box(brls::Axis::ROW);
         page->setPadding(16, 52, 24, 52);
         auto* identity = new brls::Box(brls::Axis::COLUMN);
-        identity->setWidth(338);
+        identity->setWidth(374);
         identity->setMarginRight(24);
         identity->setPadding(18, 18, 18, 18);
         identity->setBackgroundColor(nvgRGB(21, 23, 28));
         identity->setCornerRadius(16);
-        auto* banner = new WallpaperPreview(kAccentWallpaper);
-        banner->setHeight(166);
-        banner->setPadding(12, 10, 12, 10);
+        auto* banner = new WallpaperPreview(design());
+        banner->setHeight(150);
+        banner->setPadding(7, 10, 7, 10);
         banner->setAlignItems(brls::AlignItems::CENTER);
         banner->setJustifyContent(brls::JustifyContent::CENTER);
         auto* avatar = new brls::Image();
@@ -713,7 +718,7 @@ public:
         banner->addView(avatar);
         identity->addView(banner);
         auto* name = makeMutedLabel(ctrl_->getGamertag(), 28);
-        name->setMarginTop(12); name->setHeight(38); name->setSingleLine(true);
+        name->setMarginTop(6); name->setHeight(38); name->setSingleLine(true);
         name->setTextColor(uiPalette().text);
         identity->addView(name);
         auto* realName = makeMutedLabel("", 17);
@@ -726,8 +731,49 @@ public:
         location->setHeight(26); location->setSingleLine(true); location->setVisibility(brls::Visibility::GONE);
         identity->addView(location);
         auto* bio = makeMutedLabel("", 16);
-        bio->setIsWrapping(true); bio->setHeight(74); bio->setVisibility(brls::Visibility::GONE);
+        bio->setIsWrapping(true); bio->setHeight(48); bio->setVisibility(brls::Visibility::GONE);
         identity->addView(bio);
+        auto* motto = makeMutedLabel(prefs_.motto,18);
+        motto->setSingleLine(true);
+        motto->setTextColor(uiPalette().accent);
+        motto->setHeight(28);
+        motto->setVisibility(prefs_.motto.empty()?brls::Visibility::GONE:brls::Visibility::VISIBLE);
+        identity->addView(motto);
+        auto* space = new brls::Box(brls::Axis::COLUMN);
+        space->setGrow(1);
+        identity->addView(space);
+        auto control=[identity](const std::string& key, UiIcon icon) {
+            auto* button=makeSidebarButton(brls::getStr(std::string("lunarnx/dashboard/")+key),false,icon);
+            button->setHeight(42);
+            button->setMarginTop(7);
+            button->setBackgroundColor(uiPalette().surface_alt);
+            identity->addView(button);
+            return button;
+        };
+        control("banner",UiIcon::Home)->registerClickAction([this,banner](brls::View*) {
+            auto next=prefs_;
+            next.banner=(next.banner+1)%6;
+            if(save_(next)) { prefs_=next; banner->setDesign(design()); }
+            return true;
+        });
+        control("motto",UiIcon::Account)->registerClickAction([this,motto](brls::View*) {
+            brls::Application::getImeManager()->openForText([this,alive=alive_,motto](const std::string& value) {
+                if(!alive->load()) return;
+                if(!value.empty() && !validGroupName(value)) {
+                    brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+                    return;
+                }
+                auto next=prefs_;
+                next.motto=value;
+                if(save_(next)) {
+                    prefs_=next;
+                    motto->setText(value);
+                    motto->setVisibility(value.empty()?brls::Visibility::GONE:brls::Visibility::VISIBLE);
+                }
+            },brls::getStr("lunarnx/dashboard/motto"),"",48,prefs_.motto,0);
+            return true;
+        });
+        auto* privacy=control(prefs_.private_profile?"reveal":"conceal",UiIcon::Settings);
         auto* back = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::Home);
         back->setHeight(48); back->setMarginTop(8);
         back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
@@ -756,15 +802,45 @@ public:
         auto* unlocked = metric(brls::getStr("lunarnx/dashboard/recent_unlocked"), false);
         auto* earned = metric(brls::getStr("lunarnx/dashboard/recent_score"), false);
         pane->addView(stats);
-        auto apply = [name, score, tier, realName, location, bio](const api::DashboardAccount& profile) {
+        auto apply = [this,name, score, tier, realName, location, bio](const api::DashboardAccount& profile) {
+            realName->setVisibility(brls::Visibility::GONE);
+            location->setVisibility(brls::Visibility::GONE);
+            bio->setVisibility(brls::Visibility::GONE);
             if (!profile.gamertag.empty()) name->setText(profile.gamertag);
             if (!profile.gamerscore.empty()) score->setText(profile.gamerscore + " G");
             if (!profile.account_tier.empty()) tier->setText(profile.account_tier);
+            if (prefs_.private_profile) return;
             if (!profile.real_name.empty()) { realName->setText(profile.real_name); realName->setVisibility(brls::Visibility::VISIBLE); }
             if (!profile.location.empty()) { location->setText(profile.location); location->setVisibility(brls::Visibility::VISIBLE); }
             if (!profile.bio.empty()) { bio->setText(profile.bio); bio->setVisibility(brls::Visibility::VISIBLE); }
         };
+        privacy->registerClickAction([this,privacy,apply](brls::View*) {
+            auto next=prefs_;
+            next.private_profile=!next.private_profile;
+            if (save_(next)) {
+                prefs_=next;
+                privacy->setText(brls::getStr(prefs_.private_profile?"lunarnx/dashboard/reveal":"lunarnx/dashboard/conceal"));
+                apply(profile_);
+            }
+            return true;
+        });
         apply(profile_);
+        auto* highlight = new brls::Box(brls::Axis::COLUMN);
+        highlight->setBackgroundColor(nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.22f));
+        highlight->setCornerRadius(12);
+        highlight->setHeight(82);
+        highlight->setPadding(8,16,8,16);
+        auto* heading=makeMutedLabel(brls::getStr("lunarnx/dashboard/spotlight"),15);
+        heading->setHeight(26);
+        heading->setTextColor(uiPalette().text);
+        highlight->addView(heading);
+        auto* best=makeMutedLabel("",21);
+        best->setSingleLine(true);
+        best->setHeight(36);
+        best->setTextColor(uiPalette().text);
+        highlight->addView(best);
+        highlight->setVisibility(brls::Visibility::GONE);
+        pane->addView(highlight);
         auto* title = makeMutedLabel(brls::getStr("lunarnx/dashboard/achievements"), 25);
         title->setHeight(40); title->setTextColor(uiPalette().text);
         pane->addView(title);
@@ -780,31 +856,40 @@ public:
         list->addView(state);
         page->addView(pane);
         auto alive = alive_;
-        if (!lunar::platform::startNetworkWorker("profile-page", [alive, ctrl = ctrl_, apply, list, state, unlocked, earned, back, avatar] {
+        if (!lunar::platform::startNetworkWorker("profile-page", [this, alive, best, highlight, ctrl = ctrl_, apply, list, state, unlocked, earned, back, avatar] {
             auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
             auto profile = ctrl->fetchDashboardAccount(api::AccountPage::ProfileDetails, cancel);
-            brls::sync([alive, apply, avatar, profile = std::move(profile)] {
+            brls::sync([this, alive, apply, avatar, profile = std::move(profile)] {
                 if (alive->load() && profile.available) {
-                    apply(profile);
+                    profile_=profile;
+                    apply(profile_);
                     const auto url = api::dashboardImageUrl(profile.picture);
                     if (!url.empty()) PosterLoader::instance().load(avatar, url, PosterLoader::instance().currentBatch());
                 }
             });
             if (cancel()) return;
             auto achievements = ctrl->fetchDashboardAccount(api::AccountPage::Achievements, cancel);
-            brls::sync([alive, list, state, unlocked, earned, back, achievements = std::move(achievements)] {
+            brls::sync([alive, best, highlight, list, state, unlocked, earned, back, achievements = std::move(achievements)] {
                 if (!alive->load()) return;
                 if (!achievements.available) {
                     state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
                     return;
                 }
                 unlocked->setText(std::to_string(achievements.rows.size()));
-                unsigned total = 0;
+                unsigned total = 0, highest = 0;
                 bool complete = true;
                 for (const auto& row : achievements.rows) {
                     if (row.score.empty() || row.score.size() > 5 || row.score.find_first_not_of("0123456789") != std::string::npos)
                         complete = false;
-                    else total += static_cast<unsigned>(std::stoul(row.score));
+                    else {
+                        const auto points=static_cast<unsigned>(std::stoul(row.score));
+                        total+=points;
+                        if(points>highest) {
+                            highest=points;
+                            best->setText(row.score+" G    "+row.name);
+                            highlight->setVisibility(brls::Visibility::VISIBLE);
+                        }
+                    }
                 }
                 if (complete) earned->setText(std::to_string(total) + " G");
                 if (achievements.rows.empty()) {
@@ -839,6 +924,12 @@ private:
     std::shared_ptr<app::StreamController> ctrl_;
     api::DashboardAccount profile_;
     std::shared_ptr<const std::string> gamerpic_;
+    DashboardPreferences prefs_;
+    std::function<bool(const DashboardPreferences&)> save_;
+    std::string design() const {
+        const std::string designs[]={kAccentWallpaper,kPrismWallpaper,kTideWallpaper,kAuroraWallpaper,kDuskWallpaper,kMidnightWallpaper};
+        return designs[prefs_.banner];
+    }
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 };
 
@@ -1556,28 +1647,56 @@ void MainActivity::openHomePreferences() {
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/home_preferences"),"",std::move(entries)));
 }
 
-void MainActivity::checkForUpdate() {
-    if(update_check_running_)return;
+void MainActivity::checkForUpdate(bool automatic) {
+    if (update_installed_ || update_check_running_) {
+        if (!automatic) brls::Application::notify(brls::getStr(update_installed_ ?
+            "lunarnx/dashboard/restart" : "lunarnx/dashboard/checking"));
+        return;
+    }
     update_check_running_=true;
-    brls::Application::notify(brls::getStr("lunarnx/dashboard/update_check"));
+    if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/checking"));
     auto alive=alive_;
-    if(!lunar::platform::startNetworkWorker("release-check",[this,alive]{
-        auto cancel=[alive]{return !alive->load()||lunar::platform::networkWorkersShuttingDown();};
+    if (!lunar::platform::startNetworkWorker("release-check",[this,alive,automatic] {
+        auto cancel=[alive]{return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
         api::HttpClient client;
-        auto reply=client.getSensitive("https://api.github.com/repos/gavin02031/LunarNX/releases/latest","LunarNX release",{{"Accept","application/vnd.github+json"},{"User-Agent","LunarNX"}},cancel,256*1024);
+        auto get=[&](const std::string& url,size_t limit) {
+            auto reply=client.getSensitive(url,"LunarNX release",{{"User-Agent","LunarNX"}},cancel,limit);
+            if (reply.network_error || reply.status_code!=200) return std::string{};
+            return std::move(reply.body);
+        };
+        auto json=get("https://api.github.com/repos/gavin02031/LunarNX/releases/latest",256*1024);
         std::string tag;
-        if(!reply.network_error&&reply.status_code==200){
-            auto* root=cJSON_Parse(reply.body.c_str());auto* value=cJSON_GetObjectItemCaseSensitive(root,"tag_name");
-            if(cJSON_IsString(value)&&value->valuestring)tag=value->valuestring;
-            cJSON_Delete(root);
+        auto* root=cJSON_Parse(json.c_str());
+        auto* value=cJSON_GetObjectItemCaseSensitive(root,"tag_name");
+        if (cJSON_IsString(value) && value->valuestring &&
+            cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"prerelease")) &&
+            cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"draft"))) tag=value->valuestring;
+        cJSON_Delete(root);
+        const bool valid=stableReleaseTag(tag);
+        const bool newer=valid && dashboardVersionNewer(tag,LUNARNX_VERSION);
+        bool installed=false;
+        if (newer && !cancel()) {
+            brls::sync([alive]{if(alive->load()) brls::Application::notify(brls::getStr("lunarnx/dashboard/downloading"));});
+            const auto base="https://github.com/gavin02031/LunarNX/releases/download/"+tag+"/";
+            auto sums=get(base+"SHA256SUMS",4096);
+            if (!sums.empty() && !cancel()) {
+                auto bytes=get(base+"LunarNX.nro",40*1024*1024);
+                if (!cancel()) installed=installRelease("sdmc:/switch/LunarNX/LunarNX.nro",bytes,sums);
+            }
         }
-        brls::sync([this,alive,tag]{
-            if(!alive->load())return;update_check_running_=false;
-            if(tag.empty())brls::Application::notify(brls::getStr("lunarnx/dashboard/unavailable"));
-            else if(dashboardVersionNewer(tag,LUNARNX_VERSION))brls::Application::notify(brls::getStr("lunarnx/dashboard/update_available",tag));
-            else brls::Application::notify(brls::getStr("lunarnx/dashboard/update_current",tag));
+        brls::sync([this,alive,automatic,tag,valid,newer,installed] {
+            if (!alive->load()) return;
+            update_check_running_=false;
+            update_installed_=installed;
+            if (installed) brls::Application::notify(brls::getStr("lunarnx/dashboard/restart"));
+            else if (newer) brls::Application::notify(brls::getStr("lunarnx/dashboard/install_failed"));
+            else if (!automatic) brls::Application::notify(valid ?
+                brls::getStr("lunarnx/dashboard/update_current",tag) : brls::getStr("lunarnx/dashboard/unavailable"));
         });
-    }))update_check_running_=false;
+    })) {
+        update_check_running_=false;
+        if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/unavailable"));
+    }
 }
 
 void MainActivity::toggleFavorite(const api::CloudTitle& title) {
@@ -1729,7 +1848,8 @@ void MainActivity::openGuide() {
 }
 
 void MainActivity::openProfile() {
-    brls::Application::pushActivity(new ProfileActivity(ctrl_, profile_, gamerpic_));
+    brls::Application::pushActivity(new ProfileActivity(ctrl_, profile_, gamerpic_, dashboard_prefs_,
+        [this,alive=alive_](const DashboardPreferences& prefs){return alive->load() && persistDashboard(prefs);}));
 }
 
 void MainActivity::browse(CloudLibraryFilter filter, bool search) {
@@ -1920,7 +2040,13 @@ brls::View* MainActivity::createContentView() {
     clock->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     bar->addView(clock);
     home_->addView(bar);
-    home_status_ = makeMutedLabel("", 17);
+    auto* breathingRoom = new brls::Box(brls::Axis::COLUMN);
+    breathingRoom->setGrow(1);
+    home_->addView(breathingRoom);
+    home_status_ = makeMutedLabel("", 18);
+    home_status_->setBackgroundColor(nvgRGBA(6, 9, 17, 168));
+    home_status_->setCornerRadius(8);
+    home_status_->setMarginBottom(14);
     home_status_->setHeight(40);
     home_status_->setVerticalAlign(brls::VerticalAlign::CENTER);
     home_status_->setSingleLine(true);
@@ -1929,12 +2055,12 @@ brls::View* MainActivity::createContentView() {
     home_->addView(home_status_);
 
     shelf_ = new brls::Box(brls::Axis::ROW);
-    shelf_->setGrow(1);
+    shelf_->setHeight(148);
     shelf_->setAlignItems(brls::AlignItems::FLEX_END);
     home_->addView(shelf_);
-    home_->setDefaultFocusedIndex(3);
+    home_->setDefaultFocusedIndex(4);
     auto* links = new brls::Box(brls::Axis::ROW);
-    links->setMarginTop(22);
+    links->setMarginTop(28);
     int index = 0;
     auto link = [this, links, &index](std::string title, std::function<void()> fn) {
         const NVGcolor colors[] = {nvgRGB(21, 96, 36), nvgRGB(23, 67, 80),
@@ -2158,6 +2284,7 @@ brls::View* MainActivity::createContentView() {
     } else
         refreshCurrentSource();
     lunar::persistentEventLog("startup", "dashboard construction complete");
+    if (dashboard_prefs_.auto_update && !ctrl_->isMockMode()) checkForUpdate(true);
     return workspace;
 }
 
@@ -2219,7 +2346,20 @@ void MainActivity::installStateCallback() {
 }
 
 void MainActivity::openDashboardSettings() {
-    openStreamSettings();
+    std::vector<DashboardEntry> options{
+        {brls::getStr("lunarnx/dashboard/stream"), UiIcon::Controller, [this]{openStreamSettings();}},
+        {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Home, [this]{openAppearance();}},
+        {brls::getStr("lunarnx/dashboard/update_check"), UiIcon::Info, [this]{checkForUpdate();}},
+        {brls::getStr(dashboard_prefs_.auto_update ? "lunarnx/dashboard/auto_on" : "lunarnx/dashboard/auto_off"),
+         UiIcon::Settings, [this]{
+            auto next=dashboard_prefs_;
+            next.auto_update=!next.auto_update;
+            if (persistDashboard(next) && next.auto_update) checkForUpdate();
+            openDashboardSettings();
+         }}
+    };
+    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/common/settings"),
+        std::string("LunarNX ")+LUNARNX_VERSION,std::move(options)));
 }
 
 void MainActivity::openStreamSettings() {
@@ -2360,13 +2500,17 @@ void MainActivity::setConsoleListMessage(const std::string& message) {
     auto* eyebrow = new brls::Label();
     eyebrow->setText(brls::getStr("lunarnx/main/cloud_section"));
     eyebrow->setFontSize(12);
+    eyebrow->setHeight(28);
     eyebrow->setTextColor(p.accent);
     eyebrow->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     card->addView(eyebrow);
 
     auto* label = new brls::Label();
     label->setText(message);
-    label->setFontSize(14);
+    label->setHeight(52);
+    label->setWidth(820);
+    label->setIsWrapping(true);
+    label->setFontSize(16);
     label->setTextColor(p.text_muted);
     label->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     card->addView(label);

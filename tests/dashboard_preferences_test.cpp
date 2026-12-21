@@ -12,7 +12,11 @@ int main(){
     for(int i=0;i<40;++i)recordDashboardRecent(state,"t:TITLE"+std::to_string(i));
     recordDashboardRecent(state,"t:TITLE37");assert(state.recent.front()=="t:TITLE37"&&state.recent.size()==25);
     state.groups[0].name="Campaigns to finish";assert(toggleDashboardKey(state.groups[0].titles,"p:GAME3",state.max_group));
+    const auto legacy=encodeDashboardPreferences(state,"Nova");
+    assert(decodeDashboardPreferences(legacy.substr(0,legacy.find("profile86")),"Nova").pins==state.pins);
+    state.banner=4;state.auto_update=true;state.private_profile=true;state.motto="My games";
     auto data=encodeDashboardPreferences(state,"Nova");auto copy=decodeDashboardPreferences(data,"Nova");
+    assert(copy.banner==4 && copy.auto_update && copy.private_profile && copy.motto==state.motto);
     assert(copy.pins==state.pins&&copy.recent==state.recent&&copy.groups[0].name==state.groups[0].name&&copy.groups[0].titles==state.groups[0].titles&&!copy.motion&&copy.dim==40);
     assert(decodeDashboardPreferences(data,"Other").pins.empty());assert(decodeDashboardPreferences("LNX85 \"Nova\" 1 0 999999999","Nova").pins.empty());
     assert(decodeDashboardPreferences(std::string(16385,'a'),"Nova").recent.empty());

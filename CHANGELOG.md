@@ -2,6 +2,13 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.6 (2026-12-21)
+
+- Keep large Home covers, align the animated focus border and place the game title above the shelf.
+- Customize your local profile with six banners, a motto, personal detail visibility and a recent achievement spotlight.
+- Read cloud access fields across title response layouts and refresh legacy cached classifications. The service may omit purchases and non-cloud games.
+- Open Home settings for Update now or opt in to automatic stable updates on dashboard load. Install this build manually first at /switch/LunarNX/LunarNX.nro. Keep the app open during updates and relaunch to use the new version. The previous executable is retained as LunarNX.nro.bak.
+
 ## 0.8.5 (2026-12-21)
 
 - Pin up to seven games to Home and create three named groups (eight games each), with square cover shelves and direct launch/details actions. Preserve owned/catalog filtering separately.

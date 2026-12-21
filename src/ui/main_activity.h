@@ -35,7 +35,8 @@ private:
     void editGameGroups(const api::CloudTitle& title);
     void togglePin(const api::CloudTitle& title);
     void openHomePreferences();
-    void checkForUpdate();
+    void checkForUpdate(bool automatic = false);
+    bool update_installed_ = false;
     bool update_check_running_ = false;
     void openGuide();
     void openProfile();

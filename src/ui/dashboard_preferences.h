@@ -15,6 +15,10 @@ struct DashboardPreferences {
     struct Group { std::string name; std::vector<std::string> titles; };
     std::vector<std::string> pins, recent;
     std::array<Group, 3> groups{};
+    int banner = 0;
+    bool private_profile = false;
+    bool auto_update = false;
+    std::string motto;
     bool motion = true;
     int dim = 0; // additional darkening, percent
 };
@@ -45,6 +49,7 @@ inline std::string encodeDashboardPreferences(const DashboardPreferences& state,
     auto list=[&](const auto& keys){out<<keys.size();for(const auto& key:keys)out<<' '<<std::quoted(key);out<<'\n';};
     list(state.pins);list(state.recent);
     for(const auto& group:state.groups){out<<std::quoted(group.name)<<'\n';list(group.titles);}
+    out<<"profile86 "<<state.banner<<' '<<state.private_profile<<' '<<state.auto_update<<' '<<std::quoted(state.motto)<<'\n';
     return out.str();
 }
 inline DashboardPreferences decodeDashboardPreferences(const std::string& data,const std::string& owner) {
@@ -56,6 +61,16 @@ inline DashboardPreferences decodeDashboardPreferences(const std::string& data,c
     auto list=[&](auto& keys,size_t limit){size_t n;if(!(in>>n)||n>limit)return false;for(size_t i=0;i<n;++i){std::string k;if(!(in>>std::quoted(k))||!validDashboardKey(k)||std::find(keys.begin(),keys.end(),k)!=keys.end())return false;keys.push_back(k);}return true;};
     if(!list(state.pins,state.max_pins)||!list(state.recent,state.max_recent))return {};
     for(auto& group:state.groups)if(!(in>>std::quoted(group.name))||(!group.name.empty()&&!validGroupName(group.name))||!list(group.titles,state.max_group))return {};
+    int banner, privacy, updates;
+    std::string marker,motto;
+    if (in>>marker>>banner>>privacy>>updates>>std::quoted(motto) && marker=="profile86" &&
+        banner>=0 && banner<6 && (privacy==0 || privacy==1) && (updates==0 || updates==1) &&
+        (motto.empty() || validGroupName(motto))) {
+        state.banner=banner;
+        state.private_profile=privacy;
+        state.auto_update=updates;
+        state.motto=motto;
+    }
     return state;
 }
 inline std::string dashboardPreferencesPath(const std::string& owner) {

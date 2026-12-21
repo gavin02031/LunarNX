@@ -1028,8 +1028,8 @@ std::vector<CloudTitle> XboxApiClient::parseCloudTitleList(const std::string& bo
             title.title_id = jsonString(item, "titleId");
             if (title.title_id.empty()) title.title_id = jsonString(item, "TitleId");
             cJSON* details = cJSON_GetObjectItem(item, "details");
+            title.access = classifyCloudAccess(details, item);
             if (details && cJSON_IsObject(details)) {
-                title.access = classifyCloudAccess(details);
                 title.product_id = jsonString(details, "productId");
                 if (title.product_id.empty()) title.product_id = jsonString(details, "ProductId");
             }

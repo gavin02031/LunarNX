@@ -306,6 +306,8 @@ HttpResponse HttpClient::getImpl(const std::string& url,
     apply_common_options(curl, url, hlist, &body_buf_, &resp_headers_, &cancel, error_buffer);
 
     if (url != diagnostic_url) curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L);
+    if (url.rfind("https://github.com/gavin02031/LunarNX/releases/download/",0)==0)
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
     struct BoundedBody {
         std::string& body;
         size_t limit;

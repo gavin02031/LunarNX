@@ -854,7 +854,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
     const auto* schema = cJSON_GetObjectItem(root, "access_version");
     const auto* owner = cJSON_GetObjectItem(root, "account");
     const auto account = getGamertag();
-    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 1 &&
+    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 2 &&
         cJSON_IsString(owner) && !account.empty() && account == owner->valuestring;
     const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr || !access_valid || stale;
     if (!access_valid && !allow_stale) { cJSON_Delete(root); return false; }
@@ -902,7 +902,7 @@ void StreamController::saveCloudLibraryCache() const {
             std::chrono::system_clock::now().time_since_epoch()).count());
     cJSON_AddNumberToObject(root, "cache_time_ms", now_ms);
     cJSON_AddNumberToObject(root, "artwork_version", 1);
-    cJSON_AddNumberToObject(root, "access_version", 1);
+    cJSON_AddNumberToObject(root, "access_version", 2);
     cJSON_AddStringToObject(root, "account", getGamertag().c_str());
     cJSON_AddStringToObject(root, "locale", locale.c_str());
     cJSON* lib_arr = cJSON_CreateArray();
