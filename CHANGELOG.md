@@ -2,6 +2,17 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.6.5 (2026-12-20)
+
+- Use NXCloud's documented-in-source minimal PeopleHub decorations and localized service headers; retain the working profile fallback and prefer online friends.
+- Add a Messages Guide tab with inbox previews, unread indicators and read-only conversation history for supported one-to-one Xbox conversations.
+- Friends with valid account IDs can open conversations; message writing and notifications are deferred to v0.7.
+- Refine the Guide with five compact tabs, lighter row treatment, cleaner panel edge and artwork loading on focus beyond the first visible rows.
+- Integrate app shortcuts into the library grid rather than a separate options panel.
+- Credit NXCloud (denpingus) as a protocol reference. No GPL source has been copied into LunarNX's MIT code.
+
+Live presence and messaging service access need account/device testing. No messages are sent by this version.
+
 ## 0.6.0 (2026-12-20)
 
 - Dedicated signed-in profile page accessible from the Home gamerpic and Guide, displaying real Gamertag, Gamerscore, account tier when available, and recent achievements.

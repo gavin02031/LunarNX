@@ -8,12 +8,14 @@
 #include <utility>
 
 namespace lunar::api {
-enum class AccountPage { Profile, Friends, Achievements, FriendProfiles };
+enum class AccountPage { Profile, Friends, Achievements, FriendProfiles, Inbox, Conversation };
 
 struct DashboardAccountRow {
     std::string name, detail;
     bool favorite = false, online = false;
     std::string image, score;
+    std::string xuid, timestamp;
+    bool unread = false, mine = false;
 };
 
 struct DashboardAccount {
@@ -41,13 +43,76 @@ inline std::string dashboardImageUrl(std::string url) {
     return url;
 }
 
-inline DashboardAccount parseDashboardAccount(AccountPage page, const std::string& body) {
+inline bool dashboardXuid(const std::string& value) {
+    return !value.empty() && value.size() <= 20 && value.find_first_not_of("0123456789") == std::string::npos;
+}
+
+// Service schema reference: denpingus/NXCloud, source/xbox.cpp (GPL-3.0).
+// Independently implemented against the existing LunarNX cJSON model.
+inline DashboardAccount parseDashboardAccount(AccountPage page, const std::string& body, const std::string& own_xuid = {}) {
     std::unique_ptr<cJSON, decltype(&cJSON_Delete)> root(cJSON_Parse(body.c_str()), cJSON_Delete);
     auto field = [](const cJSON* item, const char* name) -> std::string {
         const auto* value = cJSON_GetObjectItemCaseSensitive(item, name);
         return cJSON_IsString(value) ? value->valuestring : "";
     };
     DashboardAccount out;
+    auto messageText = [&field](const cJSON* message) {
+        const auto* payload = cJSON_GetObjectItemCaseSensitive(message, "contentPayload");
+        const auto* content = cJSON_GetObjectItemCaseSensitive(payload, "content");
+        const auto* parts = cJSON_GetObjectItemCaseSensitive(content, "parts");
+        std::string text;
+        const cJSON* part;
+        cJSON_ArrayForEach(part, parts) {
+            if (field(part, "contentType") == "text") text += field(part, "text");
+            if (text.size() > 4096) break;
+        }
+        return text;
+    };
+    if (page == AccountPage::Inbox || page == AccountPage::Conversation) {
+        if (!dashboardXuid(own_xuid)) return out;
+        const auto* source = page == AccountPage::Inbox
+            ? cJSON_GetObjectItemCaseSensitive(cJSON_GetObjectItemCaseSensitive(root.get(), "primary"), "conversations")
+            : cJSON_GetObjectItemCaseSensitive(root.get(), "messages");
+        if (!cJSON_IsArray(source)) return out;
+        out.available = true;
+        const cJSON* entry;
+        cJSON_ArrayForEach(entry, source) {
+            DashboardAccountRow row;
+            if (page == AccountPage::Inbox) {
+                const auto* participants = cJSON_GetObjectItemCaseSensitive(entry, "participants");
+                if (!cJSON_IsArray(participants) || cJSON_GetArraySize(participants) != 2) continue;
+                bool has_self = false;
+                const cJSON* participant;
+                cJSON_ArrayForEach(participant, participants) {
+                    if (!cJSON_IsString(participant)) continue;
+                    const std::string id = participant->valuestring;
+                    if (id == own_xuid) has_self = true;
+                    else if (dashboardXuid(id)) row.xuid = id;
+                }
+                if (!has_self || !dashboardXuid(row.xuid)) continue;
+                row.name = row.xuid;
+                const auto* last = cJSON_GetObjectItemCaseSensitive(entry, "lastMessage");
+                row.detail = messageText(last);
+                row.timestamp = field(last, "timestamp");
+                if (row.timestamp.empty()) row.timestamp = field(entry, "timestamp");
+                row.mine = field(last, "sender") == own_xuid;
+                row.unread = cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(entry, "isRead"));
+            } else {
+                if (cJSON_IsTrue(cJSON_GetObjectItemCaseSensitive(entry, "isDeleted"))) continue;
+                row.xuid = field(entry, "sender");
+                row.mine = row.xuid == own_xuid;
+                row.detail = messageText(entry);
+                row.timestamp = field(entry, "timestamp");
+                if (row.detail.empty()) continue;
+            }
+            out.rows.push_back(std::move(row));
+            if (out.rows.size() >= 100) break;
+        }
+        std::stable_sort(out.rows.begin(), out.rows.end(), [page](const auto& a, const auto& b) {
+            return page == AccountPage::Inbox ? a.timestamp > b.timestamp : a.timestamp < b.timestamp;
+        });
+        return out;
+    }
     const char* key = page == AccountPage::Profile || page == AccountPage::FriendProfiles ? "profileUsers" :
         page == AccountPage::Friends ? "people" : "achievements";
     const auto* list = cJSON_GetObjectItemCaseSensitive(root.get(), key);
@@ -72,6 +137,7 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
     cJSON_ArrayForEach(entry, list) {
         if (page == AccountPage::FriendProfiles) {
             DashboardAccountRow row;
+            row.xuid = field(entry, "id");
             const cJSON* setting;
             cJSON_ArrayForEach(setting, cJSON_GetObjectItemCaseSensitive(entry, "settings")) {
                 const auto id = field(setting, "id");
@@ -84,6 +150,11 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             continue;
         }
         auto name = field(entry, page == AccountPage::Friends ? "gamertag" : "name");
+        if (page == AccountPage::Friends) {
+            auto modern = field(entry, "modernGamertag");
+            if (!modern.empty()) name = modern;
+            if (name.empty()) name = field(entry, "displayName");
+        }
         if (name.empty()) continue;
         auto detail = page == AccountPage::Friends ? field(entry, "presenceState") :
             field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
@@ -96,6 +167,10 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             if (!presence.empty()) detail = presence;
             image = field(entry, "displayPicRaw");
             score = field(entry, "gamerScore");
+            const auto* numeric_score = cJSON_GetObjectItemCaseSensitive(entry, "gamerScore");
+            if (score.empty() && cJSON_IsNumber(numeric_score) && numeric_score->valuedouble >= 0 &&
+                numeric_score->valuedouble <= 1000000000) score = std::to_string(numeric_score->valueint);
+            if (detail.empty()) detail = field(entry, "presenceState");
         } else {
             const cJSON* asset;
             cJSON_ArrayForEach(asset, cJSON_GetObjectItemCaseSensitive(entry, "mediaAssets")) {
@@ -112,12 +187,13 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
                 break;
             }
         }
-        out.rows.push_back({name, detail, favorite, online, image, score});
+        out.rows.push_back({name, detail, favorite, online, image, score, field(entry, "xuid")});
     }
     if (page == AccountPage::Friends) {
         std::stable_sort(out.rows.begin(), out.rows.end(), [](const auto& a, const auto& b) {
+            if (a.online != b.online) return a.online > b.online;
             if (a.favorite != b.favorite) return a.favorite > b.favorite;
-            return a.online > b.online;
+            return a.name < b.name;
         });
     }
     if (out.rows.size() > 100) out.rows.resize(100);

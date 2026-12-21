@@ -128,6 +128,13 @@ public:
                 nvgBeginPath(vg); nvgCircle(vg, cx, cy - 5, 1.5f); nvgFill(vg);
                 nvgBeginPath(vg); nvgMoveTo(vg, cx, cy - 1); nvgLineTo(vg, cx, cy + 6);
                 break;
+            case UiIcon::Message:
+                nvgRoundedRect(vg, cx-11, cy-9, 22, 16, 4);
+                nvgMoveTo(vg, cx-6, cy+7); nvgLineTo(vg, cx-6, cy+12);
+                nvgLineTo(vg, cx, cy+7);
+                nvgMoveTo(vg, cx-6, cy-3); nvgLineTo(vg, cx+6, cy-3);
+                nvgMoveTo(vg, cx-6, cy+2); nvgLineTo(vg, cx+3, cy+2);
+                break;
             case UiIcon::Trophy:
                 nvgMoveTo(vg, cx-7, cy-10); nvgLineTo(vg, cx+7, cy-10);
                 nvgLineTo(vg, cx+7, cy-3); nvgQuadTo(vg, cx+7, cy+4, cx, cy+4);
@@ -241,9 +248,7 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgRoundedRect(vg, x, y, width, height, 12);
     nvgFillColor(vg, nvgRGB(10, 14, 20));
     nvgFill(vg);
-    nvgStrokeColor(vg, nvgRGB(42, 50, 62));
-    nvgStrokeWidth(vg, 1.0f);
-    nvgStroke(vg);
+
     nvgRestore(vg);
     Box::draw(vg, x, y, width, height, style, ctx);
 }

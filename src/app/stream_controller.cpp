@@ -237,7 +237,7 @@ std::string StreamController::getGamertag() const {
 }
 
 api::DashboardAccount StreamController::fetchDashboardAccount(
-    api::AccountPage page, api::HttpClient::CancelCallback cancel) {
+    api::AccountPage page, api::HttpClient::CancelCallback cancel, const std::string& recipient) {
     std::string credential;
     {
         std::lock_guard<std::mutex> lock(auth_operation_mutex_);
@@ -250,11 +250,39 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
     api::HttpClient client;
     auto fetch = [&](const std::string& url, const char* version) {
         return client.getSensitive(url, "Xbox account", {{"Authorization", credential},
-            {"Accept", "application/json"}, {"x-xbl-contract-version", version}}, cancel, 2 * 1024 * 1024);
+            {"Accept", "application/json"}, {"Accept-Language", getPreferredGameLanguage()}, {"x-xbl-contract-version", version}}, cancel, 2 * 1024 * 1024);
     };
     std::string endpoint = "https://profile.xboxlive.com/users/me/profile/settings?settings=GameDisplayPicRaw";
     if (page == api::AccountPage::Friends) {
-        endpoint = "https://peoplehub.xboxlive.com/users/me/people/friends/decoration/detail,preferredColor,presenceDetail,multiplayerSummary";
+        endpoint = "https://peoplehub.xboxlive.com/users/me/people/friends/decoration/detail,presenceDetail";
+    } else if (page == api::AccountPage::Inbox || page == api::AccountPage::Conversation) {
+        const auto profile = fetch(endpoint, "2");
+        if (cancel() || profile.network_error || profile.status_code != 200) return {};
+        const auto me = api::parseDashboardAccount(api::AccountPage::Profile, profile.body).xuid;
+        if (!api::dashboardXuid(me)) return {};
+        const std::string base = "https://xblmessaging.xboxlive.com/network/Xbox/users/me/";
+        if (page == api::AccountPage::Conversation && (!api::dashboardXuid(recipient) || recipient == me)) return {};
+        const auto response = fetch(page == api::AccountPage::Inbox ? base + "inbox?maxItems=50" :
+            base + "conversations/users/xuid(" + recipient + ")?maxItems=100", "1");
+        if (cancel()) return {};
+        if (response.network_error || response.status_code != 200) {
+            api::DashboardAccount failure;
+            failure.http_status = response.status_code;
+            return failure;
+        }
+        auto result = api::parseDashboardAccount(page, response.body, me);
+        if (page == api::AccountPage::Inbox && !result.rows.empty() && !cancel()) {
+            const auto friends = fetchDashboardAccount(api::AccountPage::Friends, cancel);
+            for (auto& row : result.rows) {
+                for (const auto& person : friends.rows) {
+                    if (row.xuid != person.xuid) continue;
+                    row.name = person.name;
+                    row.image = person.image;
+                    break;
+                }
+            }
+        }
+        return result;
     } else if (page == api::AccountPage::Achievements) {
         const auto profile = fetch(endpoint, "2");
         if (profile.network_error || profile.status_code != 200 || cancel()) return {};
@@ -269,6 +297,8 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
     if (page == api::AccountPage::Profile && !cancel() && !response.network_error &&
             response.status_code == 400)
         response = fetch(endpoint, "2");
+    if (page == api::AccountPage::Friends)
+        lunar::diagnosticLog("social", "Friends PeopleHub status=%d network=%d", response.status_code, response.network_error);
     // Some accounts require an explicit owner identifier. Resolve it from the
     // authenticated profile, never from an arbitrary account or local cache.
     if (page == api::AccountPage::Friends && !cancel() && !response.network_error &&

@@ -102,6 +102,9 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "messages": "Messages",
+  "you": "You",
+  "message_attachment": "Attachment or non-text message",
   "profile": "My profile",
   "gamerscore": "Gamerscore",
   "presence_unknown": "Presence unavailable",

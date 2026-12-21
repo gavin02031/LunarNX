@@ -56,6 +56,8 @@ private:
     brls::Button* apps_tab_ = nullptr;
     brls::Button* density_tab_ = nullptr;
     bool large_covers_ = false;
+    bool apps_mode_ = false;
+    void showAppsLibrary();
     brls::Button* cloud_sort_btn_ = nullptr;
     brls::Button* cloud_more_btn_ = nullptr;
     brls::Button* cloud_prev_sentinel_ = nullptr;

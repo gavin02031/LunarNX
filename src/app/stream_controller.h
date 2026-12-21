@@ -43,7 +43,8 @@ public:
     std::string getAuthError() const;
     std::string getGamertag() const;
     api::DashboardAccount fetchDashboardAccount(api::AccountPage page,
-                                                 api::HttpClient::CancelCallback cancel);
+                                                 api::HttpClient::CancelCallback cancel,
+                                                 const std::string& recipient = {});
     std::string getAuthCode() const;
     std::string getAuthUrl() const;
 

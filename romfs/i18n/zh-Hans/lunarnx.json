@@ -102,6 +102,9 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "messages": "消息",
+  "you": "你",
+  "message_attachment": "附件或非文本消息",
   "profile": "我的个人资料",
   "gamerscore": "玩家分数",
   "presence_unknown": "在线状态不可用",

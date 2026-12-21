@@ -24,7 +24,14 @@ int main() {
     assert(friends.rows.size() == 1 && friends.rows[0].name == "Atlas" && friends.rows[0].detail == "Online");
     auto sorted = parseDashboardAccount(AccountPage::Friends,
         R"({"people":[{"gamertag":"Offline","presenceState":"Offline"},{"gamertag":"Online","presenceState":"Online"},{"gamertag":"Favorite","isFavorite":true,"presenceState":"Offline"}]})");
-    assert(sorted.rows.size() == 3 && sorted.rows[0].name == "Favorite" && sorted.rows[1].name == "Online");
+    assert(sorted.rows.size() == 3 && sorted.rows[0].name == "Online" && sorted.rows[1].name == "Favorite");
+    auto inbox = parseDashboardAccount(AccountPage::Inbox,
+        R"({"primary":{"conversations":[{"participants":["123","456"],"isRead":false,"lastMessage":{"sender":"456","timestamp":"2026-01-01","contentPayload":{"content":{"parts":[{"contentType":"text","text":"Hi"}]}}}},{"participants":["123","456","789"]}]}})", "123");
+    assert(inbox.available && inbox.rows.size() == 1 && inbox.rows[0].xuid == "456" && inbox.rows[0].unread && inbox.rows[0].detail == "Hi");
+    auto chat = parseDashboardAccount(AccountPage::Conversation,
+        R"({"messages":[{"sender":"123","timestamp":"2026-01-02","contentPayload":{"content":{"parts":[{"contentType":"text","text":"Reply"}]}}},{"sender":"456","isDeleted":true,"contentPayload":{"content":{"parts":[{"contentType":"text","text":"Deleted"}]}}}]})", "123");
+    assert(chat.available && chat.rows.size() == 1 && chat.rows[0].mine && chat.rows[0].detail == "Reply");
+    assert(!parseDashboardAccount(AccountPage::Inbox, R"({"primary":{"conversations":[]}})").available);
     auto achievements = parseDashboardAccount(AccountPage::Achievements,
         R"({"achievements":[{"name":"First flight","titleAssociations":[{"name":"Orbit"}]}]})");
     assert(achievements.rows.size() == 1 && achievements.rows[0].name == "First flight" && achievements.rows[0].detail == "Orbit");

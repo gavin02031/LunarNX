@@ -61,6 +61,7 @@ enum class UiIcon {
     Account,
     People,
     Trophy,
+    Message,
     Link,
     SignOut,
 };
