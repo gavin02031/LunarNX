@@ -1,6 +1,6 @@
 # Changelog
 
-Notable LunarNX changes are recorded here by the automated release workflow.
+Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
 ## 0.9.9 (2026-12-21)
 

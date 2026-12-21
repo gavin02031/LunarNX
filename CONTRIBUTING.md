@@ -1,6 +1,8 @@
-# Contributing to LunarNX
+# Contributing to Xphere
 
-LunarNX prioritizes reliable streaming on real Nintendo Switch hardware.
+The active development branch is `xbox-cloud-lite`. Keep compatibility with the legacy updater and retain upstream attribution and licenses. Target the active branch for Xphere-specific changes.
+
+Xphere prioritizes reliable streaming on real Nintendo Switch hardware.
 Simulator results are useful for regression testing, but real hardware is the
 final compatibility target.
 

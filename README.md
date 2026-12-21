@@ -1,6 +1,23 @@
-# Xphere — Xbox Cloud Gaming for Switch
+# Xphere
 
-This unofficial Nintendo Switch homebrew client opens Xbox Cloud Gaming directly. It uses the Switch Lite’s 1280 × 720 display as its default streaming target. Playing requires a Microsoft account with access to the selected cloud game in a supported region. No Xbox console is required.
+![Xphere — your games, wherever you play](res/branding/Xphere-banner.png)
+
+**Your Xbox library. Wherever you play.**
+
+Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capable Nintendo Switch systems, optimized for Switch Lite. Its controller-first dashboard, configurable Guide and low-latency streaming bring cloud gaming into a handheld console experience. No Xbox console is required; access to the game and a supported region are required.
+
+[Download latest release](https://github.com/gavin02031/LunarNX/releases/latest) · [Build status](https://github.com/gavin02031/LunarNX/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/LunarNX/issues)
+
+**Current milestone: v0.9.9 — Xphere v1.0 preview.** The Switch build and release publishing passed; the final v1.0 designation is reserved for hardware regression testing.
+
+## Highlights
+
+- Native, controller-first dashboard with game cover art, library categories, search, favorites and play later.
+- Xbox account, friends, messages, profile and achievements where service data is available.
+- Personalized home backgrounds, accent colors and a compact Guide that opens during play.
+- 720p streaming profile with adaptive bitrate, bounded video queues and recovery after network changes.
+- In-app software updates, with a restart flow and migration from LunarNX.
+- Original Xphere branding and an [intro concept video](res/branding/Xphere-startup.mp4) (not yet played in-app).
 
 ## Install
 
@@ -26,7 +43,7 @@ In My games, choose a category on the left with **A** and press **Right** to ent
 | Y | Search the cloud catalog |
 | ZL / ZR | Change library categories |
 | B | Clear search, go back, or return to the account screen |
-| L + Minus or swipe left from the right edge during play | Open the local Guide for resume, performance, settings, controls and disconnect |
+| Capture button, L + Minus, or swipe left from the right edge during play | Open the local Guide for resume, performance, settings, controls and disconnect |
 | B while the Guide is open | Close the Guide |
 | L + R + Plus during play | Send the Xbox Guide button |
 | Minus + Plus twice within three seconds | Disconnect |
@@ -35,9 +52,9 @@ In a game the face buttons map by position. Switch B corresponds to Xbox A. Chan
 
 ## Personalize Home
 
-Open **Personalize Home** from the second wide tile on Home or the controller icon at the bottom of the Guide. Select one of eight accent colors with **A**. To change the wallpaper, highlight a game on Home or in the library and press **Minus**. Use **Restore default background** to bring back the contour wallpaper. LunarNX saves both choices on the SD card.
+Open **Personalize Home** from the second wide tile on Home or the controller icon at the bottom of the Guide. Select an accent color with **A**. To change the wallpaper, highlight a game on Home or in the library and press **Minus**. Use **Restore default background** to bring back the contour wallpaper. Xphere saves both choices on the SD card.
 
-Launching a game shows its artwork full screen. LunarNX uses a cached cover while it looks for widescreen art from Microsoft. If widescreen art is unavailable, it falls back to the cover. The artwork clears when the first frame renders or after ten seconds in the stream view. Press **B** to cancel during connection.
+Launching a game shows its artwork full screen. Xphere uses a cached cover while it looks for widescreen art from Microsoft. If widescreen art is unavailable, it falls back to the cover. The artwork clears when the first frame renders or after ten seconds in the stream view. Press **B** to cancel during connection.
 
 ## Wi-Fi and picture quality
 
@@ -60,11 +77,13 @@ The output is `build/switch/LunarNX.nro`. The Switch target excludes PlayStation
 
 ## Hardware verification
 
+Early hardware feedback: the project owner reported smooth Fortnite gameplay on Switch Lite with the v0.9 streaming improvements. This is a qualitative report, not a measured latency benchmark or certification of v0.9.9.
+
 On a Switch Lite, check first sign-in, cached startup, menu focus, game launch and disconnect. During a 720p session, compare the performance overlay on a stable network and a congested one. Check for visible freezes, input delay and recovery after signal improves. Host simulations cannot establish real Xbox service behavior.
 
-## Credits And License
+## Credits and license
 
-LunarNX builds on [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng), [libpeer](https://github.com/sepfy/libpeer), [Borealis](https://github.com/XITRIX/borealis), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [libnx](https://github.com/switchbrew/libnx), [deko3d](https://github.com/devkitPro/deko3d), [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch), and other projects listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Xbox and PlayStation protocol behavior and client workflows were also studied with [XStreaming](https://github.com/Geocld/XStreaming) and [PeaSyo](https://github.com/Geocld/PeaSyo); they are reference projects rather than bundled LunarNX runtime dependencies.
+Xphere is based on LunarNX by thinkzhou and builds on [chiaki-ng](https://github.com/chiaki-ng/chiaki-ng), [libpeer](https://github.com/sepfy/libpeer), [Borealis](https://github.com/XITRIX/borealis), [FFmpeg](https://github.com/FFmpeg/FFmpeg), [libnx](https://github.com/switchbrew/libnx), [deko3d](https://github.com/devkitPro/deko3d), [Moonlight-Switch](https://github.com/XITRIX/Moonlight-Switch), and other projects listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md). Xbox and PlayStation protocol behavior and client workflows were also studied with [XStreaming](https://github.com/Geocld/XStreaming) and [PeaSyo](https://github.com/Geocld/PeaSyo); they are reference projects rather than bundled LunarNX runtime dependencies.
 
 Original LunarNX code outside the PlayStation module is available under the MIT License. PlayStation support links against chiaki-ng under AGPL-3.0. A combined binary containing the PlayStation path must be distributed under AGPL-3.0 terms with the complete corresponding source code and applicable dependency modifications available. See [LICENSE](LICENSE), [LICENSES/AGPL-3.0.txt](LICENSES/AGPL-3.0.txt), and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

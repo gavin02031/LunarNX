@@ -13,8 +13,9 @@ private contact channel.
 
 ## Sensitive local files
 
-LunarNX stores Microsoft/Xbox authentication material on the SD card under
-`sdmc:/switch/LunarNX/`. Treat that directory as sensitive. Do not publish it,
+Xphere stores Microsoft/Xbox authentication material on the SD card under
+`sdmc:/switch/Xphere/data/`. Migrated installations can retain a recovery copy under
+`sdmc:/switch/LunarNX/`. Treat both directories as sensitive. Do not publish it,
 include it in bug reports, or commit it to this repository.
 
 Diagnostic logging and raw Xbox response tracing are disabled in release
@@ -24,6 +25,6 @@ metadata. Redact logs before sharing them and delete them after debugging.
 
 ## Project status
 
-LunarNX is an unofficial, early-stage homebrew client. It is not affiliated
+Xphere is an unofficial homebrew client, currently undergoing v1.0 release validation. It is not affiliated
 with Microsoft, Xbox, or Nintendo, and it should not be treated as a security
 boundary for a Microsoft account or home network.
