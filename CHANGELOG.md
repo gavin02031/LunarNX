@@ -2,6 +2,32 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.4.0 (2026-12-20)
+
+LunarNX's cloud dashboard update brings a unified Settings screen, a signed-in Xbox profile and expanded controller navigation to Nintendo Switch.
+
+### New features
+
+- Home retrieves the signed-in Xbox gamerpic; the Guide reuses the account image.
+- My games & apps includes a dedicated Apps page, compact and larger game covers, recent games, new games, sorting and search.
+- Settings brings interface language, streaming resolution, decoder, picture processing, controller mapping, vibration, cloud region, game language, personalization and account controls into one screen.
+- Open the Guide with Minus and switch Home, Friends, Achievements and Profile & system tabs with L/R.
+- Press A on a game to launch it. Press Plus for game information and background options.
+- Choose the animated Orbit background, game artwork or the default background, along with your preferred accent color.
+- Friends and unlocked achievements load from Xbox services when the signed-in account can access them.
+
+### Improvements
+
+- Localized updated navigation labels and controller hints.
+- Bounded account downloads and cancelled abandoned social requests.
+- Release ZIP, standalone NRO and SHA256 checksums are generated after successful build checks.
+- In-app About release notes use the same changelog as GitHub Releases.
+
+### Known limitations
+
+- Xbox social and achievement access depends on account and service permissions.
+- Live account responses, rendering, and cloud playback require verification on real Switch hardware.
+
 ## [0.3.3](https://github.com/thinkzhou/LunarNX/compare/v0.3.2...v0.3.3) (2026-09-07)
 
 

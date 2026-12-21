@@ -15,7 +15,7 @@ public:
 
     CloudGameCard(api::CloudTitle title, bool is_new,
                   PosterLoader::BatchId poster_batch,
-                  SelectHandler on_select);
+                  SelectHandler on_select, int cover_size = 176);
 
     void onFocusGained() override;
     void onFocusLost() override;

@@ -3,7 +3,7 @@ name: Build Nintendo Switch application
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, xbox-cloud-lite]
     tags: ["v*"]
   workflow_dispatch:
     inputs:
@@ -93,6 +93,18 @@ jobs:
             release_tag="$GITHUB_REF_NAME"
           fi
 
+          # Each new stable version on the cloud dashboard branch is published once.
+          if [[ -z "$release_tag" && "$GITHUB_REF" == refs/heads/xbox-cloud-lite && "$GITHUB_EVENT_NAME" == push ]]; then
+            candidate="v$(tr -d '[:space:]' < version.txt)"
+            if git ls-remote --exit-code --tags origin "refs/tags/$candidate" >/dev/null; then
+              echo "Version $candidate already has a tag; building a development artifact."
+            else
+              status=$?
+              if [[ $status != 2 ]]; then exit "$status"; fi
+              release_tag="$candidate"
+            fi
+          fi
+
           if [[ -n "$release_tag" ]]; then
             version="$(
               RELEASE_TAG="$release_tag" \
@@ -145,6 +157,11 @@ jobs:
           python3 tests/ps_high_bitrate_contract_test.py
           python3 tests/ps_media_queue_simulation_test.py
           python3 tests/github_release_workflow_test.py
+          python3 tests/xcloud_library_ux_test.py
+          python3 tests/i18n_structure_test.py
+          python3 tests/platform_settings_scope_test.py
+          g++ -std=c++17 -Ilib tests/dashboard_account_test.cpp lib/cJSON.c -o /tmp/dashboard-account-test
+          /tmp/dashboard-account-test
           git diff --check
 
       - name: Package build artifact
@@ -175,6 +192,9 @@ jobs:
       contents: write
 
     steps:
+      - name: Check out release notes
+        uses: actions/checkout@v5
+
       - name: Download packaged Switch build
         uses: actions/download-artifact@v8
         with:
@@ -213,15 +233,38 @@ jobs:
         run: |
           set -euo pipefail
 
+          version="${RELEASE_TAG#v}"
+          notes="$RUNNER_TEMP/release/notes.md"
+          python3 - "$version" "$notes" <<'PYTHON'
+          import re
+          import sys
+          from pathlib import Path
+
+          version, destination = sys.argv[1:]
+          lines = Path("CHANGELOG.md").read_text().splitlines()
+          heading = re.compile(r"^## \[?" + re.escape(version) + r"\]?(?:\([^)]*\))? \(\d{4}-\d{2}-\d{2}\)$")
+          start = next(i for i, line in enumerate(lines) if heading.match(line)) + 1
+          end = next((i for i in range(start, len(lines)) if lines[i].startswith("## ")), len(lines))
+          notes = "\n".join(lines[start:end]).strip()
+          if not notes:
+              raise SystemExit("No release notes found")
+          notes += "\n\n### Installation\n\nExtract LunarNX.zip and copy the LunarNX.nro file to /switch/LunarNX/LunarNX.nro on the SD card. Existing settings are stored separately.\n"
+          Path(destination).write_text(notes)
+          PYTHON
+
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
+              "$RUNNER_TEMP/release/LunarNX.nro" \
+              "$RUNNER_TEMP/release/LunarNX.zip" \
+              "$RUNNER_TEMP/release/SHA256SUMS" \
               --target "$GITHUB_SHA" \
               --title "LunarNX $RELEASE_TAG" \
-              --generate-notes
+              --notes-file "$notes"
+          else
+            gh release upload "$RELEASE_TAG" \
+              "$RUNNER_TEMP/release/LunarNX.nro" \
+              "$RUNNER_TEMP/release/LunarNX.zip" \
+              "$RUNNER_TEMP/release/SHA256SUMS" \
+              --clobber
+            gh release edit "$RELEASE_TAG" --notes-file "$notes"
           fi
-
-          gh release upload "$RELEASE_TAG" \
-            "$RUNNER_TEMP/release/LunarNX.nro" \
-            "$RUNNER_TEMP/release/LunarNX.zip" \
-            "$RUNNER_TEMP/release/SHA256SUMS" \
-            --clobber

@@ -80,9 +80,9 @@ def main() -> None:
             "recent and new title IDs must be known before catalog hydration")
     require("kMaxCatalogHydrate = 80" in api_source,
             "one catalog request should cover recent, new, and first-screen titles")
-    require("start += 5" in main_source and
+    require("large_covers_ ? 4 : 5" in main_source and "start += columns" in main_source and
             "cloud_visible_limit_ = 20" in main_header,
-            "the cloud library must use a bounded five-column, 20-item grid")
+            "the cloud library must use a bounded four- or five-column, 20-item grid")
     require("new CloudGameCard" in main_source and
             "PosterLoader::instance().load" in cloud_card,
             "cloud cards must own bounded poster loading")
@@ -90,8 +90,8 @@ def main() -> None:
             "cloud cards must retain an Xbox placeholder when cover loading fails")
     require('"Image_Tile", "Image_Poster"' in api_source,
             "catalog hydration must prefer square artwork and fall back to posters")
-    require("image->setWidth(176)" in cloud_card and
-            "image->setHeight(176)" in cloud_card and
+    require("image->setWidth(cover_size)" in cloud_card and
+            "image->setHeight(cover_size)" in cloud_card and
             "ImageScalingType::FILL" in cloud_card,
             "library covers must fill square tiles")
     require('setImageFromRes("img/platform/xbox.png");\n    image->setFreeTexture(true)' not in cloud_card,

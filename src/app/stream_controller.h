@@ -1,5 +1,6 @@
 #pragma once
 #include "../auth/auth_manager.h"
+#include "../api/dashboard_account.h"
 #include "../api/xbox_api_client.h"
 #include "../stream/media_pipeline.h"
 #include "../stream/stream_backend_provider.h"
@@ -41,6 +42,8 @@ public:
     void signOut();
     std::string getAuthError() const;
     std::string getGamertag() const;
+    api::DashboardAccount fetchDashboardAccount(api::AccountPage page,
+                                                 api::HttpClient::CancelCallback cancel);
     std::string getAuthCode() const;
     std::string getAuthUrl() const;
 

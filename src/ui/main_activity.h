@@ -38,6 +38,10 @@ private:
     std::shared_ptr<std::atomic<bool>> connecting_ = std::make_shared<std::atomic<bool>>(false);
     std::shared_ptr<std::atomic<bool>> fetching_cloud_ = std::make_shared<std::atomic<bool>>(false);
     brls::Label* gamer_tag_ = nullptr;
+    brls::Image* avatar_ = nullptr;
+    std::shared_ptr<const std::string> gamerpic_;
+    bool gamerpic_loading_ = false;
+    void refreshGamerpic();
     brls::ScrollingFrame* scroll_frame_ = nullptr;
     brls::Box* console_list_ = nullptr; // current library page
     brls::Label* status_ = nullptr;
@@ -47,6 +51,9 @@ private:
     brls::Button* cloud_all_tab_ = nullptr;
     brls::Button* cloud_recent_tab_ = nullptr;
     brls::Button* cloud_new_tab_ = nullptr;
+    brls::Button* apps_tab_ = nullptr;
+    brls::Button* density_tab_ = nullptr;
+    bool large_covers_ = false;
     brls::Button* cloud_sort_btn_ = nullptr;
     brls::Button* cloud_more_btn_ = nullptr;
     brls::Button* cloud_prev_sentinel_ = nullptr;
@@ -97,6 +104,7 @@ private:
     void confirmSignOut();
     void resetToAuthActivity();
     void refreshCurrentSource();
+    void openDashboardSettings();
     void openStreamSettings();
 };
 
