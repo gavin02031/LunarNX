@@ -69,6 +69,13 @@ def main() -> None:
     require("PosterLoader::instance().preview(art, entry.cover)" in main_source and
             "guide->recent.push_back" in main_source,
             "Guide recent game shortcuts must restore artwork")
+    guide = main_source.split("class Guide final", 1)[1].split("void MainActivity::applyWallpaper", 1)[0]
+    require("rail->setWidth(76)" in guide and "panel->setWidth(514)" in guide and
+            "addProfileCard()" in guide and "makeGamerpic(110)" in guide and
+            "guide_controls_basic" in guide and "addDivider(content)" in guide,
+            "Guide must use its fixed split dock, real account summary and contextual footer")
+    require("request_->store(false)" in guide and "!alive->load() || !request->load()" in guide,
+            "Guide social requests must cancel when their tab is replaced")
     require("UiIcon::Trophy" in main_source and "UiIcon::People" in main_source,
             "Guide account tabs must use distinct icons")
     require("content_title_->setHeight(42)" in main_source and

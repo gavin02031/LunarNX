@@ -120,6 +120,7 @@
   "profile": "My profile",
   "gamerscore": "Gamerscore",
   "presence_unknown": "Presence unavailable",
+  "guide_controls_basic": "L / R  Tabs    A  Select    B  Close",
   "guide_controls": "L / R  Tabs     X  Retry     B  Close",
   "retry": "Retry",
   "friends": "Friends",

@@ -2,6 +2,15 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.7.3 (2026-12-20)
+
+- Rebuild the Guide as a fixed two-column charcoal dock with dedicated navigation rail, accent-selected tabs and real gamerpic access.
+- Separate primary destinations, recent game artwork and compact Favorites/Search shortcuts; preserve direct A-button launch.
+- Add a dedicated profile summary inside the Guide with large gamerpic and Gamerscore, plus functional profile and system actions.
+- Add distinct social cards, contextual controller hints, and explicit directional routes for the Guide's quick actions.
+- Make chat bubbles adapt to message length and wrap long text.
+- Keep the recovered 0.7.2 Home startup, library, authentication and streaming code unchanged.
+
 ## 0.7.2 (2026-12-20)
 
 - Recovery build for reported instant exit to Switch home on 0.7.1.

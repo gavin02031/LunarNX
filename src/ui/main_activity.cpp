@@ -631,15 +631,16 @@ private:
         line->setJustifyContent(message.mine ? brls::JustifyContent::FLEX_END : brls::JustifyContent::FLEX_START);
         line->setMarginBottom(12);
         auto* bubble = new brls::Box(brls::Axis::COLUMN);
-        bubble->setWidth(410);
+        bubble->setWidth(std::clamp(150.0f + static_cast<float>(message.detail.size()) * 4.0f, 180.0f, 410.0f));
         bubble->setPadding(12, 16, 12, 16);
         bubble->setCornerRadius(12);
-        bubble->setBackgroundColor(message.mine ? uiPalette().accent_soft : uiPalette().surface_alt);
+        bubble->setBackgroundColor(message.mine ? uiPalette().accent_soft : nvgRGB(38, 41, 48));
         auto* sender = makeMutedLabel(message.mine ? brls::getStr("lunarnx/dashboard/you") : name_, 15);
         sender->setHeight(22);
         bubble->addView(sender);
         auto* text = makeMutedLabel(message.detail, 20);
         text->setTextColor(uiPalette().text);
+        text->setIsWrapping(true);
         bubble->addView(text);
         bubble->setFocusable(true);
         bubble->setHideHighlightBackground(true);
@@ -713,52 +714,33 @@ public:
 
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 150));
-        shade->setPadding(18, 24, 18, 24);
-        auto* panel = new GuidePanel();
-        panel->setWidth(456);
-        panel->setPadding(16, 18, 16, 18);
-        auto* profile = new brls::Box(brls::Axis::ROW);
-        profile->setHeight(68);
-        profile->setAlignItems(brls::AlignItems::CENTER);
-        auto* image = new brls::Image();
-        image->setWidth(48);
-        image->setHeight(48);
-        image->setMarginRight(14);
-        image->setCornerRadius(24);
-        image->setBackgroundColor(uiPalette().accent_soft);
-        if (gamerpic) {
-            image->setImageFromMem(reinterpret_cast<const unsigned char*>(gamerpic->data()),
-                                  static_cast<int>(gamerpic->size()));
-            image->setFreeTexture(true);
-        }
-        profile->addView(image);
-        auto* identity = new brls::Box(brls::Axis::COLUMN);
-        identity->setGrow(1);
-        identity->setWidth(0);
-        auto* name = makeMutedLabel(account, 23);
-        name->setTextColor(uiPalette().text);
-        name->setSingleLine(true);
-        name->setHeight(31);
-        identity->addView(name);
-        auto* score = makeMutedLabel(gamerscore.empty() ? brls::getStr("lunarnx/dashboard/profile") : gamerscore + " G", 15);
-        score->setHeight(22);
-        identity->addView(score);
-        profile->addView(identity);
-        profile->setFocusable(true);
-        profile->setHideHighlightBackground(true);
-        profile->registerClickAction([action = open_profile](brls::View*) {
-            return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
-        });
-        panel->addView(profile);
-        auto* strip = new brls::Box(brls::Axis::ROW);
-        const UiIcon icons[] = {UiIcon::Home, UiIcon::People, UiIcon::Message, UiIcon::Trophy, UiIcon::Settings};
+        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 178));
+        shade->setPadding(24, 32, 24, 32);
+        // The Guide is an independent two-column dock. Its layout is fixed
+        // for its lifetime; no Home shelf geometry or startup views are changed.
+        auto* panel = new brls::Box(brls::Axis::ROW);
+        panel->setWidth(514);
+        panel->setPadding(12, 12, 12, 12);
+        panel->setCornerRadius(18);
+        panel->setBackgroundColor(nvgRGB(21, 23, 28));
+        auto* rail = new brls::Box(brls::Axis::COLUMN);
+        rail->setWidth(76);
+        rail->setPadding(8, 8, 8, 8);
+        rail->setCornerRadius(14);
+        rail->setBackgroundColor(nvgRGB(12, 14, 18));
+        rail->setMarginRight(18);
+        rail->setAlignItems(brls::AlignItems::CENTER);
+        const UiIcon icons[] = {UiIcon::Home, UiIcon::People, UiIcon::Message, UiIcon::Trophy, UiIcon::Account};
         for (int i = 0; i < 5; ++i) {
             auto* tab = makeSidebarButton("", i == 0, icons[i]);
-            tab->setWidth(76);
-            tab->setHeight(48);
+            tab->setWidth(58);
+            tab->setHeight(58);
+            tab->setCornerRadius(12);
+            tab->setHighlightCornerRadius(12);
             tab->setHideHighlightBackground(true);
-            tab->setMarginRight(i == 4 ? 0 : 8);
+            tab->setMarginBottom(12);
+            tab->setBorderThickness(1);
+            tab->setBorderColor(nvgRGBA(0, 0, 0, 0));
             tabs_.push_back(tab);
             tab->getFocusEvent()->subscribe([this, i](brls::View*) { select(i); });
             tab->registerClickAction([this, i](brls::View*) {
@@ -766,25 +748,58 @@ public:
                 if (auto* first = body_->getDefaultFocus()) brls::Application::giveFocus(first);
                 return true;
             });
-            strip->addView(tab);
+            rail->addView(tab);
         }
-        panel->addView(strip);
-        panel->setDefaultFocusedIndex(1);
-        profile->setCustomNavigationRoute(brls::FocusDirection::DOWN, tabs_[0]);
-        for (auto* tab : tabs_)
-            tab->setCustomNavigationRoute(brls::FocusDirection::UP, profile);
-        heading_ = makeMutedLabel("", 26);
-        heading_->setHeight(44);
-        heading_->setTextColor(nvgRGB(244, 246, 248));
+        auto* spacer = new brls::Box(brls::Axis::COLUMN);
+        spacer->setGrow(1);
+        rail->addView(spacer);
+        auto* profile = new brls::Box(brls::Axis::COLUMN);
+        profile->setWidth(60);
+        profile->setHeight(66);
+        profile->setAlignItems(brls::AlignItems::CENTER);
+        profile->setJustifyContent(brls::JustifyContent::CENTER);
+        profile->addView(makeGamerpic(46));
+        profile->setFocusable(true);
+        profile->setHideHighlightBackground(true);
+        profile->registerClickAction([action = open_profile](brls::View*) {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+        });
+        rail->addView(profile);
+        rail->setDefaultFocusedIndex(0);
+        panel->addView(rail);
+        wireVerticalGridNavigation({{tabs_[0]}, {tabs_[1]}, {tabs_[2]}, {tabs_[3]}, {tabs_[4]}, {profile}});
+
+        auto* content = new brls::Box(brls::Axis::COLUMN);
+        content->setGrow(1);
+        content->setWidth(0);
+        content->setPadding(6, 6, 4, 0);
+        auto* masthead = new brls::Box(brls::Axis::ROW);
+        masthead->setHeight(52);
+        masthead->setAlignItems(brls::AlignItems::CENTER);
+        heading_ = makeMutedLabel("", 28);
+        heading_->setTextColor(nvgRGB(246, 246, 248));
         heading_->setVerticalAlign(brls::VerticalAlign::CENTER);
-        panel->addView(heading_);
+        heading_->setGrow(1);
+        heading_->setWidth(0);
+        masthead->addView(heading_);
+        auto* score = makeMutedLabel(gamerscore.empty() ? "" : gamerscore + " G", 15);
+        score->setWidth(88);
+        score->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+        masthead->addView(score);
+        content->addView(masthead);
+        addDivider(content);
         body_ = new brls::Box(brls::Axis::COLUMN);
         body_->setGrow(1);
-        panel->addView(body_);
-        auto* footer = makeMutedLabel(brls::getStr("lunarnx/dashboard/guide_controls"), 15);
-        footer->setHeight(30);
-        footer->setVerticalAlign(brls::VerticalAlign::CENTER);
-        panel->addView(footer);
+        body_->setHeight(0);
+        body_->setMarginTop(14);
+        content->addView(body_);
+        addDivider(content);
+        footer_ = makeMutedLabel("", 14);
+        footer_->setHeight(36);
+        footer_->setVerticalAlign(brls::VerticalAlign::CENTER);
+        content->addView(footer_);
+        panel->addView(content);
+        panel->setDefaultFocusedIndex(0);
         select(0);
         shade->addView(panel);
         auto close = [](brls::View*) { return brls::Application::popActivity(); };
@@ -814,6 +829,64 @@ private:
     std::vector<brls::Button*> tabs_;
     brls::Box* body_ = nullptr;
     brls::Label* heading_ = nullptr;
+    brls::Label* footer_ = nullptr;
+    brls::Image* makeGamerpic(float size) {
+        auto* image = new brls::Image();
+        image->setWidth(size); image->setHeight(size);
+        image->setCornerRadius(size / 2);
+        image->setScalingType(brls::ImageScalingType::FILL);
+        image->setImageFromRes("img/platform/xbox.png");
+        if (gamerpic) {
+            image->setImageFromMem(reinterpret_cast<const unsigned char*>(gamerpic->data()),
+                                  static_cast<int>(gamerpic->size()));
+            image->setFreeTexture(true);
+        }
+        return image;
+    }
+    void addDivider(brls::Box* parent) {
+        auto* line = new brls::Box(brls::Axis::ROW);
+        line->setHeight(1);
+        line->setBackgroundColor(nvgRGB(54, 57, 64));
+        parent->addView(line);
+    }
+    brls::Button* actionButton(const DashboardEntry& entry) {
+        auto* button = makeSidebarButton(entry.label, false, entry.icon);
+        button->setTextColor(nvgRGB(244, 246, 248));
+        button->setBackgroundColor(nvgRGB(36, 39, 46));
+        button->setHeight(54);
+        button->setFontSize(17);
+        button->setCornerRadius(10);
+        button->setHighlightCornerRadius(10);
+        button->setMarginBottom(8);
+        button->setCustomNavigationRoute(brls::FocusDirection::LEFT, tabs_[selected_]);
+        button->registerClickAction([action = entry.action](brls::View*) {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
+        });
+        return button;
+    }
+    void addProfileCard() {
+        auto* summary = new brls::Box(brls::Axis::COLUMN);
+        summary->setHeight(222);
+        summary->setPadding(12, 12, 12, 12);
+        summary->setMarginBottom(14);
+        summary->setCornerRadius(14);
+        summary->setBackgroundColor(nvgRGB(34, 37, 44));
+        summary->setAlignItems(brls::AlignItems::CENTER);
+        summary->addView(makeGamerpic(110));
+        auto* name = makeMutedLabel(account, 24);
+        name->setHeight(40);
+        name->setTextColor(uiPalette().text);
+        name->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        name->setSingleLine(true);
+        summary->addView(name);
+        auto* score = makeMutedLabel(gamerscore.empty() ? brls::getStr("lunarnx/dashboard/profile") :
+            gamerscore + " G", 18);
+        score->setTextColor(uiPalette().accent);
+        score->setHeight(30);
+        score->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        summary->addView(score);
+        body_->addView(summary);
+    }
     int selected_ = -1;
     void select(int index) {
         if (!body_ || selected_ == index) return;
@@ -823,10 +896,13 @@ private:
         for (int i = 0; i < 5; ++i) {
             setSidebarButtonActive(tabs_[i], i == index);
             tabs_[i]->setBackgroundColor(i == index ? uiPalette().accent_soft : nvgRGBA(0, 0, 0, 0));
+            tabs_[i]->setBorderColor(i == index ? uiPalette().accent : nvgRGBA(0, 0, 0, 0));
         }
         const char* names[] = {"lunarnx/dashboard/home", "lunarnx/dashboard/friends",
             "lunarnx/dashboard/messages", "lunarnx/dashboard/achievements", "lunarnx/dashboard/system"};
         heading_->setText(brls::getStr(names[index]));
+        footer_->setText(brls::getStr(index >= 1 && index <= 3 ?
+            "lunarnx/dashboard/guide_controls" : "lunarnx/dashboard/guide_controls_basic"));
         if (index >= 1 && index <= 3) {
             auto* scroll = new brls::ScrollingFrame();
             scroll->setGrow(1);
@@ -841,10 +917,10 @@ private:
             auto request = request_;
             auto alive = alive_;
             bool started = lunar::platform::startNetworkWorker("guide-account",
-                [alive, request, index, ctrl = controller, list, state] {
+                [alive, request, index, ctrl = controller, list, state, tab = tabs_[index]] {
                     auto result = ctrl->fetchDashboardAccount(index == 1 ? api::AccountPage::Friends :
                         index == 2 ? api::AccountPage::Inbox : api::AccountPage::Achievements, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); });
-                    brls::sync([alive, request, list, state, index, ctrl, result = std::move(result)] {
+                    brls::sync([alive, request, list, state, index, ctrl, tab, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
                         if (!result.available || result.rows.empty()) {
                             state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
@@ -864,6 +940,9 @@ private:
                                     brls::Application::pushActivity(new ConversationActivity(ctrl, value.xuid, value.name, value.image));
                                     return true;
                                 });
+                            row->setBackgroundColor(nvgRGB(31, 34, 41));
+                            row->setCornerRadius(10);
+                            row->setCustomNavigationRoute(brls::FocusDirection::LEFT, tab);
                             list->addView(row);
                         }
                     });
@@ -871,19 +950,15 @@ private:
             if (!started) state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
             return;
         }
-        for (const auto& entry : index == 0 ? home : system) {
-            auto* button = makeSidebarButton(entry.label, false, entry.icon);
-            button->setTextColor(nvgRGB(244, 246, 248));
-            button->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
-            button->setHeight(43);
-            button->setHideHighlightBackground(true);
-            button->setCornerRadius(5);
-            button->setMarginBottom(5);
-            button->registerClickAction([action = entry.action](brls::View*) {
-                return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
-            });
-            body_->addView(button);
+        if (index == 4) {
+            addProfileCard();
+            for (const auto& entry : system) body_->addView(actionButton(entry));
+            return;
         }
+        // Primary destinations first, then a real recent-games section and
+        // compact utility actions. Keep controls available, not decorative.
+        for (size_t i = 0; i < home.size() && i < 2; ++i)
+            body_->addView(actionButton(home[i]));
         if (index == 0 && !recent.empty()) {
             auto* label = makeMutedLabel(brls::getStr("lunarnx/main/filter_recent"), 16);
             label->setHeight(36);
@@ -891,13 +966,14 @@ private:
             body_->addView(label);
             for (const auto& entry : recent) {
                 auto* row = new brls::Box(brls::Axis::ROW);
-                row->setHeight(58);
+                row->setHeight(64);
                 row->setMarginBottom(4);
                 row->setPadding(6, 10, 6, 10);
                 row->setAlignItems(brls::AlignItems::CENTER);
-                row->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
-                row->setCornerRadius(5);
+                row->setBackgroundColor(nvgRGB(31, 34, 41));
+                row->setCornerRadius(10);
                 row->setFocusable(true);
+                row->setCustomNavigationRoute(brls::FocusDirection::LEFT, tabs_[index]);
                 row->setHideHighlightBackground(true);
                 auto* art = new brls::Image();
                 art->setWidth(46);
@@ -907,6 +983,7 @@ private:
                 art->setScalingType(brls::ImageScalingType::FIT);
                 art->setImageFromRes("img/platform/xbox.png");
                 PosterLoader::instance().preview(art, entry.cover);
+                if (!entry.cover.empty()) PosterLoader::instance().load(art, entry.cover, PosterLoader::instance().currentBatch());
                 row->addView(art);
                 auto* title = makeMutedLabel(entry.label, 19);
                 title->setTextColor(uiPalette().text);
@@ -918,6 +995,24 @@ private:
                 });
                 body_->addView(row);
             }
+        }
+        if (home.size() > 2) {
+            auto* utilities = new brls::Box(brls::Axis::ROW);
+            utilities->setMarginTop(14);
+            brls::Button* previous = nullptr;
+            for (size_t i = 2; i < home.size(); ++i) {
+                auto* button = actionButton(home[i]);
+                button->setWidth(176);
+                button->setHeight(52);
+                button->setMarginRight(8);
+                utilities->addView(button);
+                if (previous) {
+                    previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT, button);
+                    button->setCustomNavigationRoute(brls::FocusDirection::LEFT, previous);
+                }
+                previous = button;
+            }
+            body_->addView(utilities);
         }
     }
     std::shared_ptr<std::atomic<bool>> request_;
