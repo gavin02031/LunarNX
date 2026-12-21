@@ -1,6 +1,7 @@
 #include "api/http_client.h"
 
 #include <arpa/inet.h>
+#include <cassert>
 #include <atomic>
 #include <chrono>
 #include <csignal>
@@ -116,6 +117,43 @@ int main() {
         std::cerr << "cancel elapsed_ms=" << elapsed.count() << '\n';
         return 1;
     }
+
+    // Verify the streaming sink uses a bounded file instead of a buffered body.
+    const int file_listener=socket(AF_INET,SOCK_STREAM,0);
+    assert(file_listener>=0);
+    address.sin_port=0;
+    assert(bind(file_listener,reinterpret_cast<sockaddr*>(&address),sizeof(address))==0);
+    assert(listen(file_listener,2)==0);
+    address_length=sizeof(address);
+    assert(getsockname(file_listener,reinterpret_cast<sockaddr*>(&address),&address_length)==0);
+    std::thread file_server([file_listener]{
+        for(int i=0;i<2;++i) {
+            int connection=accept(file_listener,nullptr,nullptr);
+            assert(connection>=0);
+            char request[2048]{};
+            recv(connection,request,sizeof(request),0);
+            const char reply[]="HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nabcdef";
+            send(connection,reply,sizeof(reply)-1,0);
+            close(connection);
+        }
+        close(file_listener);
+    });
+    const std::string file_url="http://127.0.0.1:"+std::to_string(ntohs(address.sin_port))+"/file";
+    FILE* sink=std::tmpfile();
+    assert(sink);
+    auto downloaded=http.getToFile(file_url,"test file",sink,6);
+    assert(!downloaded.network_error && downloaded.status_code==200 && downloaded.body.empty());
+    assert(std::fflush(sink)==0);
+    std::rewind(sink);
+    char contents[6]{};
+    assert(std::fread(contents,1,6,sink)==6 && std::string(contents,6)=="abcdef");
+    std::fclose(sink);
+    sink=std::tmpfile();
+    assert(sink);
+    auto bounded=http.getToFile(file_url,"test file limit",sink,3);
+    assert(bounded.network_error && bounded.body.empty());
+    std::fclose(sink);
+    file_server.join();
 
     std::cout << "HTTP client cancellation tests passed elapsed_ms="
               << elapsed.count() << '\n';

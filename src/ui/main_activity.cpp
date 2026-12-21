@@ -12,6 +12,7 @@
 #include "grid_navigation.h"
 #include "qr_code_view.h"
 #include "../diagnostics.h"
+#include "../app/runtime_context.h"
 #include "../platform/network_worker.h"
 #include <utility>
 #include <vector>
@@ -1687,40 +1688,95 @@ void MainActivity::checkForUpdate(bool automatic) {
     update_check_running_=true;
     if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/checking"));
     auto alive=alive_;
-    if (!lunar::platform::startNetworkWorker("release-check",[this,alive,automatic] {
+    const auto target=app::runningNroPath();
+    if (!lunar::platform::startNetworkWorker("release-check",[this,alive,automatic,target] {
         auto cancel=[alive]{return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
         api::HttpClient client;
-        auto get=[&](const std::string& url,size_t limit) {
-            auto reply=client.getSensitive(url,"LunarNX release",{{"User-Agent","LunarNX"}},cancel,limit);
+        auto get=[&](const std::string& url,const char* label,size_t limit) {
+            auto reply=client.getSensitive(url,label,{{"User-Agent","LunarNX"}},cancel,limit);
+            lunar::persistentEventLog("updater","%s http=%d network_error=%d bytes=%zu",
+                label,reply.status_code,reply.network_error,reply.body.size());
             if (reply.network_error || reply.status_code!=200) return std::string{};
             return std::move(reply.body);
         };
-        auto json=get("https://api.github.com/repos/gavin02031/LunarNX/releases/latest",256*1024);
         std::string tag;
-        auto* root=cJSON_Parse(json.c_str());
-        auto* value=cJSON_GetObjectItemCaseSensitive(root,"tag_name");
-        if (cJSON_IsString(value) && value->valuestring &&
-            cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"prerelease")) &&
-            cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"draft"))) tag=value->valuestring;
-        cJSON_Delete(root);
-        const bool valid=stableReleaseTag(tag);
-        const bool newer=valid && dashboardVersionNewer(tag,LUNARNX_VERSION);
-        bool installed=false;
-        if (newer && !cancel()) {
-            brls::sync([alive]{if(alive->load()) brls::Application::notify(brls::getStr("lunarnx/dashboard/downloading"));});
-            const auto base="https://github.com/gavin02031/LunarNX/releases/download/"+tag+"/";
-            auto sums=get(base+"SHA256SUMS",4096);
-            if (!sums.empty() && !cancel()) {
-                auto bytes=get(base+"LunarNX.nro",40*1024*1024);
-                if (!cancel()) installed=installRelease("sdmc:/switch/LunarNX/LunarNX.nro",bytes,sums);
+        bool valid=false, newer=false, installed=false, deferred=false;
+        const char* failure="lunarnx/dashboard/update_download_failed";
+        try {
+            auto json=get("https://api.github.com/repos/gavin02031/LunarNX/releases/latest","release metadata",256*1024);
+            auto* root=cJSON_Parse(json.c_str());
+            auto* value=cJSON_GetObjectItemCaseSensitive(root,"tag_name");
+            if (cJSON_IsString(value) && value->valuestring &&
+                cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"prerelease")) &&
+                cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"draft"))) tag=value->valuestring;
+            cJSON_Delete(root);
+            valid=stableReleaseTag(tag);
+            newer=valid && dashboardVersionNewer(tag,LUNARNX_VERSION);
+            if (newer && !cancel()) {
+                brls::sync([alive]{if(alive->load()) brls::Application::notify(brls::getStr("lunarnx/dashboard/downloading"));});
+                const auto base="https://github.com/gavin02031/LunarNX/releases/download/"+tag+"/";
+                // All updater workers share this guard, even if the dashboard is rebuilt.
+                std::lock_guard<std::mutex> update_guard(releaseInstallMutex());
+                auto& pending=pendingRelease();
+                if (!pending.path.empty()) {
+                    deferred=true;
+                } else if (!std::ifstream(target,std::ios::binary)) {
+                    failure="lunarnx/dashboard/update_path_failed";
+                    lunar::persistentEventLog("updater","running NRO not readable errno=%d",errno);
+                } else if (!cancel()) {
+                    auto sums=get(base+"SHA256SUMS","release checksums",4096);
+                    auto expected=releaseExpectedDigest(sums);
+                    if (expected.empty()) {
+                        failure=sums.empty() ? "lunarnx/dashboard/update_download_failed" : "lunarnx/dashboard/update_verify_failed";
+                    } else if (!cancel()) {
+                        const auto stage=target+".new";
+                        std::unique_ptr<FILE,decltype(&std::fclose)> file(std::fopen(stage.c_str(),"wb"),&std::fclose);
+                        if (!file) {
+                            failure="lunarnx/dashboard/update_storage_failed";
+                            lunar::persistentEventLog("updater","open staging file failed errno=%d",errno);
+                        } else {
+                            auto reply=client.getToFile(base+"LunarNX.nro","release binary",file.get(),kMaxReleaseBytes,cancel);
+                            const bool write_ok=std::ferror(file.get())==0;
+                            const bool close_ok=std::fclose(file.release())==0;
+                            lunar::persistentEventLog("updater","binary http=%d network_error=%d write_ok=%d close_ok=%d",
+                                reply.status_code,reply.network_error,write_ok,close_ok);
+                            if (!write_ok || !close_ok) failure="lunarnx/dashboard/update_storage_failed";
+                            else if (reply.network_error || reply.status_code!=200 || cancel())
+                                failure="lunarnx/dashboard/update_download_failed";
+                            else if (!verifyStagedRelease(stage,expected))
+                                failure="lunarnx/dashboard/update_verify_failed";
+                            else if (!cancel()) {
+                                const auto result=replaceStagedRelease(target);
+                                lunar::persistentEventLog("updater","replace result=%d errno=%d",static_cast<int>(result),errno);
+                                if (result==ReleaseReplace::Installed) installed=true;
+                                else if (result==ReleaseReplace::RetryOnExit) {
+                                    pending={target,expected};
+                                    deferred=true;
+                                } else failure="lunarnx/dashboard/update_storage_failed";
+                                // On rollback failure retain both recoverable files.
+                                if (result==ReleaseReplace::RollbackFailed)
+                                    failure="lunarnx/dashboard/update_recovery_failed";
+                            }
+                            if (!installed && !deferred &&
+                                std::string(failure)!="lunarnx/dashboard/update_recovery_failed")
+                                std::remove(stage.c_str());
+                        }
+                    }
+                }
             }
+        } catch (...) {
+            lunar::persistentEventLog("updater","unexpected update exception");
+            failure="lunarnx/dashboard/update_storage_failed";
         }
-        brls::sync([this,alive,automatic,tag,valid,newer,installed] {
+        lunar::persistentEventLog("updater","check complete valid=%d newer=%d installed=%d deferred=%d status=%s",
+            valid,newer,installed,deferred,failure);
+        brls::sync([this,alive,automatic,tag,valid,newer,installed,deferred,failure] {
             if (!alive->load()) return;
             update_check_running_=false;
-            update_installed_=installed;
+            update_installed_=installed || deferred;
             if (installed) brls::Application::notify(brls::getStr("lunarnx/dashboard/restart"));
-            else if (newer) brls::Application::notify(brls::getStr("lunarnx/dashboard/install_failed"));
+            else if (deferred) brls::Application::notify(brls::getStr("lunarnx/dashboard/update_on_exit"));
+            else if (newer) brls::Application::notify(brls::getStr(failure));
             else if (!automatic) brls::Application::notify(valid ?
                 brls::getStr("lunarnx/dashboard/update_current",tag) : brls::getStr("lunarnx/dashboard/unavailable"));
         });

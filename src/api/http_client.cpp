@@ -275,10 +275,21 @@ HttpResponse HttpClient::getSensitive(
     return getImpl(url, diagnostic_url, headers, std::move(cancel), max_bytes);
 }
 
+HttpResponse HttpClient::getToFile(const std::string& url, const std::string& diagnostic_url,
+                                   FILE* output, size_t max_bytes, CancelCallback cancel) {
+    if (!output || !max_bytes) {
+        HttpResponse response;
+        response.network_error = true;
+        response.error_message = "invalid file sink";
+        return response;
+    }
+    return getImpl(url, diagnostic_url, {}, std::move(cancel), max_bytes, output);
+}
+
 HttpResponse HttpClient::getImpl(const std::string& url,
                                   const std::string& diagnostic_url,
                                   const std::map<std::string, std::string>& headers,
-                                  CancelCallback cancel, size_t max_bytes) {
+                                  CancelCallback cancel, size_t max_bytes, FILE* output) {
     std::unique_lock<std::timed_mutex> lock(mutex_, std::defer_lock);
     if (!lockUnlessCancelled(lock, cancel)) {
         return cancelledResponse("GET", diagnostic_url);
@@ -307,12 +318,29 @@ HttpResponse HttpClient::getImpl(const std::string& url,
 
     if (url != diagnostic_url) curl_easy_setopt(curl, CURLOPT_VERBOSE, 0L);
     if (url.rfind("https://github.com/gavin02031/LunarNX/releases/download/",0)==0)
-        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
+        curl_easy_setopt(curl, CURLOPT_TIMEOUT, 300L);
     struct BoundedBody {
         std::string& body;
         size_t limit;
     } sink{body_buf_, max_bytes};
-    if (max_bytes) {
+    struct BoundedFile {
+        FILE* output;
+        size_t limit;
+        size_t written = 0;
+    } file_sink{output, max_bytes};
+    if (output) {
+        curl_easy_setopt(curl, CURLOPT_WRITEDATA, &file_sink);
+        curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
+        auto write_file = +[](char* data, size_t size, size_t count, void* context) -> size_t {
+            auto& target = *static_cast<BoundedFile*>(context);
+            if (size && count > (target.limit - target.written) / size) return 0;
+            const size_t n = size * count;
+            const size_t written = std::fwrite(data, 1, n, target.output);
+            target.written += written;
+            return written;
+        };
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file);
+    } else if (max_bytes) {
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &sink);
         auto write_bounded = +[](char* data, size_t size, size_t count, void* context) -> size_t {
             auto& target = *static_cast<BoundedBody*>(context);

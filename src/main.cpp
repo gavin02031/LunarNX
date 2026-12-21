@@ -10,6 +10,9 @@
 #include "ui/poster_loader.h"
 #include "ui/i18n.h"
 #include "ui/ui_style.h"
+#include "ui/release_install.h"
+
+extern "C" void lunarnxReleaseRomfs(void);
 
 namespace {
 
@@ -109,6 +112,17 @@ int main(int argc, char* argv[]) {
     lunar::persistentEventLog("main", "mainLoop begin");
     while (brls::Application::mainLoop()) {}
     lunar::persistentEventLog("main", "mainLoop end");
+    lunar::platform::shutdownNetworkWorkers();
+    const auto& pending=lunar::ui::pendingRelease();
+    if (!pending.path.empty()) {
+        lunarnxReleaseRomfs();
+        if (lunar::ui::verifyStagedRelease(pending.path+".new",pending.digest)) {
+            const auto result=lunar::ui::replaceStagedRelease(pending.path);
+            lunar::persistentEventLog("updater","exit replacement result=%d errno=%d",static_cast<int>(result),errno);
+        } else {
+            lunar::persistentEventLog("updater","exit replacement skipped: staged verification failed");
+        }
+    }
 
     return EXIT_SUCCESS;
 }

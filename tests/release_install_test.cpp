@@ -10,6 +10,9 @@ int main() {
     std::string nro(65537,'x');
     nro.replace(16,4,"NRO0");
     auto sums=nroDigest(nro)+"  LunarNX.nro\n";
+    assert(releaseExpectedDigest("ignored  LunarNX.zip\n"+sums)==nroDigest(nro));
+    assert(releaseExpectedDigest(nroDigest(nro)+" *LunarNX.nro\r\n")==nroDigest(nro));
+    assert(releaseExpectedDigest(sums+sums).empty());
     auto dir=std::filesystem::temp_directory_path()/("lnx-update-"+std::to_string(getpid()));
     assert(std::filesystem::create_directory(dir));
     const auto path=(dir/"LunarNX.nro").string();
@@ -22,6 +25,20 @@ int main() {
     std::string previous;
     std::ifstream(path+".bak")>>previous;
     assert(previous=="previous" && std::filesystem::file_size(path)==nro.size());
+    const auto stage=path+".new";
+    std::ofstream(stage,std::ios::binary).write(nro.data(),nro.size());
+    assert(verifyStagedRelease(stage,nroDigest(nro)));
+    assert(!verifyStagedRelease(stage,nroDigest(nro+"x")));
+    assert(!verifyStagedRelease(stage,""));
+    // A blocked backup should leave the current NRO and verified stage intact.
+    std::filesystem::remove(path+".bak");
+    std::filesystem::create_directory(path+".bak");
+    std::ofstream(path+".bak/keep")<<"backup";
+    assert(replaceStagedRelease(path)==ReleaseReplace::RetryOnExit);
+    assert(std::filesystem::exists(path) && std::filesystem::exists(stage));
+    std::filesystem::remove_all(path+".bak");
+    assert(replaceStagedRelease(path)==ReleaseReplace::Installed);
+    assert(std::filesystem::exists(path+".bak") && !std::filesystem::exists(stage));
     std::filesystem::remove_all(dir);
     std::cout<<"Updater tests passed\n";
 }

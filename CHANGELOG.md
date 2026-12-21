@@ -2,6 +2,12 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.8 (2026-12-21)
+
+- Stream updater downloads directly to the SD card with bounded memory and verify the staged executable before replacing it.
+- Respect the running NRO path, retain the previous executable, and retry a locked-file replacement after normal shutdown.
+- Report distinct connection, checksum, installation-path and SD-card errors and persist sanitized updater diagnostics.
+
 ## 0.8.7 (2026-12-21)
 
 - Refresh the in-game Guide with a wider themed panel, prominent Resume action, grouped game and stream controls, and correctly aligned icons.

@@ -156,6 +156,16 @@ void userAppInit()
     switchEarlyLog("userAppInit done");
 }
 
+// Also used by main after the UI and all workers have stopped, if the
+// updater needs to release the running NRO's RomFS handle before replacing it.
+void lunarnxReleaseRomfs(void)
+{
+    if (romfs_initialized) {
+        romfsExit();
+        romfs_initialized = false;
+    }
+}
+
 void userAppExit()
 {
     printf("userAppExit\n");
@@ -177,8 +187,7 @@ void userAppExit()
         inssExit();
     if (hidsys_initialized)
         hidsysExit();
-    if (romfs_initialized)
-        romfsExit();
+    lunarnxReleaseRomfs();
 
     if (nxlink_sock != -1)
         close(nxlink_sock);

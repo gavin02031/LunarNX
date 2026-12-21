@@ -4,6 +4,7 @@
 #include <map>
 #include <functional>
 #include <mutex>
+#include <cstdio>
 
 namespace lunar::api {
 
@@ -27,6 +28,9 @@ public:
     HttpResponse getSensitive(const std::string& url, const std::string& diagnostic_url,
                               const std::map<std::string, std::string>& headers = {},
                               CancelCallback cancel = {}, size_t max_bytes = 0);
+    // Bounded streaming GET into a caller-owned file (no payload retained in RAM).
+    HttpResponse getToFile(const std::string& url, const std::string& diagnostic_url,
+                           FILE* output, size_t max_bytes, CancelCallback cancel = {});
     HttpResponse post(const std::string& url, const std::string& body,
                       const std::map<std::string, std::string>& headers = {},
                       CancelCallback cancel = {});
@@ -48,7 +52,7 @@ private:
 
     HttpResponse getImpl(const std::string& url, const std::string& diagnostic_url,
                          const std::map<std::string, std::string>& headers,
-                         CancelCallback cancel, size_t max_bytes = 0);
+                         CancelCallback cancel, size_t max_bytes = 0, FILE* output = nullptr);
 };
 
 } // namespace lunar::api

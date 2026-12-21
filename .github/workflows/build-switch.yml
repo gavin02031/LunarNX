@@ -68,6 +68,8 @@ jobs:
           make -f Makefile.desktop http_client_cancel_tests
           make -f Makefile.desktop auth_refresh_cancel_tests
           make -f Makefile.desktop network_worker_shutdown_tests
+          g++ -std=c++17 tests/release_install_test.cpp -lcrypto -o /tmp/release-install-test
+          /tmp/release-install-test
 
   build-switch:
     runs-on: ubuntu-latest
