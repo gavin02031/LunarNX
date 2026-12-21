@@ -1,10 +1,19 @@
 #include "../src/ui/release_install.h"
+#include "../src/ui/release_update_state.h"
 #include <cassert>
 #include <filesystem>
 #include <iostream>
 #include <unistd.h>
 using namespace lunar::ui;
 int main() {
+    assert(updateBusy(UpdatePhase::Checking) && updateBusy(UpdatePhase::Applying));
+    assert(!updateBusy(UpdatePhase::Ready) && !updateCanRestart(UpdatePhase::Failed));
+    assert(updateCanRestart(UpdatePhase::Ready) && updateCanRestart(UpdatePhase::Deferred));
+    assert(!updateCanRestart(UpdatePhase::Verifying));
+    assert(updateDownloadPercent(50, 100)==50 && updateDownloadPercent(110,100)==100);
+    assert(updateDownloadPercent(12,0)==-1);
+    assert(releaseRestartPath().empty());
+
     assert(stableReleaseTag("v0.8.7") && !stableReleaseTag("v1.0.0-beta") && !stableReleaseTag("v0.9.1/.."));
     assert(nroDigest("abc")=="ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad");
     std::string nro(65537,'x');

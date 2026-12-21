@@ -143,6 +143,12 @@ inline bool installRelease(const std::string& path, const std::string& bytes, co
 // after the normal UI/network shutdown releases the NRO's RomFS file handle.
 struct PendingRelease { std::string path, digest; };
 inline std::mutex& releaseInstallMutex() { static auto* mutex=new std::mutex; return *mutex; }
+// The UI explicitly requests a relaunch; main performs it only after shutdown
+// and after any deferred replacement has succeeded.
+inline std::string& releaseRestartPath() {
+    static auto* path=new std::string;
+    return *path;
+}
 inline PendingRelease& pendingRelease() {
     static auto* pending=new PendingRelease;
     return *pending;

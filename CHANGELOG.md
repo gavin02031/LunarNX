@@ -2,6 +2,13 @@
 
 Notable LunarNX changes are recorded here by the automated release workflow.
 
+## 0.8.10 (2026-12-21)
+
+- Centralize stable updates under Settings → Software updates, with a persistent automatic-update toggle and installed version.
+- Show a full-screen update activity with real downloaded bytes and percentage, verification, installation, current-version and error states.
+- Offer Restart Now or Restart later after a verified update; request only an app relaunch through hbloader, after shutdown and successful deferred replacement when necessary.
+- Preserve bounded downloads, NRO verification, backup and rollback behavior. Avoid opening an automatic update screen over an active game.
+
 ## 0.8.9 (2026-12-21)
 
 - Add a profile overview with a controller-friendly recent cloud cover grid and an independent achievement tab.

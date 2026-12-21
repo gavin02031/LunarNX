@@ -141,7 +141,12 @@ int main() {
     const std::string file_url="http://127.0.0.1:"+std::to_string(ntohs(address.sin_port))+"/file";
     FILE* sink=std::tmpfile();
     assert(sink);
-    auto downloaded=http.getToFile(file_url,"test file",sink,6);
+    size_t written=0;
+    auto downloaded=http.getToFile(file_url,"test file",sink,6,{},[&](size_t n) {
+        assert(n >= written && n <= 6);
+        written=n;
+    });
+    assert(written==6);
     assert(!downloaded.network_error && downloaded.status_code==200 && downloaded.body.empty());
     assert(std::fflush(sink)==0);
     std::rewind(sink);

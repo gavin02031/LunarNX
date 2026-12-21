@@ -276,20 +276,20 @@ HttpResponse HttpClient::getSensitive(
 }
 
 HttpResponse HttpClient::getToFile(const std::string& url, const std::string& diagnostic_url,
-                                   FILE* output, size_t max_bytes, CancelCallback cancel) {
+                                   FILE* output, size_t max_bytes, CancelCallback cancel, FileProgress progress) {
     if (!output || !max_bytes) {
         HttpResponse response;
         response.network_error = true;
         response.error_message = "invalid file sink";
         return response;
     }
-    return getImpl(url, diagnostic_url, {}, std::move(cancel), max_bytes, output);
+    return getImpl(url, diagnostic_url, {}, std::move(cancel), max_bytes, output, std::move(progress));
 }
 
 HttpResponse HttpClient::getImpl(const std::string& url,
                                   const std::string& diagnostic_url,
                                   const std::map<std::string, std::string>& headers,
-                                  CancelCallback cancel, size_t max_bytes, FILE* output) {
+                                  CancelCallback cancel, size_t max_bytes, FILE* output, FileProgress progress) {
     std::unique_lock<std::timed_mutex> lock(mutex_, std::defer_lock);
     if (!lockUnlessCancelled(lock, cancel)) {
         return cancelledResponse("GET", diagnostic_url);
@@ -327,7 +327,8 @@ HttpResponse HttpClient::getImpl(const std::string& url,
         FILE* output;
         size_t limit;
         size_t written = 0;
-    } file_sink{output, max_bytes};
+        FileProgress* progress;
+    } file_sink{output, max_bytes, 0, &progress};
     if (output) {
         curl_easy_setopt(curl, CURLOPT_WRITEDATA, &file_sink);
         curl_easy_setopt(curl, CURLOPT_FAILONERROR, 1L);
@@ -337,6 +338,11 @@ HttpResponse HttpClient::getImpl(const std::string& url,
             const size_t n = size * count;
             const size_t written = std::fwrite(data, 1, n, target.output);
             target.written += written;
+            if (*target.progress) {
+                // Never unwind through libcurl's C callback.
+                try { (*target.progress)(target.written); }
+                catch (...) { return 0; }
+            }
             return written;
         };
         curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, write_file);

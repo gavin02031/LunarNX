@@ -5,6 +5,7 @@
 #include "poster_loader.h"
 #include "cloud_library_model.h"
 #include "dashboard_preferences.h"
+#include "release_update_state.h"
 #include <memory>
 #include <atomic>
 #include <string>
@@ -36,6 +37,11 @@ private:
     void togglePin(const api::CloudTitle& title);
     void openHomePreferences();
     void checkForUpdate(bool automatic = false);
+    void showUpdateScreen();
+    void openUpdateSettings();
+    void onPause() override { dashboard_active_ = false; }
+    bool dashboard_active_ = false;
+    std::shared_ptr<ReleaseUpdateState> update_state_;
     bool update_installed_ = false;
     bool update_check_running_ = false;
     void openGuide();

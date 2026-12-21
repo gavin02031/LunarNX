@@ -534,6 +534,132 @@ private:
     std::vector<DashboardEntry> entries_;
 };
 
+// A dedicated, controller-first updater. The worker reports through a UI-owned
+// state object, so leaving the dashboard cannot leave dangling view pointers.
+class ReleaseUpdateActivity final : public brls::Activity {
+public:
+    explicit ReleaseUpdateActivity(std::shared_ptr<ReleaseUpdateState> state) : state_(std::move(state)) {}
+    ~ReleaseUpdateActivity() { state_->changed = {}; }
+
+    brls::View* createContentView() override {
+        root_ = new brls::Box(brls::Axis::COLUMN);
+        root_->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
+        root_->setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
+        root_->setPadding(48, 88, 48, 88);
+        root_->setBackgroundColor(uiPalette().background);
+        root_->setHideHighlight(true);
+        root_->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
+            [this](brls::View*) { return updateBusy(state_->phase) ? true : brls::Application::popActivity(); });
+        root_->registerClickAction([](brls::View*) { return true; });
+        auto* kicker = makeMutedLabel(brls::getStr("lunarnx/dashboard/software_updates"), 20);
+        kicker->setTextColor(uiPalette().accent);
+        root_->addView(kicker);
+
+        title_ = makeMutedLabel("", 42);
+        title_->setTextColor(uiPalette().text); title_->setMarginTop(24); title_->setHeight(64);
+        root_->addView(title_);
+        version_ = makeMutedLabel("", 21);
+        version_->setHeight(40);
+        root_->addView(version_);
+        auto* space = new brls::Box(); space->setGrow(1); root_->addView(space);
+
+        auto* stages = stage_row_ = new brls::Box(brls::Axis::ROW);
+        stages->setHeight(106);
+        const char* keys[] = {"lunarnx/dashboard/update_stage_download", "lunarnx/dashboard/update_stage_verify", "lunarnx/dashboard/update_stage_apply"};
+        for (size_t i = 0; i < 3; ++i) {
+            auto* card = new brls::Box(brls::Axis::COLUMN);
+            card->setWidth(0); card->setGrow(1);
+            card->setPadding(14, 18, 14, 18); card->setMarginRight(i == 2 ? 0 : 12);
+            card->setCornerRadius(12); card->setBackgroundColor(uiPalette().surface_alt);
+            auto* label = makeMutedLabel(brls::getStr(keys[i]), 20);
+            label->setTextColor(uiPalette().text); label->setHeight(36);
+            card->addView(label);
+            stages_[i] = makeMutedLabel("", 18);
+            stages_[i]->setHeight(30); card->addView(stages_[i]);
+            stages->addView(card);
+        }
+        root_->addView(stages);
+
+        auto* track = track_ = new brls::Box(brls::Axis::COLUMN);
+        track->setWidth(1104); track->setHeight(12); track->setCornerRadius(6);
+        track->setMarginTop(20); track->setBackgroundColor(uiPalette().surface_alt);
+        track->setAlignItems(brls::AlignItems::FLEX_START);
+        fill_ = new brls::Box(); fill_->setHeight(12); fill_->setCornerRadius(6);
+        fill_->setBackgroundColor(uiPalette().accent);
+        track->addView(fill_); root_->addView(track);
+        detail_ = makeMutedLabel("", 20);
+        detail_->setIsWrapping(true); detail_->setHeight(64); detail_->setMarginTop(16);
+        root_->addView(detail_);
+
+        auto* controls = new brls::Box(brls::Axis::ROW); controls->setHeight(60);
+        restart_ = makeSidebarButton(brls::getStr("lunarnx/dashboard/update_restart_now"), true, UiIcon::Resume);
+        restart_->setWidth(280); restart_->setHeight(54); restart_->setMarginRight(14);
+        restart_->registerClickAction([this](brls::View*) {
+            if (!updateCanRestart(state_->phase)) return true;
+            releaseRestartPath() = app::runningNroPath();
+            brls::Application::quit();
+            return true;
+        });
+        controls->addView(restart_);
+        back_ = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::Home);
+        back_->setWidth(230); back_->setHeight(54);
+        back_->registerClickAction([this](brls::View*) { return updateBusy(state_->phase) ? true : brls::Application::popActivity(); });
+        controls->addView(back_); root_->addView(controls);
+        state_->changed = [this] { refresh(true); };
+        refresh(false);
+        return root_;
+    }
+private:
+    void refresh(bool focus) {
+        auto phase = state_->phase;
+        const bool busy = updateBusy(phase), ready = updateCanRestart(phase);
+        const char* key = "lunarnx/dashboard/checking";
+        if (phase == UpdatePhase::Downloading) key = "lunarnx/dashboard/update_stage_download";
+        else if (phase == UpdatePhase::Verifying) key = "lunarnx/dashboard/update_stage_verify";
+        else if (phase == UpdatePhase::Applying) key = "lunarnx/dashboard/update_stage_apply";
+        else if (ready) key = "lunarnx/dashboard/update_ready";
+        else if (phase == UpdatePhase::Current) key = "lunarnx/dashboard/update_up_to_date";
+        else if (phase == UpdatePhase::Failed) key = "lunarnx/dashboard/update_failed_title";
+        title_->setText(brls::getStr(key));
+        version_->setText(std::string("LunarNX v") + LUNARNX_VERSION +
+            (state_->tag.empty() ? "" : "  →  " + state_->tag));
+        int step = phase == UpdatePhase::Downloading ? 0 : phase == UpdatePhase::Verifying ? 1 :
+            phase == UpdatePhase::Applying ? 2 : ready ? (phase == UpdatePhase::Deferred ? 2 : 3) : -1;
+        // The measured download fraction fills the first segment. Verification
+        // and installation only advance when their real checks complete.
+        const bool show_stages = step >= 0;
+        stage_row_->setVisibility(show_stages ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        track_->setVisibility(show_stages ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        const int download = updateDownloadPercent(state_->bytes, state_->total);
+        float progress = step < 0 ? 0 : step == 0 ? std::max(0, download) / 300.0f : step / 3.0f;
+        fill_->setWidth(std::max(0.0f, 1104 * progress));
+        for (int i = 0; i < 3; ++i) {
+            auto status = i < step ? "lunarnx/dashboard/update_done" :
+                i == step ? "lunarnx/dashboard/update_working" : "lunarnx/dashboard/update_waiting";
+            if (i == 2 && phase == UpdatePhase::Deferred) status = "lunarnx/dashboard/update_pending_restart";
+            stages_[i]->setText(i == 0 && step == 0 && download >= 0 ? std::to_string(download) + "%" : brls::getStr(status));
+            stages_[i]->setTextColor(i <= step ? uiPalette().accent : uiPalette().text);
+        }
+        if (phase == UpdatePhase::Downloading) {
+            const auto mib = [](size_t n) { return std::to_string(n / (1024 * 1024)) + "." + std::to_string((n % (1024 * 1024)) * 10 / (1024 * 1024)) + " MiB"; };
+            detail_->setText(mib(state_->bytes) + (state_->total ? " / " + mib(state_->total) : "") + "  ·  " + brls::getStr("lunarnx/dashboard/update_keep_open"));
+        } else detail_->setText(state_->detail.empty()
+            ? brls::getStr("lunarnx/dashboard/update_keep_open") : brls::getStr(state_->detail));
+        const bool became_terminal = was_busy_ && !busy;
+        root_->setFocusable(busy);
+        restart_->setVisibility(ready ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+        back_->setVisibility(busy ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
+        back_->setText(brls::getStr(ready ? "lunarnx/dashboard/update_later" : "lunarnx/common/back"));
+        was_busy_ = busy;
+        if (focus && became_terminal) brls::Application::giveFocus(ready ? restart_ : back_);
+    }
+    std::shared_ptr<ReleaseUpdateState> state_;
+    brls::Box *root_ = nullptr, *fill_ = nullptr, *stage_row_ = nullptr, *track_ = nullptr;
+    brls::Label *title_ = nullptr, *version_ = nullptr, *detail_ = nullptr, *stages_[3]{};
+    brls::Button *restart_ = nullptr, *back_ = nullptr;
+    bool was_busy_ = true;
+};
+
 // Catalog details use a distinct page; normal game cards still launch directly.
 class GameDetailsActivity final : public brls::Activity {
 public:
@@ -1767,21 +1893,39 @@ void MainActivity::openHomePreferences() {
     entries.push_back({brls::getStr("lunarnx/dashboard/tide"),UiIcon::Home,[this]{if(saveAppearance(accentIndex(),kTideWallpaper))showHome();}});
     entries.push_back({brls::getStr("lunarnx/dashboard/clear_pins"),UiIcon::Home,[this]{auto next=dashboard_prefs_;next.pins.clear();if(persistDashboard(next))showHome();}});
     entries.push_back({brls::getStr("lunarnx/dashboard/clear_history"),UiIcon::Recent,[this]{auto next=dashboard_prefs_;next.recent.clear();if(persistDashboard(next)){session_recents_.clear();showHome();}}});
-    entries.push_back({brls::getStr("lunarnx/dashboard/update_check"),UiIcon::Info,[this]{checkForUpdate();}});
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/home_preferences"),"",std::move(entries)));
+}
+
+void MainActivity::showUpdateScreen() {
+    if (update_state_ && !update_state_->changed)
+        brls::Application::pushActivity(new ReleaseUpdateActivity(update_state_));
 }
 
 void MainActivity::checkForUpdate(bool automatic) {
     if (update_installed_ || update_check_running_) {
-        if (!automatic) brls::Application::notify(brls::getStr(update_installed_ ?
-            "lunarnx/dashboard/restart" : "lunarnx/dashboard/checking"));
+        if (!automatic) showUpdateScreen();
         return;
     }
     update_check_running_=true;
-    if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/checking"));
+    update_state_ = std::make_shared<ReleaseUpdateState>();
+    if (!automatic) showUpdateScreen();
     auto alive=alive_;
+    auto state=update_state_;
     const auto target=app::runningNroPath();
-    if (!lunar::platform::startNetworkWorker("release-check",[this,alive,automatic,target] {
+    if (!lunar::platform::startNetworkWorker("release-check",[this,alive,automatic,target,state] {
+        auto report = [this,alive,automatic,state](UpdatePhase phase, std::string tag, size_t bytes=0, size_t total=0) {
+            brls::sync([this,alive,automatic,state,phase,tag=std::move(tag),bytes,total] {
+                if (!alive->load()) return;
+                state->phase=phase; state->tag=tag;
+                if (phase == UpdatePhase::Downloading) { state->bytes=bytes; state->total=total; }
+                if (state->changed) state->changed();
+                else if (automatic && phase == UpdatePhase::Downloading && bytes == 0) {
+                    // Never interrupt playback or another activity with an automatic update screen.
+                    if (dashboard_active_ && !connecting_->load()) showUpdateScreen();
+                    else brls::Application::notify(brls::getStr("lunarnx/dashboard/downloading"));
+                }
+            });
+        };
         auto cancel=[alive]{return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
         api::HttpClient client;
         auto get=[&](const std::string& url,const char* label,size_t limit) {
@@ -1792,6 +1936,7 @@ void MainActivity::checkForUpdate(bool automatic) {
             return std::move(reply.body);
         };
         std::string tag;
+        size_t expected_bytes = 0;
         bool valid=false, newer=false, installed=false, deferred=false;
         const char* failure="lunarnx/dashboard/update_download_failed";
         try {
@@ -1801,11 +1946,20 @@ void MainActivity::checkForUpdate(bool automatic) {
             if (cJSON_IsString(value) && value->valuestring &&
                 cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"prerelease")) &&
                 cJSON_IsFalse(cJSON_GetObjectItemCaseSensitive(root,"draft"))) tag=value->valuestring;
+            const cJSON* asset;
+            cJSON_ArrayForEach(asset,cJSON_GetObjectItemCaseSensitive(root,"assets")) {
+                const auto* name=cJSON_GetObjectItemCaseSensitive(asset,"name");
+                const auto* size=cJSON_GetObjectItemCaseSensitive(asset,"size");
+                if (cJSON_IsString(name) && std::string(name->valuestring)=="LunarNX.nro" &&
+                    cJSON_IsNumber(size) && size->valuedouble>0 && size->valuedouble<=kMaxReleaseBytes)
+                    expected_bytes=static_cast<size_t>(size->valuedouble);
+            }
             cJSON_Delete(root);
             valid=stableReleaseTag(tag);
+            if (!valid) tag.clear();
             newer=valid && dashboardVersionNewer(tag,LUNARNX_VERSION);
             if (newer && !cancel()) {
-                brls::sync([alive]{if(alive->load()) brls::Application::notify(brls::getStr("lunarnx/dashboard/downloading"));});
+                report(UpdatePhase::Downloading,tag,0,expected_bytes);
                 const auto base="https://github.com/gavin02031/LunarNX/releases/download/"+tag+"/";
                 // All updater workers share this guard, even if the dashboard is rebuilt.
                 std::lock_guard<std::mutex> update_guard(releaseInstallMutex());
@@ -1827,7 +1981,14 @@ void MainActivity::checkForUpdate(bool automatic) {
                             failure="lunarnx/dashboard/update_storage_failed";
                             lunar::persistentEventLog("updater","open staging file failed errno=%d",errno);
                         } else {
-                            auto reply=client.getToFile(base+"LunarNX.nro","release binary",file.get(),kMaxReleaseBytes,cancel);
+                            auto last=std::chrono::steady_clock::time_point{};
+                            auto reply=client.getToFile(base+"LunarNX.nro","release binary",file.get(),kMaxReleaseBytes,cancel,
+                                [&](size_t bytes) {
+                                    const auto now=std::chrono::steady_clock::now();
+                                    if (now-last>=std::chrono::milliseconds(150) || (expected_bytes && bytes==expected_bytes)) {
+                                        last=now; report(UpdatePhase::Downloading,tag,bytes,expected_bytes);
+                                    }
+                                });
                             const bool write_ok=std::ferror(file.get())==0;
                             const bool close_ok=std::fclose(file.release())==0;
                             lunar::persistentEventLog("updater","binary http=%d network_error=%d write_ok=%d close_ok=%d",
@@ -1835,19 +1996,22 @@ void MainActivity::checkForUpdate(bool automatic) {
                             if (!write_ok || !close_ok) failure="lunarnx/dashboard/update_storage_failed";
                             else if (reply.network_error || reply.status_code!=200 || cancel())
                                 failure="lunarnx/dashboard/update_download_failed";
-                            else if (!verifyStagedRelease(stage,expected))
-                                failure="lunarnx/dashboard/update_verify_failed";
-                            else if (!cancel()) {
-                                const auto result=replaceStagedRelease(target);
-                                lunar::persistentEventLog("updater","replace result=%d errno=%d",static_cast<int>(result),errno);
-                                if (result==ReleaseReplace::Installed) installed=true;
-                                else if (result==ReleaseReplace::RetryOnExit) {
-                                    pending={target,expected};
-                                    deferred=true;
-                                } else failure="lunarnx/dashboard/update_storage_failed";
-                                // On rollback failure retain both recoverable files.
-                                if (result==ReleaseReplace::RollbackFailed)
-                                    failure="lunarnx/dashboard/update_recovery_failed";
+                            else {
+                                report(UpdatePhase::Verifying,tag);
+                                if (!verifyStagedRelease(stage,expected)) failure="lunarnx/dashboard/update_verify_failed";
+                                else if (!cancel()) {
+                                    report(UpdatePhase::Applying,tag);
+                                    const auto result=replaceStagedRelease(target);
+                                    lunar::persistentEventLog("updater","replace result=%d errno=%d",static_cast<int>(result),errno);
+                                    if (result==ReleaseReplace::Installed) installed=true;
+                                    else if (result==ReleaseReplace::RetryOnExit) {
+                                        pending={target,expected};
+                                        deferred=true;
+                                    } else failure="lunarnx/dashboard/update_storage_failed";
+                                    // On rollback failure retain both recoverable files.
+                                    if (result==ReleaseReplace::RollbackFailed)
+                                        failure="lunarnx/dashboard/update_recovery_failed";
+                                }
                             }
                             if (!installed && !deferred &&
                                 std::string(failure)!="lunarnx/dashboard/update_recovery_failed")
@@ -1862,10 +2026,16 @@ void MainActivity::checkForUpdate(bool automatic) {
         }
         lunar::persistentEventLog("updater","check complete valid=%d newer=%d installed=%d deferred=%d status=%s",
             valid,newer,installed,deferred,failure);
-        brls::sync([this,alive,automatic,tag,valid,newer,installed,deferred,failure] {
+        brls::sync([this,alive,automatic,state,tag,valid,newer,installed,deferred,failure] {
             if (!alive->load()) return;
             update_check_running_=false;
             update_installed_=installed || deferred;
+            state->tag=tag;
+            state->phase=installed ? UpdatePhase::Ready : deferred ? UpdatePhase::Deferred :
+                valid && !newer ? UpdatePhase::Current : UpdatePhase::Failed;
+            state->detail=installed ? "lunarnx/dashboard/update_restart_help" : deferred ? "lunarnx/dashboard/update_deferred_help" :
+                valid && !newer ? "lunarnx/dashboard/update_current_help" : failure;
+            if (state->changed) { state->changed(); return; }
             if (installed) brls::Application::notify(brls::getStr("lunarnx/dashboard/restart"));
             else if (deferred) brls::Application::notify(brls::getStr("lunarnx/dashboard/update_on_exit"));
             else if (newer) brls::Application::notify(brls::getStr(failure));
@@ -1874,7 +2044,10 @@ void MainActivity::checkForUpdate(bool automatic) {
         });
     })) {
         update_check_running_=false;
-        if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/unavailable"));
+        state->phase=UpdatePhase::Failed;
+        state->detail="lunarnx/dashboard/unavailable";
+        if (state->changed) state->changed();
+        else if (!automatic) brls::Application::notify(brls::getStr("lunarnx/dashboard/unavailable"));
     }
 }
 
@@ -2500,6 +2673,7 @@ void MainActivity::refreshGamerpic() {
 }
 
 void MainActivity::onResume() {
+    dashboard_active_=true;
     installStateCallback();
     refreshGamerpic();
     if (recent_dirty_ && !connecting_->load() && ctrl_->getState() != app::StreamState::Streaming &&
@@ -2526,17 +2700,26 @@ void MainActivity::openDashboardSettings() {
     std::vector<DashboardEntry> options{
         {brls::getStr("lunarnx/dashboard/stream"), UiIcon::Controller, [this]{openStreamSettings();}},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Home, [this]{openAppearance();}},
-        {brls::getStr("lunarnx/dashboard/update_check"), UiIcon::Info, [this]{checkForUpdate();}},
-        {brls::getStr(dashboard_prefs_.auto_update ? "lunarnx/dashboard/auto_on" : "lunarnx/dashboard/auto_off"),
-         UiIcon::Settings, [this]{
-            auto next=dashboard_prefs_;
-            next.auto_update=!next.auto_update;
-            if (persistDashboard(next) && next.auto_update) checkForUpdate();
-            openDashboardSettings();
-         }}
+        {brls::getStr("lunarnx/dashboard/software_updates"), UiIcon::Info, [this]{openUpdateSettings();}}
     };
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/common/settings"),
         std::string("LunarNX ")+LUNARNX_VERSION,std::move(options)));
+}
+
+void MainActivity::openUpdateSettings() {
+    std::vector<DashboardEntry> options{
+        {brls::getStr(update_installed_ ? "lunarnx/dashboard/update_restart_now" :
+            update_check_running_ ? "lunarnx/dashboard/update_view_progress" : "lunarnx/dashboard/update_check"),
+            UiIcon::Info,[this]{checkForUpdate();}},
+        {brls::getStr(dashboard_prefs_.auto_update ? "lunarnx/dashboard/auto_on" : "lunarnx/dashboard/auto_off"),
+            UiIcon::Settings,[this] {
+                auto next=dashboard_prefs_; next.auto_update=!next.auto_update;
+                persistDashboard(next);
+                openUpdateSettings();
+            }}
+    };
+    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/software_updates"),
+        std::string("LunarNX v")+LUNARNX_VERSION,std::move(options)));
 }
 
 void MainActivity::openStreamSettings() {

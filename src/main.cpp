@@ -114,16 +114,24 @@ int main(int argc, char* argv[]) {
     lunar::persistentEventLog("main", "mainLoop end");
     lunar::platform::shutdownNetworkWorkers();
     const auto& pending=lunar::ui::pendingRelease();
+    bool replacement_ok = pending.path.empty();
     if (!pending.path.empty()) {
         lunarnxReleaseRomfs();
         if (lunar::ui::verifyStagedRelease(pending.path+".new",pending.digest)) {
             const auto result=lunar::ui::replaceStagedRelease(pending.path);
+            replacement_ok = result == lunar::ui::ReleaseReplace::Installed;
             lunar::persistentEventLog("updater","exit replacement result=%d errno=%d",static_cast<int>(result),errno);
         } else {
             lunar::persistentEventLog("updater","exit replacement skipped: staged verification failed");
         }
     }
 
+    const auto& restart=lunar::ui::releaseRestartPath();
+    if (replacement_ok && !restart.empty()) {
+        // Same supported hbloader handoff as the developer updater. No system reboot.
+        envSetNextLoad(restart.c_str(), restart.c_str());
+        lunar::persistentEventLog("updater","requested NRO relaunch");
+    }
     return EXIT_SUCCESS;
 }
 #else
