@@ -53,9 +53,6 @@ private:
     brls::Button* cloud_all_tab_ = nullptr;
     brls::Button* cloud_recent_tab_ = nullptr;
     brls::Button* cloud_new_tab_ = nullptr;
-    brls::Button* favorites_tab_ = nullptr;
-    std::set<std::string> favorites_;
-    void toggleFavorite(const api::CloudTitle& title);
     brls::Button* apps_tab_ = nullptr;
     brls::Button* density_tab_ = nullptr;
     bool large_covers_ = false;

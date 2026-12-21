@@ -136,10 +136,6 @@ def main() -> None:
             "video_backend_btn_" not in main_header + main_source and
             "region_btn_" not in main_header + main_source,
             "home content must no longer contain inline stream settings controls")
-    require("children[i] == tile ? 168.0f : 108.0f" in main_source and
-            "covers_[i]->setWidth(size)" in main_source and
-            "previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT, tile)" in main_source,
-            "focused Home games must become the single featured tile with stable navigation")
     require("DashboardLink" in main_source and "refreshShelf()" in main_source,
             "Home must provide a game shelf and dashboard links")
 

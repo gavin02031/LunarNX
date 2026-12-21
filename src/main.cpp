@@ -55,7 +55,7 @@ bool hasFullApplicationResources(AppletType type) {
 
 int main(int argc, char* argv[]) {
     if (argc > 0) lunar::app::setRunningNroPath(argv[0]);
-    lunar::diagnosticLog("main", "begin argc=%d version=%s", argc, LUNARNX_VERSION);
+    lunar::persistentEventLog("main", "begin argc=%d version=%s", argc, LUNARNX_VERSION);
 
 
     // Keep the Switch startup path aligned with Moonlight-Switch.
@@ -68,15 +68,15 @@ int main(int argc, char* argv[]) {
     brls::Logger::setLogLevel(brls::LogLevel::LOG_DEBUG);
 
     lunar::ui::configureAppLocale();
-    lunar::diagnosticLog("main", "borealis init begin");
+    lunar::persistentEventLog("main", "borealis init begin");
     if (!brls::Application::init()) {
-        lunar::diagnosticLog("main", "borealis init failed");
+        lunar::persistentEventLog("main", "borealis init failed");
         brls::Logger::error("Unable to init Borealis application");
         return EXIT_FAILURE;
     }
-    lunar::diagnosticLog("main", "borealis init done");
+    lunar::persistentEventLog("main", "borealis init done");
     lunar::ui::installLunarTheme();
-    lunar::diagnosticLog("main", "createWindow begin");
+    lunar::persistentEventLog("main", "createWindow begin");
     brls::Application::createWindow("LunarNX");
     brls::Application::getPlatform()->setThemeVariant(brls::ThemeVariant::DARK);
     brls::Application::setGlobalQuit(false);
@@ -90,9 +90,9 @@ int main(int argc, char* argv[]) {
         lunar::platform::shutdownNetworkWorkers();
         lunar::persistentEventLog("main", "application worker shutdown complete");
     });
-    lunar::diagnosticLog("main", "createWindow done");
+    lunar::persistentEventLog("main", "createWindow done");
 
-    lunar::diagnosticLog("main", "push root activity begin");
+    lunar::persistentEventLog("main", "push root activity begin");
     const AppletType applet_type = appletGetAppletType();
     if (hasFullApplicationResources(applet_type)) {
         // Keep a lightweight return screen for Back, cancelled login and sign-out.
@@ -104,11 +104,11 @@ int main(int argc, char* argv[]) {
             "blocking limited launch mode applet_type=%d", applet_type);
         brls::Application::pushActivity(new lunar::ui::AppletModeActivity());
     }
-    lunar::diagnosticLog("main", "push root activity done");
+    lunar::persistentEventLog("main", "push root activity done");
 
-    lunar::diagnosticLog("main", "mainLoop begin");
+    lunar::persistentEventLog("main", "mainLoop begin");
     while (brls::Application::mainLoop()) {}
-    lunar::diagnosticLog("main", "mainLoop end");
+    lunar::persistentEventLog("main", "mainLoop end");
 
     return EXIT_SUCCESS;
 }

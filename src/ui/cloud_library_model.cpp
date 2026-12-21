@@ -28,13 +28,6 @@ std::set<std::string> identities(const std::vector<api::CloudTitle>& titles) {
 
 } // namespace
 
-std::string cloudFavoriteKey(const api::CloudTitle& title) {
-    if (title.product_id.empty() && title.title_id.empty()) return {};
-    const auto key = identity(title);
-    if (key.size() > 128 || key.find_first_of("\r\n\t ") != std::string::npos) return {};
-    return key;
-}
-
 CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::vector<api::CloudTitle>& library,
     const std::vector<api::CloudTitle>& recent,
@@ -42,7 +35,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::string& query,
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
-    size_t visible_limit, const std::set<std::string>& favorites) {
+    size_t visible_limit) {
     const auto recent_ids = identities(recent);
     const auto new_ids = identities(newly_added);
     std::unordered_map<std::string, size_t> recent_rank;
@@ -63,8 +56,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         const bool filter_match =
             filter == CloudLibraryFilter::All ||
             (filter == CloudLibraryFilter::Recent && is_recent) ||
-            (filter == CloudLibraryFilter::New && is_new) ||
-            (filter == CloudLibraryFilter::Favorites && favorites.count(cloudFavoriteKey(title)) != 0);
+            (filter == CloudLibraryFilter::New && is_new);
         const bool query_match = normalized_query.empty() ||
             lower(title.name + " " + title.publisher).find(normalized_query) !=
                 std::string::npos;
@@ -119,7 +111,6 @@ const char* cloudLibraryFilterKey(CloudLibraryFilter filter) {
     switch (filter) {
         case CloudLibraryFilter::Recent: return "lunarnx/main/filter_recent";
         case CloudLibraryFilter::New: return "lunarnx/main/filter_new";
-        case CloudLibraryFilter::Favorites: return "lunarnx/dashboard/favorites";
         case CloudLibraryFilter::All:
         default: return "lunarnx/main/filter_all";
     }
@@ -138,8 +129,7 @@ CloudLibraryFilter nextCloudLibraryFilter(CloudLibraryFilter filter) {
     switch (filter) {
         case CloudLibraryFilter::All: return CloudLibraryFilter::Recent;
         case CloudLibraryFilter::Recent: return CloudLibraryFilter::New;
-        case CloudLibraryFilter::New: return CloudLibraryFilter::Favorites;
-        case CloudLibraryFilter::Favorites:
+        case CloudLibraryFilter::New:
         default: return CloudLibraryFilter::All;
     }
 }

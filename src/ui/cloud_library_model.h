@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <string>
-#include <set>
 #include <vector>
 
 namespace lunar::ui {
@@ -13,7 +12,6 @@ enum class CloudLibraryFilter {
     All,
     Recent,
     New,
-    Favorites,
 };
 
 enum class CloudLibrarySort {
@@ -34,9 +32,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::string& query,
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
-    size_t visible_limit, const std::set<std::string>& favorites = {});
-
-std::string cloudFavoriteKey(const api::CloudTitle& title);
+    size_t visible_limit);
 
 const char* cloudLibraryFilterKey(CloudLibraryFilter filter);
 const char* cloudLibrarySortKey(CloudLibrarySort sort);
