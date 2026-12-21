@@ -97,6 +97,7 @@ int main() {
     for (int i = 0; i < 6; ++i) filter = lunar::ui::nextCloudLibraryFilter(filter);
     assert(filter == CloudLibraryFilter::All);
 
+    assert(std::string(lunar::ui::cloudLibraryFilterKey(CloudLibraryFilter::All)) == "lunarnx/dashboard/owned_games");
     auto access_library = library;
     access_library[1].access = lunar::api::CloudAccess::Subscription;
     access_library[2].access = lunar::api::CloudAccess::Unavailable;

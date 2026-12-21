@@ -162,7 +162,7 @@ const char* cloudLibraryFilterKey(CloudLibraryFilter filter) {
         case CloudLibraryFilter::PlayLater: return "lunarnx/dashboard/play_later";
         case CloudLibraryFilter::Catalog: return "lunarnx/dashboard/catalog";
         case CloudLibraryFilter::All:
-        default: return "lunarnx/main/filter_all";
+        default: return "lunarnx/dashboard/owned_games";
     }
 }
 
