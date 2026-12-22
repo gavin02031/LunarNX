@@ -44,6 +44,10 @@ def main() -> None:
     require("void MainActivity::openLibraryStatus()" in main_source and "return title.owned();" in main_source,
             "the library status must count only confirmed direct ownership")
     hub = main_source.split("class HubAction final",1)[1].split("// Account artwork",1)[0]
+    require("bool isTranslucent() override { return true; }" in hub and
+            "hero->setHeight(panelHeight)" in hub and "panelRoot->addView(hero)" in hub and
+            "root->addView(hero)" not in hub and "panelRoot->setDefaultFocusedIndex(1)" in hub,
+            "the game popup must preserve the underlying activity and constrain its art")
     require("setHideHighlight(true)" in hub and "nvgRoundedRect" in hub and
             "bar->setDefaultFocusedIndex(0)" in hub and "ScrollingFrame" not in hub,
             "game hub must paint focus on the action tile")

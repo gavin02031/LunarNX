@@ -2,6 +2,11 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.2.1 (2026-12-21)
+
+- Show the game hub in a centered popup with the dashboard or library visible above and below.
+- Keep game artwork inside the popup and place the controller hints alongside the action buttons.
+
 ## 1.2.0 (2026-12-21)
 
 - Open a game hub from Home, library, catalog, groups, profile and Guide. Choose Play explicitly to start a stream.

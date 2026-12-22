@@ -704,12 +704,13 @@ private:
 class HubAction final : public brls::Box {
     bool active_ = false;
 public:
+    static constexpr float actionHeight = 68;
     HubAction(const DashboardEntry& entry, float width, bool primary, brls::Label* hint)
         : Box(brls::Axis::ROW) {
-        setWidth(width); setHeight(72); setMarginRight(14);
+        setWidth(width); setHeight(actionHeight); setMarginRight(14);
         setFocusable(true); setHideHighlight(true); setHideHighlightBackground(true);
         auto* face=makeSidebarButton(primary ? entry.label : "",false,entry.icon);
-        face->setFocusable(false); face->setWidth(width); face->setHeight(72);
+        face->setFocusable(false); face->setWidth(width); face->setHeight(actionHeight);
         face->setBackgroundColor(primary ? uiPalette().accent_soft : nvgRGBA(15,18,25,222));
         face->setFontSize(22);
         addView(face);
@@ -742,19 +743,30 @@ public:
     GameDetailsActivity(api::CloudTitle title, std::vector<DashboardEntry> actions,
                         std::shared_ptr<app::StreamController> ctrl)
         : title_(std::move(title)), actions_(std::move(actions)), ctrl_(std::move(ctrl)) {}
+    bool isTranslucent() override { return true; }
     ~GameDetailsActivity() { alive_->store(false); }
     brls::View* createContentView() override {
         auto* root=new brls::Box(brls::Axis::COLUMN);
-        root->setBackgroundColor(uiPalette().background);
+        // Keep the dashboard alive above and below the game panel. The
+        // artwork is absolute, so constrain it independently of the panel.
+        constexpr float panelHeight = 14 + 46 + 30 + 10 + 334 + 16 + HubAction::actionHeight + 14;
+        root->setBackgroundColor(nvgRGBA(0,0,0,94));
+        root->setJustifyContent(brls::JustifyContent::CENTER);
+        auto* panelRoot=new brls::Box(brls::Axis::COLUMN);
+        panelRoot->setHeight(panelHeight);
+        panelRoot->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
+        panelRoot->setBackgroundColor(uiPalette().background);
+        root->addView(panelRoot);
         auto& loader=PosterLoader::instance();
         auto batch=loader.currentBatch();
         auto* hero=new GameArt(true);
-        root->addView(hero);
+        hero->setHeight(panelHeight);
+        panelRoot->addView(hero);
         hero->load(title_.image_url,artworkSource(title_.product_id,title_.hero_url,title_.image_url),batch);
         auto* page=new brls::Box(brls::Axis::COLUMN);
-        page->setGrow(1); page->setPadding(44,52,24,52);
+        page->setHeight(panelHeight); page->setPadding(14,52,14,52);
         page->setBackgroundColor(nvgRGBA(8,11,18,125));
-        root->addView(page);
+        panelRoot->addView(page);
         auto line=[](brls::Box* parent,const std::string& text,int size,int height) {
             auto* label=makeMutedLabel(text,size);
             label->setSingleLine(true); label->setHeight(height);
@@ -762,10 +774,10 @@ public:
             parent->addView(label);
             return label;
         };
-        auto* name=line(page,title_.name,38,58);
-        auto* meta=line(page,"",19,36);
+        auto* name=line(page,title_.name,34,46);
+        auto* meta=line(page,"",18,30);
         auto* cards=new brls::Box(brls::Axis::ROW);
-        cards->setHeight(334); cards->setMarginTop(25); page->addView(cards);
+        cards->setHeight(334); cards->setMarginTop(10); page->addView(cards);
         auto panel=[cards](int width) {
             auto* box=new brls::Box(brls::Axis::COLUMN);
             box->setWidth(width); box->setHeight(334); box->setMarginRight(14);
@@ -819,8 +831,12 @@ public:
             hint->setIsWrapping(true); hint->setMarginTop(10); store->addView(hint);
         }
         auto* bar=new brls::Box(brls::Axis::ROW);
-        bar->setHeight(72); bar->setMarginTop(28); page->addView(bar);
-        auto* hint=line(page,"",18,65);
+        bar->setHeight(HubAction::actionHeight); bar->setMarginTop(16); page->addView(bar);
+        auto* hint=makeMutedLabel("",17);
+        hint->setWidth(0); hint->setGrow(1); hint->setHeight(HubAction::actionHeight);
+        hint->setSingleLine(true); hint->setTextColor(uiPalette().text);
+        hint->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+        hint->setVerticalAlign(brls::VerticalAlign::CENTER);
         if (title_.title_id.empty() || !api::canAttemptCloudLaunch(title_.access))
             actions_.insert(actions_.begin(),{brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}});
 
@@ -834,7 +850,11 @@ public:
             }
             previous=button;
         }
-        bar->setDefaultFocusedIndex(0); page->setDefaultFocusedIndex(3); root->setDefaultFocusedIndex(1);
+        bar->addView(hint);
+        bar->setDefaultFocusedIndex(0);
+        page->setDefaultFocusedIndex(3);
+        panelRoot->setDefaultFocusedIndex(1);
+        root->setDefaultFocusedIndex(0);
         root->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         auto alive=alive_;
