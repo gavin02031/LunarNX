@@ -208,6 +208,8 @@ void StreamController::signOut() {
     std::lock_guard<std::mutex> auth_lock(auth_operation_mutex_);
     std::lock_guard<std::mutex> operation_lock(stream_operation_mutex_);
     cleanupStreamResources(false);
+    native_profile_owner_.clear();
+    native_profile_xuid_.clear();
     open_xbl_.disconnect();
     if (auth_) {
         inventory_status_=InventoryStatus::Cached;
@@ -337,24 +339,35 @@ api::OpenXbl::Fetch openXblRequest(api::HttpClient& http, const std::string& loc
 api::OpenXbl::State StreamController::syncOpenXbl(const std::string& key,api::HttpClient::CancelCallback cancel) {
     using State=api::OpenXbl::State;
     auto stop=[&]{return signing_out_.load() || (cancel && cancel());};
-    std::string owner,token;
+    std::string owner,token,known_id;
     {
         std::lock_guard<std::mutex> lock(auth_operation_mutex_);
-        if(!auth_ || mock_mode_ || stop()) return State::Off;
+        if(!auth_ || mock_mode_ || stop()) return State::XboxSession;
         owner=auth_->getUserHash();
         token=auth_->getWebToken();
+        if(owner==native_profile_owner_) known_id=native_profile_xuid_;
     }
-    if(owner.empty() || token.empty()) return State::Offline;
+    if(owner.empty()) return State::XboxSession;
     api::HttpClient http;
     auto fetch=openXblRequest(http,getPreferredGameLanguage(),stop);
     if(!key.empty()) {
-        if(!api::OpenXbl::validKey(key)) return State::Rejected;
-        auto me=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
-            "Verify Xbox profile",{{"Authorization","XBL3.0 x="+owner+";"+token},{"x-xbl-contract-version","2"}},
-            stop,128*1024);
-        const auto id=api::parseDashboardAccount(api::AccountPage::Profile,me.body).xuid;
-        if(me.status_code!=200 || !api::dashboardXuid(id) || stop()) return State::Offline;
-        auto status=open_xbl_.link(owner,id,key,fetch,stop);
+        // Ask OpenXBL first. Prefer the XUID already verified by Home. Only
+        // cold starts need the native profile request, using Home's settings.
+        auto resolve=[&]() -> std::string {
+            if(api::dashboardXuid(known_id)) return known_id;
+            if(token.empty() || stop()) return {};
+            api::HttpClient xbox;
+            for(auto fields:{"GameDisplayPicRaw,Gamertag,Gamerscore,AccountTier","GameDisplayPicRaw"}) {
+                auto me=xbox.getSensitive(std::string("https://profile.xboxlive.com/users/me/profile/settings?settings=")+fields,
+                    "Verify Xbox profile",{{"Authorization","XBL3.0 x="+owner+";"+token},{"x-xbl-contract-version","2"},
+                    {"Accept","application/json"},{"Accept-Language",getPreferredGameLanguage()}},stop,128*1024);
+                if(stop() || me.network_error) return {};
+                if(me.status_code==200) return api::parseDashboardAccount(api::AccountPage::Profile,me.body).xuid;
+                if(me.status_code!=400) break;
+            }
+            return {};
+        };
+        auto status=open_xbl_.link(owner,resolve,key,fetch,stop);
         if(status!=State::Linked) return status;
     } else if(open_xbl_.state()==State::Off) return State::Off;
     State result=State::Saved;
@@ -596,6 +609,14 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         return result;
     }
     auto result = api::parseDashboardAccount(page, response.body);
+    if((page==api::AccountPage::Profile || page==api::AccountPage::ProfileDetails) &&
+       api::dashboardXuid(result.xuid) && !cancel()) {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if(auth_ && !signing_out_ && owner==auth_->getUserHash()) {
+            native_profile_owner_=owner;
+            native_profile_xuid_=result.xuid;
+        }
+    }
     if (page == api::AccountPage::Friends && result.available && !cancel() &&
         std::any_of(result.rows.begin(), result.rows.end(), [](const auto& row) { return row.image.empty(); })) {
         const auto fallback = fetch("https://profile.xboxlive.com/users/me/profile/settings/people/people?settings=GameDisplayPicRaw,GameDisplayPic,Gamertag,Gamerscore", "2");

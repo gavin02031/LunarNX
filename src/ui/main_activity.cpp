@@ -3160,6 +3160,11 @@ std::string openXblStatus(api::OpenXbl::State state) {
         case S::WrongAccount: id="mismatch"; break;
         case S::Offline: id="offline"; break;
         case S::Storage: id="storage"; break;
+        case S::XboxSession: id="session"; break;
+        case S::XboxProfile: id="verify"; break;
+        case S::InvalidProfile: id="invalid"; break;
+        case S::Transport: id="network"; break;
+        case S::Worker: id="worker"; break;
         case S::Partial: id="partial"; break;
     }
     return brls::getStr(std::string("lunarnx/dashboard/ox_")+id);
@@ -3227,7 +3232,7 @@ void MainActivity::runOpenXblSync(std::string key,bool remove) {
         });
     })) {
         open_sync_=false;
-        brls::Application::notify(openXblStatus(api::OpenXbl::State::Offline));
+        brls::Application::notify(openXblStatus(api::OpenXbl::State::Worker));
     }
 }
 

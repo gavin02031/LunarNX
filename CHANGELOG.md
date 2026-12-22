@@ -2,6 +2,11 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.4.1 (2026-12-22)
+
+- Contact OpenXBL directly with the entered key first. Verify the account using the Xbox ID from Home or the same native profile lookup Home uses.
+- Distinguish connection failures, rejected keys, incomplete profiles, Xbox verification and worker errors. A failed link attempt leaves the previous saved account intact.
+
 ## 1.4.0 (2026-12-22)
 
 - Link a matching personal OpenXBL account in Settings to sync profile, friends, play history and recent achievements.

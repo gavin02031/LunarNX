@@ -14,7 +14,7 @@ namespace lunar::api {
 // enter this adapter. The saved key is bound to the verified Xbox profile.
 class OpenXbl {
 public:
-    enum class State { Off, Linked, Saved, Limited, Rejected, WrongAccount, Offline, Storage, Partial };
+    enum class State { Off, Linked, Saved, Limited, Rejected, WrongAccount, Offline, Storage, Partial, XboxSession, XboxProfile, InvalidProfile, Transport, Worker };
     using Fetch = std::function<HttpResponse(const std::string&,const std::string&)>;
     using Cancel = HttpClient::CancelCallback;
     static constexpr int profileLife=86400, friendLife=900, historyLife=21600, recentLife=3600;
@@ -28,20 +28,28 @@ public:
     }
 
     // Link only after native Xbox authentication has established the XUID.
-    State link(const std::string& owner,const std::string& xuid,const std::string& key,
-               const Fetch& fetch,const Cancel& cancel) {
+    State link(const std::string& owner,const std::function<std::string()>& resolveXuid,
+               const std::string& key,const Fetch& fetch,const Cancel& cancel) {
         std::lock_guard<std::mutex> lock(mutex_);
-        if(owner.empty() || !dashboardXuid(xuid) || !validKey(key)) return State::Rejected;
+        if(owner.empty()) return State::XboxSession;
+        if(!validKey(key)) return State::Rejected;
         if(cancel()) return State::Offline;
-        if(std::time(nullptr)<resume_) return State::Limited;
+        if(std::time(nullptr)<resume_ && state()==State::Limited) return State::Limited;
         auto response=fetch("/v2/account",key);
         if(cancel()) return State::Offline;
-        if(!ok(response)) return state();
+        if(response.network_error) return State::Transport;
+        if(response.status_code==401 || response.status_code==403) return State::Rejected;
+        if(response.status_code!=200 && response.status_code!=429) return State::Offline;
+        if(response.status_code==429) {ok(response); return State::Limited;}
         auto body=unwrap(response.body);
         auto profile=parseDashboardAccount(AccountPage::Profile,body);
-        if(!profile.available || !dashboardXuid(profile.xuid)) return State::Offline;
+        if(!profile.available || !dashboardXuid(profile.xuid)) return State::InvalidProfile;
+        auto xuid=resolveXuid();
+        if(cancel() || !dashboardXuid(xuid)) return State::XboxProfile;
         if(profile.xuid!=xuid || body.find(key)!=std::string::npos) return State::WrongAccount;
         if(!app::ensureDirectory(dir_) || !write("link",owner+"\n"+xuid+"\n"+key+"\n")) return State::Storage;
+        resume_=0;
+        ok(response);
         retry_.clear();
         if(state()!=State::Limited) state_=State::Linked;
         if(!save(xuid+"-account",body)) state_=State::Storage;

@@ -177,6 +177,8 @@ private:
     std::mutex stream_operation_mutex_;
     std::atomic<InventoryStatus> inventory_status_{InventoryStatus::Cached};
     std::mutex auth_operation_mutex_;
+    // Only set from the native authenticated profile under auth_operation_mutex_.
+    std::string native_profile_owner_, native_profile_xuid_;
     api::OpenXbl open_xbl_{dataPath("openxbl")};
     std::vector<std::string> open_history_;
     void setOpenHistory(const std::string& owner,const std::string& data);

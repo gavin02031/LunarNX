@@ -8,7 +8,7 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.4.0 · Optional OpenXBL sync**
+**Xphere v1.4.1 · Optional OpenXBL sync**
 
 Sign in to Xbox, then go to **Settings → OpenXBL → Enter API key**. Use a personal key from [OpenXBL](https://xbl.io/dashboard) linked to the same Xbox account. This optional third-party service receives requests for profile, friends, title history, achievements and game stats. Streaming and messages stay on the native connection. Play history cannot establish a purchase.
 
