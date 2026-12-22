@@ -262,6 +262,70 @@ api::HttpResponse StreamController::sendDashboardMessage(
          {"x-xbl-contract-version", "1"}}, cancel);
 }
 
+api::HubStoreMetadata StreamController::fetchGameStore(
+    const api::CloudTitle& game, api::HttpClient::CancelCallback cancel) {
+    const auto& product=game.product_id;
+    if ((cancel && cancel()) || product.size()!=12 ||
+        product.find_first_not_of("0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")!=std::string::npos) return {};
+    api::HttpClient http;
+    auto locale=getPreferredGameLanguage();
+    if(locale.empty() || locale.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ-")!=std::string::npos) locale="en-US";
+    auto response=http.getSensitive("https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds="+product+
+        "&market=US&languages="+locale,"Microsoft Store metadata",{{"Accept","application/json"}},cancel,2*1024*1024);
+    auto result=response.status_code==200 ? api::parseHubStore(response.body,product) : api::HubStoreMetadata{};
+    if(result.description.empty() && locale!="en-US" && !(cancel && cancel())) {
+        response=http.getSensitive("https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds="+product+
+            "&market=US&languages=en-US","Microsoft Store metadata",{{"Accept","application/json"}},cancel,2*1024*1024);
+        if(response.status_code==200) {
+            auto fallback=api::parseHubStore(response.body,product);
+            if(!fallback.description.empty()) result.description=fallback.description;
+            if(result.title_id.empty()) result.title_id=fallback.title_id;
+        }
+    }
+    if(!(cancel && cancel())) {
+        std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
+        for(auto& item:cloud_titles_) if(item.product_id==product) {
+            if(!result.description.empty()) item.description=result.description;
+            if(item.xbox_title_id.empty()) item.xbox_title_id=result.title_id;
+        }
+    }
+    return result;
+}
+
+api::GameHubStats StreamController::fetchGameHubStats(
+    const api::CloudTitle& game,api::HttpClient::CancelCallback cancel) {
+    api::GameHubStats out;
+    std::string credential;
+    auto stopped=[&]{return signing_out_.load() || (cancel && cancel());};
+    {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if (!auth_ || mock_mode_ || stopped()) return out;
+        const auto token=auth_->getWebToken(),hash=auth_->getUserHash();
+        if(token.empty() || hash.empty()) return out;
+        credential="XBL3.0 x="+hash+";"+token;
+    }
+    api::HttpClient http;
+    std::map<std::string,std::string> headers{{"Authorization",credential},{"Accept","application/json"},
+        {"Content-Type","application/json"},{"x-xbl-contract-version","2"}};
+    auto profile=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
+        "Xbox game statistics",headers,stopped,128*1024);
+    const auto xuid=api::parseDashboardAccount(api::AccountPage::Profile,profile.body).xuid;
+    if(profile.status_code!=200 || !api::dashboardXuid(xuid) || stopped()) return out;
+    const auto base="https://titlehub.xboxlive.com/users/xuid("+xuid+")/titles/";
+    const auto& id=game.xbox_title_id;
+    const bool known=!id.empty() && id.size()<=10 && id.find_first_not_of("0123456789")==std::string::npos;
+    if(known) out.title_id=id;
+    auto history=http.getSensitive(base+(known?"titleid("+id+")/decoration/Achievement":
+        "titleHistory/decoration/Achievement?maxItems=1000"),"Xbox game statistics",headers,stopped,2*1024*1024);
+    if(history.status_code==200) api::parseHubTitle(history.body,known?id:"",game.name,out);
+    if(out.title_id.empty() || stopped()) return out;
+    const auto payload="{\"arrangebyfield\":\"xuid\",\"xuids\":[\""+xuid+
+        "\"],\"stats\":[{\"name\":\"MinutesPlayed\",\"titleId\":\""+out.title_id+"\"}]}";
+    auto minutes=http.postSensitive("https://userstats.xboxlive.com/batch","Xbox game statistics",payload,headers,stopped);
+    if(minutes.status_code==200 && !stopped()) out.minutes=api::parseHubMinutes(minutes.body,xuid);
+    return out;
+}
+
 api::DashboardAccount StreamController::fetchDashboardAccount(
     api::AccountPage page, api::HttpClient::CancelCallback cancel, const std::string& recipient) {
     std::string credential;
@@ -317,11 +381,13 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         if (xuid.empty() || xuid.size() > 20 || xuid.find_first_not_of("0123456789") != std::string::npos) return {};
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
+        if (!recipient.empty() && recipient.size()<=10 && recipient.find_first_not_of("0123456789")==std::string::npos)
+            endpoint += "&titleId="+recipient;
     }
     auto response = fetch(page == api::AccountPage::ProfileDetails
         ? endpoint + ",Gamertag,Gamerscore,AccountTier,RealName,Bio,Location"
         : page == api::AccountPage::Profile ? endpoint + ",Gamertag,Gamerscore,AccountTier" : endpoint,
-        page == api::AccountPage::Friends ? "7" : "2");
+        page == api::AccountPage::Friends ? "7" : (page == api::AccountPage::Achievements && !recipient.empty() ? "4" : "2"));
     if (page == api::AccountPage::ProfileDetails && !cancel() && !response.network_error &&
             response.status_code == 400)
         response = fetch(endpoint + ",Gamertag,Gamerscore,AccountTier", "2");
@@ -701,6 +767,7 @@ std::vector<api::CloudTitle> StreamController::hydrateCloudPage(
                 if (!metadata.publisher.empty()) item.publisher = metadata.publisher;
                 if (!metadata.description.empty()) item.description = metadata.description;
                 if (!metadata.genre.empty()) item.genre = metadata.genre;
+                if (!metadata.xbox_title_id.empty()) item.xbox_title_id=metadata.xbox_title_id;
                 break;
             }
         }
@@ -774,6 +841,7 @@ void appendCloudTitleJson(cJSON* arr, const api::CloudTitle& title) {
     cJSON* obj = cJSON_CreateObject();
     if (!obj) return;
     cJSON_AddStringToObject(obj, "title_id", title.title_id.c_str());
+    if (!title.xbox_title_id.empty()) cJSON_AddStringToObject(obj,"xbox_title_id",title.xbox_title_id.c_str());
     cJSON_AddStringToObject(obj, "product_id", title.product_id.c_str());
     cJSON_AddStringToObject(obj, "name", title.name.c_str());
     cJSON_AddStringToObject(obj, "image_url", title.image_url.c_str());
@@ -799,6 +867,7 @@ std::vector<api::CloudTitle> parseCloudTitleArray(cJSON* arr) {
         cJSON* v;
         if ((v = cJSON_GetObjectItem(item, "title_id")) && cJSON_IsString(v) && v->valuestring)
             title.title_id = v->valuestring;
+        title.xbox_title_id=api::hubTitleId(item,"xbox_title_id");
         if ((v = cJSON_GetObjectItem(item, "product_id")) && cJSON_IsString(v) && v->valuestring)
             title.product_id = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "name")) && cJSON_IsString(v) && v->valuestring)

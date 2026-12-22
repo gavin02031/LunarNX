@@ -102,6 +102,12 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "game_stats": "游戏统计",
+  "time_played": "游戏时长",
+  "game_gamerscore": "玩家分数",
+  "stat_unavailable": "不可用",
+  "playtime_format": "{0}小时 {1}分钟",
+  "no_recent_game_unlocks": "暂无近期成就",
   "immersion": "主机体验",
   "power": "电源选项",
   "feature_on": "开",

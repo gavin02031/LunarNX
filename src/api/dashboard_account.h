@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cJSON.h>
+#include "game_hub_data.h"
 #include <algorithm>
 #include <cctype>
 #include <memory>
@@ -19,7 +20,7 @@ struct DashboardAccountRow {
     bool unread = false, mine = false;
     std::string description;
     std::string image_fallback;
-    std::string game_name;
+    std::string game_name, game_title_id;
 };
 
 struct DashboardAccount {
@@ -225,6 +226,10 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             if (!row.name.empty()) out.rows.push_back(std::move(row));
             continue;
         }
+        if (page==AccountPage::Achievements) {
+            auto state=field(entry,"progressState");
+            if (!state.empty() && state!="Achieved") continue;
+        }
         auto name = field(entry, page == AccountPage::Friends ? "gamertag" : "name");
         if (page == AccountPage::Friends) {
             auto modern = field(entry, "modernGamertag");
@@ -285,7 +290,9 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         DashboardAccountRow row{name, detail, favorite, online, image, score, field(entry, "xuid")};
         row.image_fallback = alternate;
         if (page == AccountPage::Achievements) {
-            row.game_name = field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
+            auto* association=cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry,"titleAssociations"),0);
+            row.game_name=field(association,"name");
+            row.game_title_id=hubTitleId(association,"id");
             row.description = field(entry, "description");
             row.timestamp = field(cJSON_GetObjectItemCaseSensitive(entry, "progression"), "timeUnlocked");
         }

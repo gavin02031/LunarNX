@@ -38,6 +38,7 @@ struct CloudTitle {
     std::string genre;
     CloudAccess access = CloudAccess::Unknown;
     Ownership ownership = Ownership::Unknown;
+    std::string xbox_title_id; // Numeric service identity, distinct from the cloud launch ID.
     bool owned() const {
         return ownership == Ownership::Yes || (ownership == Ownership::Unknown && access == CloudAccess::Direct);
     }

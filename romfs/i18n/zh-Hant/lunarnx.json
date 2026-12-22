@@ -102,6 +102,12 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "game_stats": "遊戲統計",
+  "time_played": "遊戲時長",
+  "game_gamerscore": "玩家分數",
+  "stat_unavailable": "無法取得",
+  "playtime_format": "{0}小時 {1}分鐘",
+  "no_recent_game_unlocks": "暫無近期成就",
   "immersion": "主機體驗",
   "power": "電源選項",
   "feature_on": "開",

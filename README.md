@@ -8,9 +8,9 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.2.1 · Game hubs**
+**Xphere v1.2.2 · Game hubs**
 
-Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Achievement counts and points cover recent unlocks matching the game name, not lifetime totals.
+Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Game hubs request Xbox title statistics for recorded playtime and achievement progress, and use Microsoft Store descriptions if cloud metadata is incomplete. Unreported statistics display as unavailable.
 
 After updating, refresh the library while signed in. Owned games checks explicit ownership and account-specific bring-your-own-game evidence from Xbox. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
 

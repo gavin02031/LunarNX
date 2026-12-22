@@ -102,6 +102,12 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "game_stats": "Your game stats",
+  "time_played": "Time played",
+  "game_gamerscore": "Gamerscore",
+  "stat_unavailable": "Unavailable",
+  "playtime_format": "{0}h {1}m",
+  "no_recent_game_unlocks": "No recent unlocks",
   "immersion": "Console experience",
   "power": "Power options",
   "feature_on": "On",

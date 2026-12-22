@@ -796,10 +796,14 @@ public:
         }
         line(cover,brls::getStr(api::cloudAccessKey(title_.access)),17,48);
         auto* stats=panel(273);
-        line(stats,brls::getStr("lunarnx/dashboard/achievements"),20,38);
-        auto* score=line(stats,brls::getStr("lunarnx/dashboard/loading"),22,56);
-        score->setTextColor(uiPalette().accent);
-        auto* status=line(stats,"",16,38);
+        line(stats,brls::getStr("lunarnx/dashboard/game_stats"),20,34);
+        line(stats,brls::getStr("lunarnx/dashboard/time_played"),16,25);
+        auto* playtime=line(stats,brls::getStr("lunarnx/dashboard/loading"),22,38);
+        playtime->setTextColor(uiPalette().accent);
+        line(stats,brls::getStr("lunarnx/dashboard/game_gamerscore"),16,25);
+        auto* score=line(stats,"—",22,38);
+        auto* status=line(stats,"",17,34);
+        line(stats,brls::getStr("lunarnx/dashboard/recent_unlocked"),16,28);
         auto* recent=new brls::Box(brls::Axis::COLUMN);
         stats->addView(recent);
         const auto url=officialStoreUrl(title_.product_id);
@@ -815,14 +819,15 @@ public:
             if (game.owned()) detail+=(detail.empty()?"":"   ·   ")+brls::getStr("lunarnx/dashboard/access_direct");
             meta->setText(detail.empty()?brls::getStr("lunarnx/dashboard/catalog_access"):detail);
             auto text=game.description;
-            if (text.size()>225) {
-                size_t n=225;
+            if (text.size()>300) {
+                size_t n=300;
                 while (n && (static_cast<unsigned char>(text[n])&192)==128) --n;
                 text.resize(n); text+="…";
             }
             summary->setText(text.empty()?brls::getStr("lunarnx/dashboard/catalog_no_description"):text);
         };
         update(title_);
+        if (title_.description.empty()) summary->setText(brls::getStr("lunarnx/dashboard/loading"));
         if (!url.empty()) {
             auto* store=panel(222);
             line(store,brls::getStr("lunarnx/dashboard/store_link"),19,38);
@@ -858,7 +863,7 @@ public:
         root->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         auto alive=alive_;
-        if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,score,status,recent,line,batch]() mutable {
+        if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,playtime,score,status,recent,line,batch]() mutable {
             auto cancel=[alive] {return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
             if (!game.product_id.empty() && (game.image_url.empty() || game.description.empty())) {
                 auto result=ctrl->hydrateCloudPage({game},cancel);
@@ -866,6 +871,7 @@ public:
                 for (const auto& item : result) if (item.product_id==game.product_id) {
                     if (!item.name.empty()) game.name=item.name;
                     if (!item.description.empty()) game.description=item.description;
+                    if (!item.xbox_title_id.empty()) game.xbox_title_id=item.xbox_title_id;
                     if (!item.publisher.empty()) game.publisher=item.publisher;
                     if (!item.genre.empty()) game.genre=item.genre;
                     if (!item.image_url.empty() && game.image_url.empty()) {
@@ -881,25 +887,44 @@ public:
                 }
             }
             if (cancel()) return;
-            auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel);
+            if (game.description.empty() || game.xbox_title_id.empty()) {
+                auto store=ctrl->fetchGameStore(game,cancel);
+                if (cancel()) return;
+                if (game.description.empty()) game.description=store.description;
+                if (game.xbox_title_id.empty()) game.xbox_title_id=store.title_id;
+            }
+            brls::sync([alive,update,game] {if (alive->load()) update(game);});
+            auto totals=ctrl->fetchGameHubStats(game,cancel);
             if (cancel()) return;
-            brls::sync([alive,game,score,status,recent,line,data=std::move(data)] {
+            auto fraction=[](long long value,long long max,const char* suffix) {
+                if(value<0) return std::string("—");
+                return std::to_string(value)+(max>0?" / "+std::to_string(max):"")+suffix;
+            };
+            brls::sync([alive,totals,playtime,score,status,fraction] {
                 if (!alive->load()) return;
-                score->setText("");
-                if (!data.available) { status->setText(brls::getStr("lunarnx/dashboard/unavailable")); return; }
-                unsigned count=0,total=0;
-                bool complete=true;
-                for (const auto& row : data.rows) {
-                    if (row.game_name.empty() || row.game_name!=game.name) continue;
-                    if (++count<=4) line(recent,row.name,16,39);
-                    if (row.score.empty() || row.score.size()>5 || row.score.find_first_not_of("0123456789")!=std::string::npos)
-                        complete=false;
-                    else total+=std::stoul(row.score);
-                }
-                if (complete && count) score->setText(std::to_string(total)+" G");
-                status->setText(brls::getStr("lunarnx/dashboard/recent_unlocked")+"  ·  "+std::to_string(count));
+                if (totals.minutes<0) playtime->setText(brls::getStr("lunarnx/dashboard/stat_unavailable"));
+                else playtime->setText(brls::getStr("lunarnx/dashboard/playtime_format",totals.minutes/60,totals.minutes%60));
+                score->setText(fraction(totals.earned,totals.possible," G"));
+                status->setText(brls::getStr("lunarnx/dashboard/achievements")+"  "+fraction(totals.unlocked,totals.total,""));
             });
-        })) score->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+            if (cancel()) return;
+            auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel,totals.title_id);
+            if (cancel()) return;
+            brls::sync([alive,game,totals,recent,line,data=std::move(data)] {
+                if (!alive->load()) return;
+                unsigned count=0;
+                if (data.available) for (const auto& row : data.rows) {
+                    if (!totals.title_id.empty() && !row.game_title_id.empty()) {
+                        if (row.game_title_id!=totals.title_id) continue;
+                    } else if (row.game_name.empty() || row.game_name!=game.name) continue;
+                    if (++count<=2) line(recent,row.name,16,36);
+                }
+                if (!count) line(recent,brls::getStr(data.available?"lunarnx/dashboard/no_recent_game_unlocks":"lunarnx/dashboard/stat_unavailable"),15,32);
+            });
+        })) {
+            update(title_);
+            playtime->setText(brls::getStr("lunarnx/dashboard/stat_unavailable"));
+        }
         return root;
     }
 };

@@ -79,6 +79,7 @@ void CloudGameCard::applyMetadata(const api::CloudTitle& metadata, PosterLoader:
     if (!metadata.hero_url.empty()) title_.hero_url = metadata.hero_url;
     if (!metadata.description.empty()) title_.description = metadata.description;
     if (!metadata.genre.empty()) title_.genre = metadata.genre;
+    if (!metadata.xbox_title_id.empty()) title_.xbox_title_id=metadata.xbox_title_id;
     if (!metadata.image_url.empty() && metadata.image_url != title_.image_url) {
         title_.image_url = metadata.image_url;
         PosterLoader::instance().load(image_, title_.image_url, batch);

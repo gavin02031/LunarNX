@@ -1,6 +1,7 @@
 #include "xbox_api_client.h"
 #include "api_constants.h"
 #include "catalog_artwork.h"
+#include "game_hub_data.h"
 #include "../diagnostics.h"
 #include <cJSON.h>
 #include <cstdlib>
@@ -1028,6 +1029,8 @@ std::vector<CloudTitle> XboxApiClient::parseCloudTitleList(const std::string& bo
             title.title_id = jsonString(item, "titleId");
             if (title.title_id.empty()) title.title_id = jsonString(item, "TitleId");
             cJSON* details = cJSON_GetObjectItem(item, "details");
+            title.xbox_title_id = hubTitleId(details,"xboxTitleId");
+            if (title.xbox_title_id.empty()) title.xbox_title_id=hubTitleId(item,"xboxTitleId");
             title.access = classifyCloudAccess(details, item);
             title.ownership = cloudOwnership(details, item);
             if (details && cJSON_IsObject(details)) {
@@ -1157,9 +1160,8 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
                 title.product_id = normalizeProductId(child->string);
                 title.name = jsonString(child, "ProductTitle");
                 title.publisher = jsonString(child, "PublisherName");
-                title.description = jsonString(child, "ShortDescription");
-                if (title.description.empty()) title.description = jsonString(child, "ProductDescription");
-                if (title.description.size() > 2048) title.description.clear();
+                title.description = hubDescription(child);
+                title.xbox_title_id = hubTitleId(child,"XboxTitleId");
                 title.genre = jsonString(child, "Category");
                 if (title.genre.empty()) title.genre = jsonString(child, "Genre");
                 if (title.genre.size() > 100) title.genre.clear();
@@ -1183,6 +1185,7 @@ std::vector<CloudTitle> XboxApiClient::hydrateCatalogProducts(
                     if (title.title_id.empty()) title.title_id = it->second.title_id;
                     if (title.name.empty()) title.name = it->second.name;
                     if (title.image_url.empty()) title.image_url = it->second.image_url;
+                    if (!it->second.xbox_title_id.empty()) title.xbox_title_id=it->second.xbox_title_id;
                 }
                 if (title.title_id.empty()) continue;
                 if (title.name.empty()) title.name = title.title_id;
@@ -1482,6 +1485,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     if (merged.name.empty()) merged.name = title.name;
                     merged.access = title.access;
                     merged.ownership = title.ownership;
+                    if (!title.xbox_title_id.empty()) merged.xbox_title_id = title.xbox_title_id;
                     title = std::move(merged);
                 }
             } else if (!title.title_id.empty()) {
@@ -1492,6 +1496,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     if (merged.name.empty()) merged.name = title.name;
                     merged.access = title.access;
                     merged.ownership = title.ownership;
+                    if (!title.xbox_title_id.empty()) merged.xbox_title_id = title.xbox_title_id;
                     title = std::move(merged);
                 }
             }

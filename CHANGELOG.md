@@ -2,6 +2,12 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.2.2 (2026-12-21)
+
+- Retrieve Store descriptions when the lightweight cloud catalog omits them and preserve longer descriptions.
+- Show Xbox-reported playtime, Gamerscore and achievement progress by numeric title ID, with recent game unlocks.
+- Display unavailable values without substituting zero or estimating Xbox playtime.
+
 ## 1.2.1 (2026-12-21)
 
 - Show the game hub in a centered popup with the dashboard or library visible above and below.

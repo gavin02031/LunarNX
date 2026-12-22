@@ -1,6 +1,7 @@
 #pragma once
 #include "../auth/auth_manager.h"
 #include "../api/dashboard_account.h"
+#include "../api/game_hub_data.h"
 #include "../api/xbox_api_client.h"
 #include "../stream/media_pipeline.h"
 #include "../stream/stream_backend_provider.h"
@@ -42,6 +43,8 @@ public:
     void signOut();
     std::string getAuthError() const;
     std::string getGamertag() const;
+    api::HubStoreMetadata fetchGameStore(const api::CloudTitle& game,api::HttpClient::CancelCallback cancel);
+    api::GameHubStats fetchGameHubStats(const api::CloudTitle& game,api::HttpClient::CancelCallback cancel);
     api::DashboardAccount fetchDashboardAccount(api::AccountPage page,
                                                  api::HttpClient::CancelCallback cancel,
                                                  const std::string& recipient = {});
