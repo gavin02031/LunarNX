@@ -19,6 +19,7 @@ struct DashboardAccountRow {
     bool unread = false, mine = false;
     std::string description;
     std::string image_fallback;
+    std::string game_name;
 };
 
 struct DashboardAccount {
@@ -284,6 +285,7 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         DashboardAccountRow row{name, detail, favorite, online, image, score, field(entry, "xuid")};
         row.image_fallback = alternate;
         if (page == AccountPage::Achievements) {
+            row.game_name = field(cJSON_GetArrayItem(cJSON_GetObjectItemCaseSensitive(entry, "titleAssociations"), 0), "name");
             row.description = field(entry, "description");
             row.timestamp = field(cJSON_GetObjectItemCaseSensitive(entry, "progression"), "timeUnlocked");
         }

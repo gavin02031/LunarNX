@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.2.0 (2026-12-21)
+
+- Open a game hub from Home, library, catalog, groups, profile and Guide. Choose Play explicitly to start a stream.
+- Show landscape art, account access, recent matching achievements, a summary and a phone link to the official store when available.
+- Draw focus inside the selected action tile to prevent detached rectangles on the catalog details screen.
+- Separate ownership from launch permission, recognize account BYOG alongside subscriptions and refresh the account cache. Empty license lists no longer imply a purchase.
+
 ## 1.1.0 (2026-12-21)
 
 - Introduce a skippable Xphere orbit animation with a synthesized startup chord.

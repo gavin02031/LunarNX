@@ -6,6 +6,30 @@ namespace lunar::api {
 // The streaming service reports entitlement, not a purchase receipt. Only
 // classify a direct license when subscription/free access is ruled out.
 enum class CloudAccess { Unknown, Unavailable, Direct, Subscription, Free, Entitled };
+// Store ownership is independent of the cloud session permission. Only
+// account-specific evidence counts. "programs" describes the catalog.
+enum class Ownership { Unknown, No, Yes };
+inline Ownership cloudOwnership(const cJSON* details, const cJSON* item=nullptr) {
+    auto field=[&](const char* key) {
+        auto* v=cJSON_GetObjectItem(details,key);
+        return v && !cJSON_IsNull(v) ? v : cJSON_GetObjectItem(item,key);
+    };
+    const auto* owned=field("isOwned");
+    if (cJSON_IsBool(owned)) return cJSON_IsTrue(owned) ? Ownership::Yes : Ownership::No;
+    const auto* programs=field("userPrograms");
+    if (!cJSON_IsArray(programs) || !cJSON_IsTrue(field("hasEntitlement")) ||
+        cJSON_IsTrue(field("isFreeInStore"))) return Ownership::Unknown;
+    bool byog=false;
+    const cJSON* program;
+    cJSON_ArrayForEach(program,programs) {
+        if (!cJSON_IsString(program)) continue;
+        std::string name=program->valuestring;
+        for (auto& c : name) if (c>='a' && c<='z') c-=32;
+        if (name=="F2P") return Ownership::Unknown;
+        if (name=="BYOG") byog=true;
+    }
+    return byog ? Ownership::Yes : Ownership::Unknown;
+}
 inline CloudAccess classifyCloudAccess(const cJSON* details, const cJSON* item=nullptr) {
     // Title list and MRU responses can split user flags between the row and details.
     auto field=[&](const char* key) {
@@ -14,30 +38,19 @@ inline CloudAccess classifyCloudAccess(const cJSON* details, const cJSON* item=n
     };
     const auto* entitlement=field("hasEntitlement");
     const auto* subscriptions=field("userSubscriptions");
-    const auto* programs=field("userPrograms");
-    const auto* free=field("isFreeInStore");
-    const auto* owned=field("isOwned");
     if (cJSON_IsFalse(entitlement)) return CloudAccess::Unavailable;
-    if (!cJSON_IsTrue(entitlement) && !cJSON_IsTrue(owned)) return CloudAccess::Unknown;
-    bool free_access=cJSON_IsTrue(free);
-    bool byog=false, other=false;
+    if (cloudOwnership(details,item)==Ownership::Yes) return CloudAccess::Direct;
+    if (!cJSON_IsTrue(entitlement)) return CloudAccess::Unknown;
+    if (cJSON_IsTrue(field("isFreeInStore"))) return CloudAccess::Free;
     const cJSON* program;
-    cJSON_ArrayForEach(program,programs) {
-        if (!cJSON_IsString(program)) { other=true; continue; }
+    cJSON_ArrayForEach(program,field("userPrograms")) {
+        if (!cJSON_IsString(program)) continue;
         std::string name=program->valuestring;
-        for (auto& ch : name) if (ch>='a' && ch<='z') ch-=32;
-        if (name=="F2P") free_access=true;
-        if (name=="BYOG") byog=true;
-        else other=true;
+        for (auto& c : name) if (c>='a' && c<='z') c-=32;
+        if (name=="F2P") return CloudAccess::Free;
     }
-    if (free_access) return CloudAccess::Free;
-    if (cJSON_IsTrue(owned)) return CloudAccess::Direct;
     if (cJSON_IsArray(subscriptions) && cJSON_GetArraySize(subscriptions)>0)
         return CloudAccess::Subscription;
-    const bool noSubscriptions=cJSON_IsArray(subscriptions) && cJSON_GetArraySize(subscriptions)==0;
-    if (!owned && !other && cJSON_IsArray(programs) &&
-        ((byog && (!subscriptions || noSubscriptions)) || (noSubscriptions && cJSON_IsFalse(free))))
-        return CloudAccess::Direct;
     return CloudAccess::Entitled;
 }
 inline bool canAttemptCloudLaunch(CloudAccess access) {

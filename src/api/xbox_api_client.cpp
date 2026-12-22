@@ -1029,6 +1029,7 @@ std::vector<CloudTitle> XboxApiClient::parseCloudTitleList(const std::string& bo
             if (title.title_id.empty()) title.title_id = jsonString(item, "TitleId");
             cJSON* details = cJSON_GetObjectItem(item, "details");
             title.access = classifyCloudAccess(details, item);
+            title.ownership = cloudOwnership(details, item);
             if (details && cJSON_IsObject(details)) {
                 title.product_id = jsonString(details, "productId");
                 if (title.product_id.empty()) title.product_id = jsonString(details, "ProductId");
@@ -1220,6 +1221,7 @@ std::vector<CloudTitle> XboxApiClient::hydrateVisibleCloudTitles(
         const auto it = source.find(normalizeProductId(item.product_id));
         if (it == source.end()) continue;
         item.access = it->second.access;
+        item.ownership = it->second.ownership;
         item.is_recent = it->second.is_recent;
     }
     return results;
@@ -1360,20 +1362,24 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
     }
     // MRU is another authenticated account response. Fill missing access evidence
     // without overriding an explicit denial or a known license from the full list.
-    std::map<std::string, CloudAccess> recent_access;
-    for (const auto& title : recent_raw)
-        if (!title.product_id.empty() && title.access != CloudAccess::Unknown)
-            recent_access[normalizeProductId(title.product_id)] = title.access;
+    std::map<std::string, const CloudTitle*> recent_access;
+    for (const auto& recent : recent_raw)
+        if (!recent.product_id.empty())
+            recent_access[normalizeProductId(recent.product_id)] = &recent;
     for (auto& title : v2_titles) {
         auto it = recent_access.find(normalizeProductId(title.product_id));
-        if (it != recent_access.end() &&
-            (title.access == CloudAccess::Unknown ||
-            (title.access == CloudAccess::Entitled && it->second == CloudAccess::Direct)))
-            title.access = it->second;
+        if (it == recent_access.end()) continue;
+        const auto& recent = *it->second;
+        if (title.ownership == Ownership::Unknown) title.ownership = recent.ownership;
+        if (title.access == CloudAccess::Unknown &&
+            (recent.access != CloudAccess::Direct || title.owned()))
+            title.access = recent.access;
+        if (title.owned() && title.access != CloudAccess::Unavailable)
+            title.access = CloudAccess::Direct;
     }
     size_t confirmed = 0, unknown = 0;
     for (const auto& title : v2_titles) {
-        confirmed += title.access == CloudAccess::Direct;
+        confirmed += title.owned();
         unknown += title.access == CloudAccess::Unknown || title.access == CloudAccess::Entitled;
     }
     lunar::diagnosticLog("xbox-api", "Ownership evidence: confirmed=%zu unresolved=%zu total=%zu",
@@ -1440,7 +1446,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
         }
     };
     for (const auto& title : recent_raw) append_hydrate_id(title.product_id);
-    for (const auto& title : v2_titles) if (title.access == CloudAccess::Direct) append_hydrate_id(title.product_id);
+    for (const auto& title : v2_titles) if (title.owned()) append_hydrate_id(title.product_id);
     for (const auto& id : new_ids) append_hydrate_id(id);
     for (const auto& id : product_ids) append_hydrate_id(id);
     if (product_ids.size() > hydrate_ids.size()) {
@@ -1475,6 +1481,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     if (merged.title_id.empty()) merged.title_id = title.title_id;
                     if (merged.name.empty()) merged.name = title.name;
                     merged.access = title.access;
+                    merged.ownership = title.ownership;
                     title = std::move(merged);
                 }
             } else if (!title.title_id.empty()) {
@@ -1484,6 +1491,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
                     if (merged.title_id.empty()) merged.title_id = title.title_id;
                     if (merged.name.empty()) merged.name = title.name;
                     merged.access = title.access;
+                    merged.ownership = title.ownership;
                     title = std::move(merged);
                 }
             }
@@ -1514,6 +1522,7 @@ std::vector<CloudTitle> XboxApiClient::getHydratedCloudLibrary(
         if (!title.title_id.empty() && !title.product_id.empty() &&
             present.insert(normalizeProductId(title.product_id)).second) {
             title.access = CloudAccess::Unknown;
+            title.ownership = Ownership::Unknown;
             library.push_back(std::move(title));
         }
     }

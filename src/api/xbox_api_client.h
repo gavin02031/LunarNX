@@ -37,6 +37,10 @@ struct CloudTitle {
     std::string description; // Optional catalog metadata
     std::string genre;
     CloudAccess access = CloudAccess::Unknown;
+    Ownership ownership = Ownership::Unknown;
+    bool owned() const {
+        return ownership == Ownership::Yes || (ownership == Ownership::Unknown && access == CloudAccess::Direct);
+    }
 };
 
 struct SessionConfig {

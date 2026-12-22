@@ -781,6 +781,7 @@ void appendCloudTitleJson(cJSON* arr, const api::CloudTitle& title) {
     cJSON_AddStringToObject(obj, "publisher", title.publisher.c_str());
     if (!title.description.empty()) cJSON_AddStringToObject(obj, "description", title.description.c_str());
     if (!title.genre.empty()) cJSON_AddStringToObject(obj, "genre", title.genre.c_str());
+    cJSON_AddBoolToObject(obj, "owned", title.owned());
     cJSON_AddNumberToObject(obj, "access", static_cast<int>(title.access));
     cJSON_AddBoolToObject(obj, "is_recent", title.is_recent);
     cJSON_AddItemToArray(arr, obj);
@@ -814,6 +815,7 @@ std::vector<api::CloudTitle> parseCloudTitleArray(cJSON* arr) {
             title.genre = v->valuestring;
         if ((v = cJSON_GetObjectItem(item, "is_recent")) && cJSON_IsBool(v))
             title.is_recent = cJSON_IsTrue(v);
+        if (cJSON_IsTrue(cJSON_GetObjectItem(item,"owned"))) title.ownership = api::Ownership::Yes;
         if ((v = cJSON_GetObjectItem(item, "access")) && cJSON_IsNumber(v) && v->valueint >= 0 && v->valueint <= static_cast<int>(api::CloudAccess::Entitled))
             title.access = static_cast<api::CloudAccess>(v->valueint);
         if (!title.title_id.empty()) out.push_back(std::move(title));
@@ -874,7 +876,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
     const auto* schema = cJSON_GetObjectItem(root, "access_version");
     const auto* owner = cJSON_GetObjectItem(root, "account");
     const auto account = getGamertag();
-    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 2 &&
+    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 3 &&
         cJSON_IsString(owner) && !account.empty() && account == owner->valuestring;
     const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr || !access_valid || stale;
     if (!access_valid && !allow_stale) { cJSON_Delete(root); return false; }
@@ -884,7 +886,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
     cJSON_Delete(root);
     if (library.empty()) return false;
     if (!access_valid) {
-        for (auto& title : library) { title.access = api::CloudAccess::Unknown; title.is_recent = false; }
+        for (auto& title : library) { title.access = api::CloudAccess::Unknown; title.ownership = api::Ownership::Unknown; title.is_recent = false; }
         recent.clear();
         newly.clear();
     }
@@ -922,7 +924,7 @@ void StreamController::saveCloudLibraryCache() const {
             std::chrono::system_clock::now().time_since_epoch()).count());
     cJSON_AddNumberToObject(root, "cache_time_ms", now_ms);
     cJSON_AddNumberToObject(root, "artwork_version", 1);
-    cJSON_AddNumberToObject(root, "access_version", 2);
+    cJSON_AddNumberToObject(root, "access_version", 3);
     cJSON_AddStringToObject(root, "account", getGamertag().c_str());
     cJSON_AddStringToObject(root, "locale", locale.c_str());
     cJSON* lib_arr = cJSON_CreateArray();

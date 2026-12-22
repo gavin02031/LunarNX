@@ -41,8 +41,17 @@ def main() -> None:
     require("https://www.xbox.com/cloud-gaming" in main_source and "CloudPlaytimeActivity" in main_source and
             "openCloudPlaytime" in main_header,
             "cloud playtime must hand off to the official Xbox site")
-    require("void MainActivity::openLibraryStatus()" in main_source and "api::CloudAccess::Direct" in main_source,
+    require("void MainActivity::openLibraryStatus()" in main_source and "return title.owned();" in main_source,
             "the library status must count only confirmed direct ownership")
+    hub = main_source.split("class HubAction final",1)[1].split("// Account artwork",1)[0]
+    require("setHideHighlight(true)" in hub and "nvgRoundedRect" in hub and
+            "bar->setDefaultFocusedIndex(0)" in hub and "ScrollingFrame" not in hub,
+            "game hub must paint focus on the action tile")
+    require("openGameDetails(selected);" in main_source and
+            "startCloudTitleStream(selected)" not in main_source and
+            "startCloudTitleStream(game)" not in main_source and
+            "startCloudTitleStream(title)" in main_source,
+            "game selection must open details before Play")
     require("dashboard_prefs_.pins_only" in main_source and "promoteDashboardPin" in main_source,
             "the Home shelf must honor local pin layout preferences")
     require("cloud_filter_ != CloudLibraryFilter::Catalog && (cloud_filter_ == CloudLibraryFilter::All || !cloud_search_query_.empty())" in main_source,

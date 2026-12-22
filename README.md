@@ -8,7 +8,11 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.1.0 · Console experience**
+**Xphere v1.2.0 · Game hubs**
+
+Select a game to see its hub. Press A on Play to stream, move right for collection actions, or press B to return. Achievement counts and points cover recent unlocks matching the game name, not lifetime totals.
+
+After updating, refresh the library while signed in. Owned games checks explicit ownership and account-specific bring-your-own-game evidence from Xbox. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
 
 Press A or B to skip the startup animation. In **Settings → Console experience**, independently switch startup, menu audio and game art on focus on or off. These choices are saved on this device. Pause on a Home game to preview its art. Move off the row to see your wallpaper again.
 

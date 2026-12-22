@@ -18,7 +18,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setMarginRight(14);
     setCornerRadius(5);
     setHighlightCornerRadius(6);
-    setFocusable(!title_.title_id.empty() || (catalog_mode && !officialStoreUrl(title_.product_id).empty()));
+    setFocusable(!title_.title_id.empty() || !officialStoreUrl(title_.product_id).empty());
     setHideHighlightBackground(true);
 
     auto* image = image_ = new brls::Image();

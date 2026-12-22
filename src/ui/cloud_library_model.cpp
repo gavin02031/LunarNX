@@ -97,7 +97,7 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         const bool is_recent = title.is_recent || recent_ids.count(id) != 0;
         const bool is_new = new_ids.count(id) != 0;
         const bool filter_match =
-            (filter == CloudLibraryFilter::All && title.access == api::CloudAccess::Direct) ||
+            (filter == CloudLibraryFilter::All && title.owned()) ||
             filter == CloudLibraryFilter::Catalog ||
             (filter == CloudLibraryFilter::Playable && (is_recent || title.access == api::CloudAccess::Direct || title.access == api::CloudAccess::Subscription || title.access == api::CloudAccess::Free || title.access == api::CloudAccess::Entitled) && api::canAttemptCloudLaunch(title.access)) ||
             (filter == CloudLibraryFilter::Recent && is_recent) ||

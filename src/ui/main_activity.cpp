@@ -699,92 +699,189 @@ private:
     bool was_busy_ = true;
 };
 
-// Catalog details use a distinct page; normal game cards still launch directly.
-class GameDetailsActivity final : public brls::Activity {
+// The highlight is painted by its own action tile. No detached focus
+// rectangle or focusable description between the grid and the action bar.
+class HubAction final : public brls::Box {
+    bool active_ = false;
 public:
-    GameDetailsActivity(api::CloudTitle title, std::vector<DashboardEntry> actions)
-        : title_(std::move(title)), actions_(std::move(actions)) {}
-    brls::View* createContentView() override {
-        auto* page = new brls::Box(brls::Axis::COLUMN);
-        page->setPadding(14, 52, 22, 52);
-        auto* content = new brls::Box(brls::Axis::ROW);
-        content->setGrow(1); content->setHeight(0);
-        auto* art = new brls::Image();
-        art->setWidth(278); art->setHeight(278); art->setCornerRadius(12);
-        art->setMarginRight(24);
-        art->setScalingType(brls::ImageScalingType::FIT);
-        art->setImageFromRes("img/platform/xbox.png");
-        auto& loader = PosterLoader::instance();
-        if (!title_.image_url.empty()) {
-            loader.preview(art, title_.image_url);
-            loader.load(art, title_.image_url, loader.currentBatch());
-        }
-        auto* left = new brls::Box(brls::Axis::COLUMN);
-        left->setWidth(302);
-        left->addView(art);
-        auto* cloud = makeMutedLabel(brls::getStr(api::cloudAccessKey(title_.access)) + "\n" + brls::getStr("lunarnx/dashboard/catalog_access"), 16);
-        cloud->setHeight(100); cloud->setWidth(278); cloud->setIsWrapping(true);
-        left->addView(cloud);
-        content->addView(left);
-        auto* info = new brls::Box(brls::Axis::COLUMN);
-        info->setWidth(0); info->setGrow(1);
-        if (!title_.publisher.empty()) {
-            auto* publisher = makeMutedLabel(title_.publisher, 21);
-            publisher->setHeight(40); publisher->setSingleLine(true);
-            publisher->setTextColor(uiPalette().text);
-            info->addView(publisher);
-        }
-        if (!title_.genre.empty()) {
-            auto* genre = makeMutedLabel(title_.genre, 17);
-            genre->setHeight(32); genre->setTextColor(uiPalette().accent);
-            info->addView(genre);
-        }
-        auto* scroller = new brls::ScrollingFrame();
-        scroller->setHeight(0); scroller->setGrow(1);
-        auto* description = new brls::Box(brls::Axis::COLUMN);
-        auto* summary = makeMutedLabel(title_.description.empty() ?
-            brls::getStr("lunarnx/dashboard/catalog_no_description") : title_.description, 20);
-        summary->setIsWrapping(true);
-        description->addView(summary);
-        scroller->setContentView(description);
-        info->addView(scroller);
-        auto* options = new brls::Box(brls::Axis::COLUMN);
-        for (const auto& action : actions_) {
-            auto* button = makeSidebarButton(action.label, false, action.icon);
-            button->setHeight(46); button->setMarginBottom(6);
-            button->setCornerRadius(10); button->setBackgroundColor(nvgRGB(31,34,41));
-            button->registerClickAction([fn = action.action](brls::View*) {
-                return brls::Application::popActivity(brls::TransitionAnimation::NONE, fn);
-            });
-            options->addView(button);
-        }
-        info->addView(options);
-        content->addView(info);
-        const auto url = officialStoreUrl(title_.product_id);
-        if (!url.empty()) {
-            auto* store = new brls::Box(brls::Axis::COLUMN);
-            store->setWidth(224); store->setMarginLeft(20);
-            store->setPadding(14, 14, 14, 14); store->setCornerRadius(12);
-            store->setBackgroundColor(nvgRGB(31,34,41));
-            auto* label = makeMutedLabel(brls::getStr("lunarnx/dashboard/store_link"), 20);
-            label->setHeight(42); label->setTextColor(uiPalette().text);
-            store->addView(label);
-            auto* qr = new QrCodeView(184);
-            qr->setQrCode(makeQrCode(url));
-            store->addView(qr);
-            auto* hint = makeMutedLabel(brls::getStr("lunarnx/dashboard/store_scan"), 16);
-            hint->setIsWrapping(true); hint->setMarginTop(12);
-            store->addView(hint);
-            content->addView(store);
-        }
-        page->addView(content);
-        page->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B,
-            [](brls::View*) { return brls::Application::popActivity(); });
-        return makeAppFrame(title_.name, page);
+    HubAction(const DashboardEntry& entry, float width, bool primary, brls::Label* hint)
+        : Box(brls::Axis::ROW) {
+        setWidth(width); setHeight(72); setMarginRight(14);
+        setFocusable(true); setHideHighlight(true); setHideHighlightBackground(true);
+        auto* face=makeSidebarButton(primary ? entry.label : "",false,entry.icon);
+        face->setFocusable(false); face->setWidth(width); face->setHeight(72);
+        face->setBackgroundColor(primary ? uiPalette().accent_soft : nvgRGBA(15,18,25,222));
+        face->setFontSize(22);
+        addView(face);
+        getFocusEvent()->subscribe([hint,label=entry.label](brls::View*) {
+            hint->setText("A    "+label+"        B    "+brls::getStr("lunarnx/common/back"));
+            menuAudio().play(Cue::Move);
+        });
+        registerClickAction([fn=entry.action](brls::View*) {
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE,fn);
+        });
     }
-private:
+    void onFocusGained() override { Box::onFocusGained(); active_=true; }
+    void onFocusLost() override { Box::onFocusLost(); active_=false; }
+    void draw(NVGcontext* vg,float x,float y,float w,float h,brls::Style style,brls::FrameContext* ctx) override {
+        Box::draw(vg,x,y,w,h,style,ctx);
+        if (!active_) return;
+        nvgSave(vg);
+        nvgBeginPath(vg); nvgRoundedRect(vg,x-4,y-4,w+8,h+8,8);
+        nvgStrokeColor(vg,uiPalette().accent); nvgStrokeWidth(vg,4); nvgStroke(vg);
+        nvgRestore(vg);
+    }
+};
+
+class GameDetailsActivity final : public brls::Activity {
     api::CloudTitle title_;
     std::vector<DashboardEntry> actions_;
+    std::shared_ptr<app::StreamController> ctrl_;
+    std::shared_ptr<std::atomic_bool> alive_=std::make_shared<std::atomic_bool>(true);
+public:
+    GameDetailsActivity(api::CloudTitle title, std::vector<DashboardEntry> actions,
+                        std::shared_ptr<app::StreamController> ctrl)
+        : title_(std::move(title)), actions_(std::move(actions)), ctrl_(std::move(ctrl)) {}
+    ~GameDetailsActivity() { alive_->store(false); }
+    brls::View* createContentView() override {
+        auto* root=new brls::Box(brls::Axis::COLUMN);
+        root->setBackgroundColor(uiPalette().background);
+        auto& loader=PosterLoader::instance();
+        auto batch=loader.currentBatch();
+        auto* hero=new GameArt(true);
+        root->addView(hero);
+        hero->load(title_.image_url,artworkSource(title_.product_id,title_.hero_url,title_.image_url),batch);
+        auto* page=new brls::Box(brls::Axis::COLUMN);
+        page->setGrow(1); page->setPadding(44,52,24,52);
+        page->setBackgroundColor(nvgRGBA(8,11,18,125));
+        root->addView(page);
+        auto line=[](brls::Box* parent,const std::string& text,int size,int height) {
+            auto* label=makeMutedLabel(text,size);
+            label->setSingleLine(true); label->setHeight(height);
+            label->setTextColor(uiPalette().text);
+            parent->addView(label);
+            return label;
+        };
+        auto* name=line(page,title_.name,38,58);
+        auto* meta=line(page,"",19,36);
+        auto* cards=new brls::Box(brls::Axis::ROW);
+        cards->setHeight(334); cards->setMarginTop(25); page->addView(cards);
+        auto panel=[cards](int width) {
+            auto* box=new brls::Box(brls::Axis::COLUMN);
+            box->setWidth(width); box->setHeight(334); box->setMarginRight(14);
+            box->setBackgroundColor(nvgRGBA(18,22,30,213)); box->setCornerRadius(8);
+            box->setPadding(16,16,16,16); cards->addView(box);
+            return box;
+        };
+        auto* cover=panel(284);
+        auto* art=new brls::Image();
+        art->setWidth(252); art->setHeight(252); art->setCornerRadius(6);
+        art->setScalingType(brls::ImageScalingType::FIT);
+        art->setImageFromRes("img/platform/xbox.png");
+        cover->addView(art);
+        if (!title_.image_url.empty()) {
+            loader.preview(art,title_.image_url); loader.load(art,title_.image_url,batch);
+        }
+        line(cover,brls::getStr(api::cloudAccessKey(title_.access)),17,48);
+        auto* stats=panel(273);
+        line(stats,brls::getStr("lunarnx/dashboard/achievements"),20,38);
+        auto* score=line(stats,brls::getStr("lunarnx/dashboard/loading"),22,56);
+        score->setTextColor(uiPalette().accent);
+        auto* status=line(stats,"",16,38);
+        auto* recent=new brls::Box(brls::Axis::COLUMN);
+        stats->addView(recent);
+        const auto url=officialStoreUrl(title_.product_id);
+        auto* info=panel(url.empty()?590:352);
+        line(info,brls::getStr("lunarnx/common/about"),21,40);
+        auto* summary=makeMutedLabel("",18);
+        summary->setIsWrapping(true); summary->setHeight(255);
+        info->addView(summary);
+        auto update=[name,meta,summary](const api::CloudTitle& game) {
+            name->setText(game.name);
+            std::string detail=game.publisher;
+            if (!game.genre.empty()) detail+=(detail.empty()?"":"   ·   ")+game.genre;
+            if (game.owned()) detail+=(detail.empty()?"":"   ·   ")+brls::getStr("lunarnx/dashboard/access_direct");
+            meta->setText(detail.empty()?brls::getStr("lunarnx/dashboard/catalog_access"):detail);
+            auto text=game.description;
+            if (text.size()>225) {
+                size_t n=225;
+                while (n && (static_cast<unsigned char>(text[n])&192)==128) --n;
+                text.resize(n); text+="…";
+            }
+            summary->setText(text.empty()?brls::getStr("lunarnx/dashboard/catalog_no_description"):text);
+        };
+        update(title_);
+        if (!url.empty()) {
+            auto* store=panel(222);
+            line(store,brls::getStr("lunarnx/dashboard/store_link"),19,38);
+            auto* qr=new QrCodeView(184); qr->setQrCode(makeQrCode(url)); store->addView(qr);
+            auto* hint=makeMutedLabel(brls::getStr("lunarnx/dashboard/store_scan"),15);
+            hint->setIsWrapping(true); hint->setMarginTop(10); store->addView(hint);
+        }
+        auto* bar=new brls::Box(brls::Axis::ROW);
+        bar->setHeight(72); bar->setMarginTop(28); page->addView(bar);
+        auto* hint=line(page,"",18,65);
+        if (title_.title_id.empty() || !api::canAttemptCloudLaunch(title_.access))
+            actions_.insert(actions_.begin(),{brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}});
+
+        brls::View* previous=nullptr;
+        for (size_t i=0;i<actions_.size();++i) {
+            auto* button=new HubAction(actions_[i],i?88:284,i==0,hint);
+            bar->addView(button);
+            if (previous) {
+                previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT,button);
+                button->setCustomNavigationRoute(brls::FocusDirection::LEFT,previous);
+            }
+            previous=button;
+        }
+        bar->setDefaultFocusedIndex(0); page->setDefaultFocusedIndex(3); root->setDefaultFocusedIndex(1);
+        root->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
+            [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
+        auto alive=alive_;
+        if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,score,status,recent,line,batch]() mutable {
+            auto cancel=[alive] {return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
+            if (!game.product_id.empty() && (game.image_url.empty() || game.description.empty())) {
+                auto result=ctrl->hydrateCloudPage({game},cancel);
+                if (cancel()) return;
+                for (const auto& item : result) if (item.product_id==game.product_id) {
+                    if (!item.name.empty()) game.name=item.name;
+                    if (!item.description.empty()) game.description=item.description;
+                    if (!item.publisher.empty()) game.publisher=item.publisher;
+                    if (!item.genre.empty()) game.genre=item.genre;
+                    if (!item.image_url.empty() && game.image_url.empty()) {
+                        game.image_url=item.image_url;
+                        brls::sync([alive,art,hero,game,item,batch] {
+                            if (!alive->load()) return;
+                            PosterLoader::instance().load(art,game.image_url,batch);
+                            hero->load(game.image_url,artworkSource(game.product_id,item.hero_url,game.image_url),batch);
+                        });
+                    }
+                    brls::sync([alive,update,game] { if (alive->load()) update(game); });
+                    break;
+                }
+            }
+            if (cancel()) return;
+            auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel);
+            if (cancel()) return;
+            brls::sync([alive,game,score,status,recent,line,data=std::move(data)] {
+                if (!alive->load()) return;
+                score->setText("");
+                if (!data.available) { status->setText(brls::getStr("lunarnx/dashboard/unavailable")); return; }
+                unsigned count=0,total=0;
+                bool complete=true;
+                for (const auto& row : data.rows) {
+                    if (row.game_name.empty() || row.game_name!=game.name) continue;
+                    if (++count<=4) line(recent,row.name,16,39);
+                    if (row.score.empty() || row.score.size()>5 || row.score.find_first_not_of("0123456789")!=std::string::npos)
+                        complete=false;
+                    else total+=std::stoul(row.score);
+                }
+                if (complete && count) score->setText(std::to_string(total)+" G");
+                status->setText(brls::getStr("lunarnx/dashboard/recent_unlocked")+"  ·  "+std::to_string(count));
+            });
+        })) score->setText(brls::getStr("lunarnx/dashboard/unavailable"));
+        return root;
+    }
 };
 
 // Account artwork requests share the bounded poster cache; a Guide never
@@ -856,8 +953,9 @@ public:
     ProfileActivity(std::shared_ptr<app::StreamController> ctrl,
                     api::DashboardAccount profile,
                     std::shared_ptr<const std::string> gamerpic,
-                    DashboardPreferences prefs, std::function<bool(const DashboardPreferences&)> save)
-        : ctrl_(std::move(ctrl)), profile_(std::move(profile)), gamerpic_(std::move(gamerpic)), prefs_(std::move(prefs)), save_(std::move(save)) {}
+                    DashboardPreferences prefs, std::function<bool(const DashboardPreferences&)> save,
+                    std::function<void(api::CloudTitle)> show_game)
+        : ctrl_(std::move(ctrl)), profile_(std::move(profile)), gamerpic_(std::move(gamerpic)), prefs_(std::move(prefs)), save_(std::move(save)), show_game_(std::move(show_game)) {}
     ~ProfileActivity() { alive_->store(false); }
     brls::View* createContentView() override {
         auto* page = new brls::Box(brls::Axis::ROW);
@@ -1064,10 +1162,8 @@ public:
                 recentList->addView(recentRow);
             }
             auto* item = new CloudGameCard(game, false, PosterLoader::instance().currentBatch(),
-                [](const api::CloudTitle& selected) {
-                    auto* dialog = new brls::Dialog(selected.name + (selected.publisher.empty() ? "" : "\n" + selected.publisher));
-                    dialog->addButton(brls::getStr("lunarnx/common/back"), [] {});
-                    dialog->open();
+                [open=show_game_](const api::CloudTitle& selected) {
+                    brls::Application::popActivity(brls::TransitionAnimation::NONE,[open,selected]{ open(selected); });
                 }, 150);
             if (recentCount % 4 == 0) item->setCustomNavigationRoute(brls::FocusDirection::LEFT, back);
             recentRow->addView(item);
@@ -1184,6 +1280,7 @@ private:
     std::shared_ptr<const std::string> gamerpic_;
     DashboardPreferences prefs_;
     std::function<bool(const DashboardPreferences&)> save_;
+    std::function<void(api::CloudTitle)> show_game_;
     std::string design() const {
         const std::string designs[]={kAccentWallpaper,kPrismWallpaper,kTideWallpaper,kAuroraWallpaper,kDuskWallpaper,kMidnightWallpaper};
         return designs[prefs_.banner];
@@ -1922,8 +2019,8 @@ void MainActivity::openGroup(size_t index) {
     if(index>=dashboard_prefs_.groups.size())return;
     const auto& group=dashboard_prefs_.groups[index];const auto all=ctrl_->getCloudTitles();std::vector<api::CloudTitle> titles;
     for(const auto& key:group.titles){auto it=std::find_if(all.begin(),all.end(),[&](const auto& item){return cloudFavoriteKey(item)==key;}); if(it!=all.end())titles.push_back(*it);}
-    brls::Application::pushActivity(new GroupShelfActivity(groupLabel(group,index),std::move(titles),[this](api::CloudTitle game,bool details){
-        if(details||game.title_id.empty()||!api::canAttemptCloudLaunch(game.access))openGameDetails(game);else startCloudTitleStream(game);
+    brls::Application::pushActivity(new GroupShelfActivity(groupLabel(group,index),std::move(titles),[this](api::CloudTitle game,bool){
+        openGameDetails(game);
     }));
 }
 void MainActivity::openHomePreferences() {
@@ -2150,7 +2247,7 @@ void MainActivity::openGameDetails(const api::CloudTitle& title) {
         actions.push_back({brls::getStr(play_later_.count(key) ? "lunarnx/dashboard/play_later_remove" : "lunarnx/dashboard/play_later_add"),
             UiIcon::Recent, [this, title] { togglePlayLater(title); }});
     }
-    brls::Application::pushActivity(new GameDetailsActivity(title, std::move(actions)));
+    brls::Application::pushActivity(new GameDetailsActivity(title, std::move(actions),ctrl_),brls::TransitionAnimation::NONE);
 }
 
 void MainActivity::openCatalog() {
@@ -2243,7 +2340,7 @@ void MainActivity::openGuide() {
     };
     for (const auto& game : effectiveRecentTitles()) {
         if (game.title_id.empty() || !api::canAttemptCloudLaunch(game.access)) continue;
-        guide->recent.push_back({game.name, UiIcon::Resume, [this, game] { startCloudTitleStream(game); }, game.image_url});
+        guide->recent.push_back({game.name, UiIcon::Resume, [this, game] { openGameDetails(game); }, game.image_url});
         if (guide->recent.size() == 3) break;
     }
     guide->system = {
@@ -2257,7 +2354,8 @@ void MainActivity::openGuide() {
 
 void MainActivity::openProfile() {
     brls::Application::pushActivity(new ProfileActivity(ctrl_, profile_, gamerpic_, dashboard_prefs_,
-        [this,alive=alive_](const DashboardPreferences& prefs){return alive->load() && persistDashboard(prefs);}));
+        [this,alive=alive_](const DashboardPreferences& prefs){return alive->load() && persistDashboard(prefs);},
+        [this,alive=alive_](api::CloudTitle game){ if (alive->load()) openGameDetails(game); }));
 }
 
 void MainActivity::browse(CloudLibraryFilter filter, bool search) {
@@ -2323,7 +2421,7 @@ void MainActivity::refreshShelf() {
         covers_.push_back(cover);
         if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
         tile->registerClickAction([this, game](brls::View*) {
-            startCloudTitleStream(game);
+            openGameDetails(game);
             return true;
         });
         bindWallpaper(tile, game);
@@ -2839,7 +2937,7 @@ void MainActivity::openCloudPlaytime() {
 void MainActivity::openLibraryStatus() {
     const auto titles=ctrl_->getCloudTitles();
     const auto owned=std::count_if(titles.begin(),titles.end(),[](const auto& title){
-        return title.access==api::CloudAccess::Direct;
+        return title.owned();
     });
     const auto state=fetching_cloud_->load()?"lunarnx/dashboard/library_sync_busy":
         !ctrl_->getCloudTitleFetchError().empty()?"lunarnx/dashboard/library_sync_failed":
@@ -3309,8 +3407,7 @@ brls::View* MainActivity::appendCloudCards(
             auto* card = new CloudGameCard(
                 title, new_ids.count(key) != 0, cloud_poster_batch_,
                 [this](const lunar::api::CloudTitle& selected) {
-                    if (cloud_filter_ == CloudLibraryFilter::Catalog || !api::canAttemptCloudLaunch(selected.access)) openGameDetails(selected);
-                    else startCloudTitleStream(selected);
+                    openGameDetails(selected);
                 }, cover_size, cloud_filter_ == CloudLibraryFilter::Catalog);
             if (!title.product_id.empty() && (title.image_url.empty() || title.name == title.title_id)) {
                 missing.push_back(title); cards.push_back(card);
