@@ -51,6 +51,12 @@ def main() -> None:
     require("setHideHighlight(true)" in hub and "nvgRoundedRect" in hub and
             "bar->setDefaultFocusedIndex(0)" in hub and "ScrollingFrame" not in hub,
             "game hub must paint focus on the action tile")
+    require("QrCodeView" not in hub and "gallery(stats" in hub and "gallery(store" in hub
+            and "FocusDirection::UP" in hub and "fetchAddons" in hub and "hubImage(recent" in hub,
+            "game hub must navigate to illustrated achievement and add-on galleries")
+    require("inventory.xboxlive.com/users/me/inventory" in controller_source and
+            "expandSatisfyingEntitlements=false" in controller_source,
+            "library refresh should request only direct inventory")
     require("openGameDetails(selected);" in main_source and
             "startCloudTitleStream(selected)" not in main_source and
             "startCloudTitleStream(game)" not in main_source and

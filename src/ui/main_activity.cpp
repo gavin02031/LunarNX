@@ -699,6 +699,115 @@ private:
     bool was_busy_ = true;
 };
 
+brls::Box* makeAccountRow(const api::DashboardAccountRow&,bool,bool,brls::Image** source=nullptr);
+
+std::string hubExcerpt(std::string text,size_t limit) {
+    for(auto& c:text) if(c=='\r' || c=='\n' || c=='\t') c=' ';
+    if(text.size()<=limit) return text;
+    while(limit && (static_cast<unsigned char>(text[limit])&192)==128) --limit;
+    return text.substr(0,limit)+"…";
+}
+
+// The spotlight borrows the selected row's texture. This avoids reassigning
+// in-flight artwork to the wrong title during fast controller navigation.
+class HubSpotlight final : public brls::Box {
+public:
+    brls::Image* source=nullptr;
+    HubSpotlight():Box(brls::Axis::COLUMN) {}
+    void draw(NVGcontext* vg,float x,float y,float w,float h,brls::Style style,brls::FrameContext* ctx) override {
+        Box::draw(vg,x,y,w,h,style,ctx);
+        if(!source || source->getTexture()<=0) return;
+        const int texture=source->getTexture();
+        int iw=0,ih=0;
+        nvgImageSize(vg,texture,&iw,&ih);
+        if(iw<=0 || ih<=0) return;
+        float scale=std::min(w/iw,h/ih);
+        float left=x+(w-iw*scale)/2;
+        nvgSave(vg);
+        nvgBeginPath(vg); nvgRoundedRect(vg,left,y,iw*scale,ih*scale,10);
+        nvgFillPaint(vg,nvgImagePattern(vg,left,y,iw*scale,ih*scale,0,texture,1)); nvgFill(vg);
+        nvgRestore(vg);
+    }
+};
+
+class HubGallery final : public brls::Activity {
+    std::string heading_;
+    std::vector<api::DashboardAccountRow> rows_;
+public:
+    HubGallery(std::string heading,const std::vector<api::DashboardAccountRow>& rows)
+        :heading_(std::move(heading)),rows_(rows) {}
+    bool isTranslucent() override {return true;}
+    brls::View* createContentView() override {
+        auto* shade=new brls::Box(brls::Axis::COLUMN);
+        shade->setBackgroundColor(nvgRGBA(0,0,0,173));
+        shade->setPadding(76,98,76,98);
+        auto* body=new brls::Box(brls::Axis::ROW);
+        body->setBackgroundColor(nvgRGBA(16,20,29,250)); body->setCornerRadius(14);
+        body->setHeight(568); body->setPadding(26,30,26,30); shade->addView(body);
+        auto* column=new brls::Box(brls::Axis::COLUMN);
+        column->setWidth(536); body->addView(column);
+        auto* header=makeMutedLabel(heading_,24);
+        header->setSingleLine(true); header->setTextColor(uiPalette().text); header->setHeight(48);
+        column->addView(header);
+        auto* scroll=new brls::ScrollingFrame();
+        scroll->setHeight(458); column->addView(scroll);
+        auto* list=new brls::Box(brls::Axis::COLUMN); list->setPadding(8,10,8,10); scroll->setContentView(list);
+        auto* preview=new brls::Box(brls::Axis::COLUMN);
+        preview->setWidth(452); preview->setMarginLeft(32); body->addView(preview);
+        auto* art=new HubSpotlight(); art->setHeight(206); preview->addView(art);
+        auto* name=makeMutedLabel("",23); name->setHeight(66); name->setIsWrapping(true);
+        name->setTextColor(uiPalette().text); preview->addView(name);
+        auto* detail=makeMutedLabel("",17); detail->setHeight(38); detail->setSingleLine(true);
+        detail->setTextColor(uiPalette().accent); preview->addView(detail);
+        auto* description=makeMutedLabel("",17); description->setHeight(158); description->setIsWrapping(true);
+        preview->addView(description);
+        auto* position=makeMutedLabel("",16); position->setHeight(38); preview->addView(position);
+        for(size_t i=0;i<rows_.size();++i) {
+            const auto& row=rows_[i];
+            brls::Image* image=nullptr;
+            auto* item=makeAccountRow(row,false,i<8,&image);
+            auto select=[this,i,image,art,name,detail,description,position] {
+                const auto& data=rows_[i];
+                art->source=image;
+                name->setText(hubExcerpt(data.name,55));
+                detail->setText(data.detail);
+                description->setText(hubExcerpt(data.description,188));
+                position->setText(std::to_string(i+1)+" / "+std::to_string(rows_.size())+
+                    "      A  "+brls::getStr("lunarnx/dashboard/details")+"      B  "+brls::getStr("lunarnx/common/back"));
+            };
+            if(!i) select();
+            item->getFocusEvent()->subscribe([select](brls::View*) {select(); menuAudio().play(Cue::Move);});
+            item->registerClickAction([this,i](brls::View*) {
+                const auto& data=rows_[i];
+                auto* dialog=new brls::Dialog(data.name+"\n"+data.detail+"\n\n"+hubExcerpt(data.description,500));
+                dialog->addButton(brls::getStr("lunarnx/common/back"),[]{});
+                dialog->open(); return true;
+            });
+            list->addView(item);
+        }
+        column->setDefaultFocusedIndex(1); body->setDefaultFocusedIndex(0);
+        shade->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
+            [](brls::View*) {menuAudio().play(Cue::Back); return brls::Application::popActivity(brls::TransitionAnimation::NONE);});
+        return shade;
+    }
+};
+
+struct HubCollection {
+    std::vector<api::DashboardAccountRow> rows;
+    std::string state="lunarnx/dashboard/loading";
+};
+
+brls::Image* hubImage(brls::Box* parent,const api::DashboardAccountRow& row,int size,PosterLoader::BatchId batch) {
+    auto* image=new brls::Image();
+    image->setWidth(size); image->setHeight(size); image->setCornerRadius(6);
+    image->setScalingType(brls::ImageScalingType::FIT);
+    image->setImageFromRes("img/platform/xbox.png");
+    parent->addView(image);
+    auto url=api::dashboardImageUrl(row.image);
+    if(!url.empty()) PosterLoader::instance().load(image,url,batch,false,api::dashboardImageUrl(row.image_fallback));
+    return image;
+}
+
 // The highlight is painted by its own action tile. No detached focus
 // rectangle or focusable description between the grid and the action bar.
 class HubAction final : public brls::Box {
@@ -794,47 +903,47 @@ public:
         if (!title_.image_url.empty()) {
             loader.preview(art,title_.image_url); loader.load(art,title_.image_url,batch);
         }
-        line(cover,brls::getStr(api::cloudAccessKey(title_.access)),17,48);
-        auto* stats=panel(273);
-        line(stats,brls::getStr("lunarnx/dashboard/game_stats"),20,34);
-        line(stats,brls::getStr("lunarnx/dashboard/time_played"),16,25);
-        auto* playtime=line(stats,brls::getStr("lunarnx/dashboard/loading"),22,38);
-        playtime->setTextColor(uiPalette().accent);
-        line(stats,brls::getStr("lunarnx/dashboard/game_gamerscore"),16,25);
-        auto* score=line(stats,"—",22,38);
-        auto* status=line(stats,"",17,34);
-        line(stats,brls::getStr("lunarnx/dashboard/recent_unlocked"),16,28);
-        auto* recent=new brls::Box(brls::Axis::COLUMN);
-        stats->addView(recent);
-        const auto url=officialStoreUrl(title_.product_id);
-        auto* info=panel(url.empty()?590:352);
+        line(cover,brls::getStr(title_.owned()?"lunarnx/dashboard/access_direct":api::cloudAccessKey(title_.access)),17,48);
+        auto awards=std::make_shared<HubCollection>();
+        auto extras=std::make_shared<HubCollection>();
+        auto* stats=panel(300);
+        line(stats,brls::getStr("lunarnx/dashboard/game_stats"),21,34);
+        auto* playtime=line(stats,brls::getStr("lunarnx/dashboard/loading"),17,35);
+        line(stats,brls::getStr("lunarnx/dashboard/game_gamerscore"),15,23);
+        auto* score=line(stats,"—",25,39);
+        score->setTextColor(uiPalette().accent);
+        auto* track=new brls::Box(brls::Axis::ROW);
+        track->setHeight(7); track->setCornerRadius(3); track->setBackgroundColor(nvgRGBA(255,255,255,52));
+        auto* fill=new brls::Box(brls::Axis::ROW); fill->setHeight(7); fill->setWidth(0);
+        fill->setBackgroundColor(uiPalette().accent); fill->setCornerRadius(3); track->addView(fill); stats->addView(track);
+        auto* status=line(stats,brls::getStr("lunarnx/dashboard/profile_achievements"),17,40);
+        auto* recent=new brls::Box(brls::Axis::ROW);
+        recent->setHeight(66); recent->setAlignItems(brls::AlignItems::CENTER); stats->addView(recent);
+        auto* latest=line(stats,"",15,28);
+        line(stats,brls::getStr("lunarnx/dashboard/browse_awards"),15,29)->setTextColor(uiPalette().accent);
+        auto* info=panel(298);
         line(info,brls::getStr("lunarnx/common/about"),21,40);
-        auto* summary=makeMutedLabel("",18);
-        summary->setIsWrapping(true); summary->setHeight(255);
-        info->addView(summary);
-        auto update=[name,meta,summary](const api::CloudTitle& game) {
+        auto* summary=makeMutedLabel("",17);
+        summary->setIsWrapping(true); summary->setHeight(226); info->addView(summary);
+        line(info,brls::getStr("lunarnx/dashboard/read_more"),15,36)->setTextColor(uiPalette().accent);
+        auto description=std::make_shared<std::string>();
+        auto update=[name,meta,summary,description](const api::CloudTitle& game) {
             name->setText(game.name);
             std::string detail=game.publisher;
             if (!game.genre.empty()) detail+=(detail.empty()?"":"   ·   ")+game.genre;
-            if (game.owned()) detail+=(detail.empty()?"":"   ·   ")+brls::getStr("lunarnx/dashboard/access_direct");
             meta->setText(detail.empty()?brls::getStr("lunarnx/dashboard/catalog_access"):detail);
-            auto text=game.description;
-            if (text.size()>300) {
-                size_t n=300;
-                while (n && (static_cast<unsigned char>(text[n])&192)==128) --n;
-                text.resize(n); text+="…";
-            }
-            summary->setText(text.empty()?brls::getStr("lunarnx/dashboard/catalog_no_description"):text);
+            *description=game.description;
+            summary->setText(description->empty()?brls::getStr("lunarnx/dashboard/catalog_no_description"):hubExcerpt(*description,210));
         };
         update(title_);
         if (title_.description.empty()) summary->setText(brls::getStr("lunarnx/dashboard/loading"));
-        if (!url.empty()) {
-            auto* store=panel(222);
-            line(store,brls::getStr("lunarnx/dashboard/store_link"),19,38);
-            auto* qr=new QrCodeView(184); qr->setQrCode(makeQrCode(url)); store->addView(qr);
-            auto* hint=makeMutedLabel(brls::getStr("lunarnx/dashboard/store_scan"),15);
-            hint->setIsWrapping(true); hint->setMarginTop(10); store->addView(hint);
-        }
+        auto* store=panel(238);
+        auto* storeTitle=line(store,brls::getStr("lunarnx/dashboard/addons"),20,36);
+        auto* tile=new brls::Box(brls::Axis::ROW); tile->setHeight(158);
+        tile->setJustifyContent(brls::JustifyContent::CENTER); store->addView(tile);
+        auto* dlc=makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"),16);
+        dlc->setHeight(74); dlc->setIsWrapping(true); dlc->setTextColor(uiPalette().text); store->addView(dlc);
+        auto* browse=line(store,"",15,32); browse->setTextColor(uiPalette().accent);
         auto* bar=new brls::Box(brls::Axis::ROW);
         bar->setHeight(HubAction::actionHeight); bar->setMarginTop(16); page->addView(bar);
         auto* hint=makeMutedLabel("",17);
@@ -845,10 +954,39 @@ public:
         if (title_.title_id.empty() || !api::canAttemptCloudLaunch(title_.access))
             actions_.insert(actions_.begin(),{brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}});
 
+        auto enable=[hint,bar](brls::Box* card,const std::string& label) {
+            card->setFocusable(true); card->setHideHighlightBackground(true);
+            card->setCustomNavigationRoute(brls::FocusDirection::DOWN,bar);
+            card->getFocusEvent()->subscribe([hint,label](brls::View*) {
+                hint->setText("A    "+label+"        B    "+brls::getStr("lunarnx/common/back"));
+                menuAudio().play(Cue::Move);
+            });
+        };
+        auto gallery=[enable](brls::Box* card,const std::string& heading,std::shared_ptr<HubCollection> data) {
+            enable(card,heading);
+            card->registerClickAction([heading,data](brls::View*) {
+                if(data->rows.empty()) {brls::Application::notify(brls::getStr(data->state)); return true;}
+                menuAudio().play(Cue::Select);
+                brls::Application::pushActivity(new HubGallery(heading,data->rows),brls::TransitionAnimation::NONE);
+                return true;
+            });
+        };
+        gallery(stats,brls::getStr("lunarnx/dashboard/profile_achievements"),awards);
+        gallery(store,brls::getStr("lunarnx/dashboard/addons"),extras);
+        enable(info,brls::getStr("lunarnx/common/about"));
+        info->registerClickAction([description](brls::View*) {
+            auto* dialog=new brls::Dialog(description->empty()?brls::getStr("lunarnx/dashboard/catalog_no_description"):hubExcerpt(*description,650));
+            dialog->addButton(brls::getStr("lunarnx/common/back"),[]{}); dialog->open(); return true;
+        });
+        stats->setCustomNavigationRoute(brls::FocusDirection::RIGHT,info);
+        info->setCustomNavigationRoute(brls::FocusDirection::LEFT,stats);
+        info->setCustomNavigationRoute(brls::FocusDirection::RIGHT,store);
+        store->setCustomNavigationRoute(brls::FocusDirection::LEFT,info);
         brls::View* previous=nullptr;
         for (size_t i=0;i<actions_.size();++i) {
             auto* button=new HubAction(actions_[i],i?88:284,i==0,hint);
             bar->addView(button);
+            button->setCustomNavigationRoute(brls::FocusDirection::UP,i<3?stats:info);
             if (previous) {
                 previous->setCustomNavigationRoute(brls::FocusDirection::RIGHT,button);
                 button->setCustomNavigationRoute(brls::FocusDirection::LEFT,previous);
@@ -863,7 +1001,7 @@ public:
         root->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
             [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         auto alive=alive_;
-        if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,playtime,score,status,recent,line,batch]() mutable {
+        if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,playtime,score,status,recent,latest,fill,awards,batch]() mutable {
             auto cancel=[alive] {return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
             if (!game.product_id.empty() && (game.image_url.empty() || game.description.empty())) {
                 auto result=ctrl->hydrateCloudPage({game},cancel);
@@ -894,36 +1032,76 @@ public:
                 if (game.xbox_title_id.empty()) game.xbox_title_id=store.title_id;
             }
             brls::sync([alive,update,game] {if (alive->load()) update(game);});
-            auto totals=ctrl->fetchGameHubStats(game,cancel);
+            api::GameAwards results;
+            auto totals=ctrl->fetchGameHubStats(game,results,cancel);
             if (cancel()) return;
-            auto fraction=[](long long value,long long max,const char* suffix) {
-                if(value<0) return std::string("—");
-                return std::to_string(value)+(max>0?" / "+std::to_string(max):"")+suffix;
-            };
-            brls::sync([alive,totals,playtime,score,status,fraction] {
-                if (!alive->load()) return;
-                if (totals.minutes<0) playtime->setText(brls::getStr("lunarnx/dashboard/stat_unavailable"));
-                else playtime->setText(brls::getStr("lunarnx/dashboard/playtime_format",totals.minutes/60,totals.minutes%60));
-                score->setText(fraction(totals.earned,totals.possible," G"));
-                status->setText(brls::getStr("lunarnx/dashboard/achievements")+"  "+fraction(totals.unlocked,totals.total,""));
-            });
-            if (cancel()) return;
-            auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel,totals.title_id);
-            if (cancel()) return;
-            brls::sync([alive,game,totals,recent,line,data=std::move(data)] {
-                if (!alive->load()) return;
-                unsigned count=0;
-                if (data.available) for (const auto& row : data.rows) {
-                    if (!totals.title_id.empty() && !row.game_title_id.empty()) {
-                        if (row.game_title_id!=totals.title_id) continue;
-                    } else if (row.game_name.empty() || row.game_name!=game.name) continue;
-                    if (++count<=2) line(recent,row.name,16,36);
+            if(results.rows.empty()) {
+                auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel,totals.title_id);
+                if(cancel()) return;
+                for(auto& row:data.rows) {
+                    if(!totals.title_id.empty() && !row.game_title_id.empty()) {
+                        if(row.game_title_id!=totals.title_id) continue;
+                    } else if(row.game_name.empty() || row.game_name!=game.name) continue;
+                    row.detail="earned";
+                    results.rows.push_back(std::move(row));
                 }
-                if (!count) line(recent,brls::getStr(data.available?"lunarnx/dashboard/no_recent_game_unlocks":"lunarnx/dashboard/stat_unavailable"),15,32);
+            }
+            brls::sync([alive,totals,playtime,score,status,fill,awards,recent,latest,batch,results=std::move(results)]() mutable {
+                if(!alive->load()) return;
+                auto fraction=[](long long value,long long max) -> std::string {
+                    if(value<0) return brls::getStr("lunarnx/dashboard/stat_unavailable");
+                    return std::to_string(value)+(max>0?" / "+std::to_string(max):"");
+                };
+                auto time=totals.minutes<0?brls::getStr("lunarnx/dashboard/stat_unavailable"):
+                    brls::getStr("lunarnx/dashboard/playtime_format",totals.minutes/60,totals.minutes%60);
+                playtime->setText(brls::getStr("lunarnx/dashboard/time_played")+"    "+time);
+                score->setText(fraction(totals.earned,totals.possible)+(totals.earned>=0?" G":""));
+                if(totals.possible>0 && totals.earned>=0)
+                    fill->setWidth(268.0f*totals.earned/totals.possible);
+                status->setText(brls::getStr("lunarnx/dashboard/profile_achievements")+"   "+fraction(totals.unlocked,totals.total));
+                awards->rows=std::move(results.rows);
+                awards->state="lunarnx/dashboard/stat_unavailable";
+                unsigned shown=0;
+                for(auto& row:awards->rows) {
+                    const bool unlocked=row.detail=="earned";
+                    if(row.name.empty()) row.name=brls::getStr("lunarnx/dashboard/secret_award");
+                    row.detail=brls::getStr(unlocked?"lunarnx/dashboard/earned":"lunarnx/dashboard/locked");
+                    if(!row.score.empty()) row.detail+="   ·   "+row.score+" G";
+                    if(row.timestamp.size()>=10) row.detail+="   ·   "+row.timestamp.substr(0,10);
+                    if(shown<4) {
+                        hubImage(recent,row,58,batch)->setMarginRight(10);
+                        if(!shown) latest->setText(row.name);
+                        ++shown;
+                    }
+                }
+                if(!shown) latest->setText(brls::getStr(awards->state));
             });
         })) {
             update(title_);
-            playtime->setText(brls::getStr("lunarnx/dashboard/stat_unavailable"));
+            awards->state="lunarnx/dashboard/stat_unavailable";
+            playtime->setText(brls::getStr(awards->state));
+        }
+        if (!lunar::platform::startNetworkWorker("game-addons",[alive,ctrl=ctrl_,key=title_.product_id,extras,tile,dlc,browse,batch,storeTitle] {
+            auto cancel=[alive] {return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
+            auto result=ctrl->fetchAddons(key,cancel);
+            if(cancel()) return;
+            brls::sync([alive,extras,tile,dlc,browse,batch,storeTitle,result=std::move(result)]() mutable {
+                if(!alive->load()) return;
+                extras->rows=std::move(result.rows);
+                extras->state=result.available?"lunarnx/dashboard/no_addons":"lunarnx/dashboard/addons_unavailable";
+                if(extras->rows.empty()) {
+                    tile->setVisibility(brls::Visibility::GONE);
+                    dlc->setText(brls::getStr(extras->state)); return;
+                }
+                const auto& first=extras->rows.front();
+                hubImage(tile,first,152,batch);
+                storeTitle->setText(brls::getStr("lunarnx/dashboard/addons")+"   "+std::to_string(extras->rows.size()));
+                dlc->setText(hubExcerpt(first.name,52));
+                browse->setText(brls::getStr("lunarnx/dashboard/browse_addons"));
+            });
+        })) {
+            extras->state="lunarnx/dashboard/addons_unavailable";
+            dlc->setText(brls::getStr(extras->state));
         }
         return root;
     }
@@ -932,7 +1110,7 @@ public:
 // Account artwork requests share the bounded poster cache; a Guide never
 // invalidates the Home batch, and detached images stay locked until completion.
 brls::Box* makeAccountRow(const api::DashboardAccountRow& value, bool friend_row,
-                           bool request_art) {
+                           bool request_art,brls::Image** source) {
     auto* item = new brls::Box(brls::Axis::ROW);
     item->setPadding(8, 12, 8, 12);
     item->setHeight(66);
@@ -941,6 +1119,7 @@ brls::Box* makeAccountRow(const api::DashboardAccountRow& value, bool friend_row
     item->setBackgroundColor(nvgRGBA(0, 0, 0, 0));
     item->setAlignItems(brls::AlignItems::CENTER);
     auto* image = new brls::Image();
+    if(source) *source=image;
     image->setWidth(48);
     image->setHeight(48);
     image->setCornerRadius(friend_row ? 24 : 5);
@@ -2302,6 +2481,15 @@ void MainActivity::openCatalog() {
 std::vector<api::CloudTitle> MainActivity::effectiveRecentTitles() const {
     auto recents = session_recents_;
     const auto all = ctrl_->getCloudTitles();
+    for(auto& recent:recents) {
+        const auto key=cloudFavoriteKey(recent);
+        if(key.empty()) continue;
+        auto current=std::find_if(all.begin(),all.end(),[&](const auto& item){return cloudFavoriteKey(item)==key;});
+        if(current!=all.end()) {
+            recent.ownership=current->ownership;
+            recent.access=current->access;
+        }
+    }
     for (const auto& key : dashboard_prefs_.recent) {
         const auto it = std::find_if(all.begin(),all.end(),[&](const auto& item){return cloudFavoriteKey(item)==key;});
         if (it != all.end() && std::none_of(recents.begin(),recents.end(),[&](const auto& item){return cloudFavoriteKey(item)==key;})) recents.push_back(*it);
@@ -2992,8 +3180,13 @@ void MainActivity::openLibraryStatus() {
         {owned?brls::getStr("lunarnx/dashboard/owned_total",owned):brls::getStr("lunarnx/dashboard/ownership_unconfirmed"),UiIcon::Library,[this]{browse(CloudLibraryFilter::All);}},
         {brls::getStr("lunarnx/dashboard/cloud_hours_refresh"),UiIcon::Recent,[this]{browse(CloudLibraryFilter::Catalog);refreshCurrentSource();}}
     };
+    using Check=app::StreamController::InventoryStatus;
+    auto check=ctrl_->inventoryStatus();
+    auto inventory=brls::getStr(check==Check::Checked?"lunarnx/dashboard/inventory_checked":
+        check==Check::Partial?"lunarnx/dashboard/inventory_partial":
+        check==Check::Cached?"lunarnx/dashboard/inventory_cached":"lunarnx/dashboard/inventory_failed");
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/library_status"),
-        brls::getStr(state),std::move(options)));
+        brls::getStr(state)+"   ·   "+inventory,std::move(options)));
 }
 
 void MainActivity::openUpdateSettings() {
@@ -3579,7 +3772,9 @@ void MainActivity::rebuildCloudList() {
             if (status_) status_->setText("");
         }
         setConsoleListMessage(cloud_search_query_.empty()
-            ? brls::getStr(cloud_filter_ == CloudLibraryFilter::All ? "lunarnx/dashboard/no_owned_games" : "lunarnx/main/no_cloud_titles")
+            ? brls::getStr(cloud_filter_ == CloudLibraryFilter::All ?
+                (ctrl_->inventoryStatus()==app::StreamController::InventoryStatus::Checked
+                    ? "lunarnx/dashboard/inventory_no_matches" : "lunarnx/dashboard/no_owned_games") : "lunarnx/main/no_cloud_titles")
             : brls::getStr("lunarnx/main/no_search_matches", cloud_search_query_));
         if (cloud_filter_ != CloudLibraryFilter::Catalog && (cloud_filter_ == CloudLibraryFilter::All || !cloud_search_query_.empty())) {
             auto* browse = makeSidebarButton(brls::getStr(cloudLibraryFilterKey(CloudLibraryFilter::Catalog)), true, UiIcon::Cloud);

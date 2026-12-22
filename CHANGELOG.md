@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.3.0 (2026-12-22)
+
+- Open the achievement gallery from the game popup to browse artwork, points, unlock dates and locked goals.
+- Show per-game Gamerscore progress, with a fallback using complete paginated Xbox achievement data.
+- Replace the Store QR card with a browsable US Xbox add-on preview and expand the About card.
+- Check Xbox inventory during library refresh and report the sync status independently of cloud access. Existing caches refresh once after updating.
+
 ## 1.2.2 (2026-12-21)
 
 - Retrieve Store descriptions when the lightweight cloud catalog omits them and preserve longer descriptions.

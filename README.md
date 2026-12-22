@@ -8,11 +8,11 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.2.2 · Game hubs**
+**Xphere v1.3.0 · Interactive game hubs**
 
-Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Game hubs request Xbox title statistics for recorded playtime and achievement progress, and use Microsoft Store descriptions if cloud metadata is incomplete. Unreported statistics display as unavailable.
+Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Press Up from Play to browse achievements. Move right to read the game description or explore add-ons. Highlight an item for artwork and progress, then press A for details. The hub uses Xbox-reported playtime and game-specific Gamerscore. It can calculate progress from a complete set of achievements. Secret goals stay hidden until unlocked. The add-on gallery previews up to 24 items from the US Xbox Store when available. It does not sell or install content.
 
-After updating, refresh the library while signed in. Owned games checks explicit ownership and account-specific bring-your-own-game evidence from Xbox. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
+After updating, refresh the library while signed in. Settings → Library status shows whether Xbox inventory responded. Owned games checks direct game licenses in account inventory alongside explicit ownership and account-specific bring-your-own-game evidence from Xbox. Bundles, unsupported inventory formats and permissions may limit coverage. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
 
 Press A or B to skip the startup animation. In **Settings → Console experience**, independently switch startup, menu audio and game art on focus on or off. These choices are saved on this device. Pause on a Home game to preview its art. Move off the row to see your wallpaper again.
 

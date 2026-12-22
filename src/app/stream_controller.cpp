@@ -209,6 +209,7 @@ void StreamController::signOut() {
     std::lock_guard<std::mutex> operation_lock(stream_operation_mutex_);
     cleanupStreamResources(false);
     if (auth_) {
+        inventory_status_=InventoryStatus::Cached;
         auth_->clearTokens();
     }
     api_.reset();
@@ -292,8 +293,36 @@ api::HubStoreMetadata StreamController::fetchGameStore(
     return result;
 }
 
+api::DashboardAccount StreamController::fetchAddons(const std::string& product,
+    api::HttpClient::CancelCallback cancel) {
+    api::DashboardAccount result;
+    auto key=api::storeKey(product);
+    if (key.empty() || mock_mode_ || cancel()) return result;
+    api::HttpClient http;
+    std::vector<std::string> ids;
+    {
+        auto page=http.getSensitive("https://www.xbox.com/en-US/games/store/-/"+key,
+            "Xbox add-ons",{{"Accept","text/html"},{"Accept-Language","en-US"}},cancel,6*1024*1024);
+        if(page.status_code!=200 || page.network_error || cancel()) return result;
+        ids=api::addonIds(page.body,key);
+        result.available=page.body.find(">Add-ons for this game<")!=std::string::npos;
+    }
+    for(size_t i=0;i<ids.size() && !cancel();i+=6) {
+        std::vector<std::string> batch(ids.begin()+i,ids.begin()+std::min(ids.size(),i+6));
+        std::string keys;
+        for (auto& id:batch) keys+=(keys.empty()?"":",")+id;
+        auto data=http.getSensitive("https://displaycatalog.mp.microsoft.com/v7.0/products?bigIds="+keys+
+            "&market=US&languages=en-US","Store add-on details",{{"Accept","application/json"}},cancel,3*1024*1024);
+        if(data.status_code!=200 || data.network_error) break;
+        auto items=api::addonProducts(data.body,batch);
+        result.rows.insert(result.rows.end(),items.begin(),items.end());
+    }
+    if(!ids.empty() && result.rows.empty()) result.available=false;
+    return result;
+}
+
 api::GameHubStats StreamController::fetchGameHubStats(
-    const api::CloudTitle& game,api::HttpClient::CancelCallback cancel) {
+    const api::CloudTitle& game, api::GameAwards& awards, api::HttpClient::CancelCallback cancel) {
     api::GameHubStats out;
     std::string credential;
     auto stopped=[&]{return signing_out_.load() || (cancel && cancel());};
@@ -318,11 +347,29 @@ api::GameHubStats StreamController::fetchGameHubStats(
     auto history=http.getSensitive(base+(known?"titleid("+id+")/decoration/Achievement":
         "titleHistory/decoration/Achievement?maxItems=1000"),"Xbox game statistics",headers,stopped,2*1024*1024);
     if(history.status_code==200) api::parseHubTitle(history.body,known?id:"",game.name,out);
+    if(known && out.earned<0 && !stopped()) {
+        auto list=http.getSensitive(base+"titlehistory/decoration/achievement?maxItems=1000",
+            "Title achievement summary",headers,stopped,3*1024*1024);
+        if(list.status_code==200) api::parseHubTitle(list.body,id,game.name,out);
+    }
     if(out.title_id.empty() || stopped()) return out;
     const auto payload="{\"arrangebyfield\":\"xuid\",\"xuids\":[\""+xuid+
         "\"],\"stats\":[{\"name\":\"MinutesPlayed\",\"titleId\":\""+out.title_id+"\"}]}";
     auto minutes=http.postSensitive("https://userstats.xboxlive.com/batch","Xbox game statistics",payload,headers,stopped);
     if(minutes.status_code==200 && !stopped()) out.minutes=api::parseHubMinutes(minutes.body,xuid);
+    headers["x-xbl-contract-version"]="4";
+    headers["Accept-Language"]=getPreferredGameLanguage();
+    const auto endpoint="https://achievements.xboxlive.com/users/xuid("+xuid+
+        ")/achievements?titleId="+out.title_id+"&maxItems=100";
+    for(int i=0;i<8 && !stopped();++i) {
+        const auto token=awards.next;
+        auto result=http.getSensitive(endpoint+api::pageQuery(token),"Title achievements",
+            headers,stopped,2*1024*1024);
+        if(result.status_code!=200 || result.network_error || stopped() ||
+            !awards.read(result.body,out.title_id) || awards.next.empty() ||
+            awards.next==token || awards.next.size()>2048) break;
+    }
+    awards.finish(out);
     return out;
 }
 
@@ -697,6 +744,45 @@ bool StreamController::fetchCloudTitles(bool force_refresh) {
     std::vector<api::CloudTitle> newly;
     auto titles = api->getHydratedCloudLibrary(&recent, &newly, signout_requested);
     std::string api_error = api->getLastError();
+    // Use account inventory separately from subscription availability. Match
+    // exact Store IDs first. Legacy title IDs must identify a single product.
+    inventory_status_=InventoryStatus::Unavailable;
+    if (!titles.empty() && !mock_mode_ && auth_ && !auth_->getWebToken().empty() &&
+        !auth_->getUserHash().empty() && !signout_requested()) {
+        api::Inventory inventory;
+        api::HttpClient client;
+        std::map<std::string,std::string> headers{
+            {"Authorization","XBL3.0 x="+auth_->getUserHash()+";"+auth_->getWebToken()},
+            {"x-xbl-contract-version","4"},{"Accept","application/json"}};
+        const auto deadline=std::chrono::steady_clock::now()+std::chrono::seconds(10);
+        auto stop=[&]{return signout_requested() || std::chrono::steady_clock::now()>=deadline;};
+        for(int i=0;i<12 && !stop();++i) {
+            auto token=inventory.next;
+            auto response=client.getSensitive(
+                "https://inventory.xboxlive.com/users/me/inventory?state=Enabled&availability=Available"
+                "&expandSatisfyingEntitlements=false&maxItems=100"+api::pageQuery(token),
+                "Xbox inventory",headers,stop,2*1024*1024);
+            lunar::diagnosticLog("inventory","page=%d status=%d",i+1,response.status_code);
+            if(i==0 && (response.status_code==400 || response.status_code==406)) {
+                headers.erase("x-xbl-contract-version");
+                continue;
+            }
+            if(response.status_code!=200 || response.network_error || !inventory.read(response.body)) break;
+            inventory_status_=inventory.next.empty()?InventoryStatus::Checked:InventoryStatus::Partial;
+            if(inventory.next.empty() || token==inventory.next || inventory.next.size()>2048) break;
+        }
+        std::map<std::string,std::set<std::string>> products;
+        for(const auto& title:titles) if(!title.xbox_title_id.empty())
+            products[title.xbox_title_id].insert(title.product_id);
+        for(auto* group:{&titles,&recent,&newly}) for(auto& title:*group) {
+            auto& matches=products[title.xbox_title_id];
+            if(inventory.products.count(api::storeKey(title.product_id)) ||
+                (inventory.titles.count(title.xbox_title_id) && matches.size()==1 && matches.count(title.product_id))) {
+                title.ownership=api::Ownership::Yes;
+            }
+        }
+        lunar::diagnosticLog("inventory","direct products=%zu legacy titles=%zu",inventory.products.size(),inventory.titles.size());
+    }
     if (titles.empty() && !mock_mode_.load()) {
         // Prefer showing a cached library over a blank screen after timeout.
         if (loadCloudLibraryCache(true)) {
@@ -945,7 +1031,7 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
     const auto* schema = cJSON_GetObjectItem(root, "access_version");
     const auto* owner = cJSON_GetObjectItem(root, "account");
     const auto account = getGamertag();
-    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 3 &&
+    const bool access_valid = cJSON_IsNumber(schema) && schema->valueint == 4 &&
         cJSON_IsString(owner) && !account.empty() && account == owner->valuestring;
     const bool legacy_artwork = cJSON_GetObjectItem(root, "artwork_version") == nullptr || !access_valid || stale;
     if (!access_valid && !allow_stale) { cJSON_Delete(root); return false; }
@@ -993,7 +1079,7 @@ void StreamController::saveCloudLibraryCache() const {
             std::chrono::system_clock::now().time_since_epoch()).count());
     cJSON_AddNumberToObject(root, "cache_time_ms", now_ms);
     cJSON_AddNumberToObject(root, "artwork_version", 1);
-    cJSON_AddNumberToObject(root, "access_version", 3);
+    cJSON_AddNumberToObject(root, "access_version", 4);
     cJSON_AddStringToObject(root, "account", getGamertag().c_str());
     cJSON_AddStringToObject(root, "locale", locale.c_str());
     cJSON* lib_arr = cJSON_CreateArray();
