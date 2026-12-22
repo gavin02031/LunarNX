@@ -4,6 +4,7 @@
 #include "../app/stream_controller.h"
 #include "poster_loader.h"
 #include "cloud_library_model.h"
+#include "home_channels.h"
 #include "dashboard_preferences.h"
 #include "release_update_state.h"
 #include <memory>
@@ -59,6 +60,19 @@ private:
     void browse(CloudLibraryFilter filter, bool search = false);
     void showHome();
     void refreshShelf();
+    void renderShelf(bool restore);
+    void changeChannel(HomeChannel channel, api::CloudTitle source = {});
+    void chooseChannel();
+    void pageShelf(int direction);
+    void quickPlay(const api::CloudTitle& title);
+    HomeChannel channel_ = HomeChannel::Home;
+    api::CloudTitle related_source_;
+    std::vector<api::CloudTitle> channel_games_;
+    size_t home_page_ = 0, home_slot_ = 0;
+    unsigned shuffle_seed_ = 0;
+    brls::Label* channel_label_ = nullptr;
+    brls::Label* selection_label_ = nullptr;
+    brls::Label* shortcut_label_ = nullptr;
     std::shared_ptr<app::StreamController> ctrl_;
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> connecting_ = std::make_shared<std::atomic<bool>>(false);

@@ -1,4 +1,4 @@
-#include "../src/ui/cloud_library_model.h"
+#include "../src/ui/home_channels.h"
 
 #include <cassert>
 #include <iostream>
@@ -22,7 +22,41 @@ CloudTitle title(const char* id, const char* name, const char* publisher) {
 
 } // namespace
 
+static void homeTests() {
+    using namespace lunar::ui;
+    using lunar::api::CloudAccess;
+    assert(stepChannel(HomeChannel::Home,-1)==HomeChannel::Shuffle);
+    assert(stepChannel(HomeChannel::Shuffle,1)==HomeChannel::Home);
+    assert(stepChannel(HomeChannel::Related,1)==HomeChannel::Home);
+    assert(homePageCount(0)==0 && homePageCount(7)==1 && homePageCount(8)==2);
+    assert(stepHomePage(0,0,-1)==0 && stepHomePage(0,15,-1)==2 && stepHomePage(2,15,1)==0);
+    auto base=title("1","One","Studio"), both=title("2","Two","Studio");
+    auto genre=title("3","Three","Other"), publisher=title("4","Four","Studio");
+    auto blocked=title("5","Five","Studio"), missing=title("","No ID","Studio");
+    auto uncertain=title("6","Six","Other");
+    base.genre=both.genre=genre.genre=blocked.genre="Racing";
+    blocked.access=CloudAccess::Unavailable;
+    uncertain.access=CloudAccess::Unknown;
+    std::vector<CloudTitle> all{publisher,genre,both,base,blocked,missing,both,uncertain};
+    all[0].xbox_title_id="99";
+    assert(achievementGame(all,"99","")==&all[0]);
+    assert(!achievementGame(all,"98","Four"));
+    assert(achievementGame(all,"","Four")==&all[0]);
+    all[1].xbox_title_id="99";
+    assert(!achievementGame(all,"99","Four"));
+    auto related=homeCollection(HomeChannel::Related,all,{},{},{},{},base,7);
+    assert(related.size()==3 && related[0].name=="Two" && related[1].name=="Three" && related[2].name=="Four");
+    auto mixed=homeCollection(HomeChannel::Shuffle,all,{},{},{},{},{},3);
+    assert(mixed.size()==4);
+    for(const auto& g:mixed) assert(quickLaunchable(g) && g.access!=CloudAccess::Unknown);
+    auto later=homeCollection(HomeChannel::Later,all,{},{},{},{"p:5"},{},0);
+    assert(later.size()==1 && !quickLaunchable(later[0]));
+    assert(homeCollection(HomeChannel::Favorites,all,{},{},{"p:2"},{},{},0).size()==1);
+    assert(homeCollection(HomeChannel::Recent,all,{genre},{},{},{},{},0).size()==1);
+    assert(homeCollection(HomeChannel::New,all,{},{base},{},{},{},0).size()==1);
+}
 int main() {
+    homeTests();
     const std::vector<CloudTitle> library {
         title("3", "Halo Infinite", "Xbox Game Studios"),
         title("1", "Forza Horizon 5", "Xbox Game Studios"),

@@ -2,6 +2,12 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.5.0 (2026-12-22)
+
+- Cycle Home collections with ZL and ZR. Page with L and R, open details with A or launch a focused game with X. B returns to Home.
+- See saved favorites and Play later badges on the covers. Browse Surprise me or open More like this from a game hub.
+- Press Y in the dashboard Guide to choose a collection, or X on a recent game to play. The Guide shows a clock, social counts and links from achievements to matching game hubs.
+
 ## 1.4.1 (2026-12-22)
 
 - Contact OpenXBL directly with the entered key first. Verify the account using the Xbox ID from Home or the same native profile lookup Home uses.

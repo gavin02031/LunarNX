@@ -274,6 +274,7 @@ public:
         addView(cover_);
     }
     brls::Image* cover() const { return cover_; }
+    void badges(bool favorite,bool later) {favorite_=favorite; later_=later;}
     void onFocusGained() override { Box::onFocusGained(); focused_ = true; }
     void onFocusLost() override { Box::onFocusLost(); focused_ = false; }
     void draw(NVGcontext* vg, float x, float y, float w, float h,
@@ -290,6 +291,27 @@ public:
         if (texture > 0) nvgFillPaint(vg, nvgImagePattern(vg, left, top, size_, size_, 0, texture, 1));
         else nvgFillColor(vg, uiPalette().surface);
         nvgFill(vg);
+        if(favorite_ || later_) {
+            const float cy=top+size_-16;
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg,left+4,cy-12,favorite_ && later_?46:25,24,6);
+            nvgFillColor(vg,nvgRGBA(5,8,13,222)); nvgFill(vg);
+            if(favorite_) {
+                nvgBeginPath(vg);
+                for(int i=0;i<10;++i) {
+                    const float angle=i*.62831853f, radius=i%2?4.f:9.f;
+                    const float px=left+16+radius*std::sin(angle),py=cy-radius*std::cos(angle);
+                    if(i==0) nvgMoveTo(vg,px,py); else nvgLineTo(vg,px,py);
+                }
+                nvgClosePath(vg); nvgFillColor(vg,nvgRGB(255,211,82)); nvgFill(vg);
+            }
+            if(later_) {
+                const float cx=left+(favorite_?38:16);
+                nvgBeginPath(vg); nvgCircle(vg,cx,cy,7);
+                nvgMoveTo(vg,cx,cy-4); nvgLineTo(vg,cx,cy); nvgLineTo(vg,cx+3,cy+2);
+                nvgStrokeWidth(vg,1.7f); nvgStrokeColor(vg,nvgRGB(255,255,255)); nvgStroke(vg);
+            }
+        }
         if (focused_) {
             nvgBeginPath(vg); nvgRoundedRect(vg, left-3, top-3, size_+6, size_+6, 9);
             nvgStrokeWidth(vg, 3); nvgStrokeColor(vg, uiPalette().accent); nvgStroke(vg);
@@ -297,7 +319,7 @@ public:
         nvgRestore(vg);
     }
 private:
-    bool lead_, focused_ = false;
+    bool lead_, focused_ = false, favorite_=false, later_=false;
     float size_;
     brls::Image* cover_ = nullptr;
     std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
@@ -484,6 +506,7 @@ struct DashboardEntry {
     UiIcon icon;
     std::function<void()> action;
     std::string cover;
+    std::function<void()> play;
 };
 
 class DashboardMenu final : public brls::Activity {
@@ -1713,6 +1736,8 @@ class Guide final : public brls::Activity {
 public:
     std::string account;
     std::string gamerscore;
+    std::function<void()> collections;
+    std::function<void(api::CloudTitle)> open_game;
     std::function<void()> open_profile;
     std::shared_ptr<const std::string> gamerpic;
     std::shared_ptr<app::StreamController> controller;
@@ -1811,6 +1836,16 @@ public:
         panel->setDefaultFocusedIndex(0);
         select(0);
         shade->addView(panel);
+        auto* outside=new brls::Box(brls::Axis::COLUMN);
+        outside->setGrow(1); outside->setWidth(0);
+        outside->setAlignItems(brls::AlignItems::FLEX_END);
+        outside->setPadding(22,26,0,0);
+        auto* clock=new DashboardClock();
+        clock->setFontSize(46); clock->setHeight(62); clock->setTextColor(uiPalette().text);
+        outside->addView(clock);
+        auto* identity=makeMutedLabel(account,18);
+        identity->setTextColor(uiPalette().text); outside->addView(identity);
+        shade->addView(outside);
         auto close = [](brls::View*) { return brls::Application::popActivity(); };
         shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B, close);
         shade->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK, close);
@@ -1822,6 +1857,10 @@ public:
                 selected_ = -1;
                 select(index);
                 return true;
+            });
+        if (collections) shade->registerAction(brls::getStr("lunarnx/dashboard/collections"),
+            brls::ControllerButton::BUTTON_Y,[this](brls::View*) {
+                return brls::Application::popActivity(brls::TransitionAnimation::NONE,collections);
             });
         auto step = [this](int d) {
             brls::Application::giveFocus(tabs_[(selected_ + d + 6) % 6]);
@@ -1927,6 +1966,7 @@ private:
         heading_->setText(brls::getStr(names[index]));
         footer_->setText(brls::getStr((index >= 1 && index <= 3) || index == 5 ?
             "lunarnx/dashboard/guide_controls" : "lunarnx/dashboard/guide_controls_basic"));
+        if(index==0 && collections) footer_->setText(brls::getStr("lunarnx/dashboard/guide_jump"));
         if ((index >= 1 && index <= 3) || index == 5) {
             auto* scroll = new brls::ScrollingFrame();
             scroll->setGrow(1);
@@ -1941,11 +1981,11 @@ private:
             auto request = request_;
             auto alive = alive_;
             bool started = lunar::platform::startNetworkWorker("guide-account",
-                [alive, request, index, ctrl = controller, list, state, tab = tabs_[index]] {
+                [alive, request, index, ctrl = controller, list, state, tab = tabs_[index],open=open_game] {
                     auto result = ctrl->fetchDashboardAccount(index == 1 ? api::AccountPage::Friends :
                         (index == 2 || index == 5) ? api::AccountPage::Inbox : api::AccountPage::Achievements, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); });
                     if (index == 5) result.rows.erase(std::remove_if(result.rows.begin(),result.rows.end(),[](const auto& row){return !row.unread;}),result.rows.end());
-                    brls::sync([alive, request, list, state, index, ctrl, tab, result = std::move(result)] {
+                    brls::sync([alive, request, list, state, index, ctrl, tab, open, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
                         if (!result.available || result.rows.empty()) {
                             state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
@@ -1953,7 +1993,14 @@ private:
                             state->setTextColor(nvgRGB(175, 185, 198));
                             return;
                         }
-                        state->setVisibility(brls::Visibility::GONE);
+                        if(index==1 || index==2 || index==5) {
+                            const auto active=std::count_if(result.rows.begin(),result.rows.end(),
+                                [index](const auto& row){return index==1?row.online:row.unread;});
+                            state->setText(std::to_string(active)+"  "+brls::getStr(index==1?
+                                "lunarnx/dashboard/online":"lunarnx/dashboard/unread"));
+                            state->setTextColor(uiPalette().text);
+                            state->setHeight(34);
+                        } else state->setVisibility(brls::Visibility::GONE);
                         size_t count = 0;
                         for (const auto& value : result.rows) {
                             auto display = value;
@@ -1969,9 +2016,21 @@ private:
                                     } else brls::Application::pushActivity(new ConversationActivity(ctrl, value.xuid, value.name, value.image));
                                     return true;
                                 });
-                            if(index==3) row->registerClickAction([value](brls::View*){
-                                const auto detail=value.detail+(value.score.empty()?"":"  ·  "+value.score+" G") + (value.description.empty()?"":"\n"+value.description);
-                                brls::Application::pushActivity(new DashboardMenu(value.name,detail,{{brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}}},value.image));
+                            if(index==3) row->registerClickAction([value,ctrl,open](brls::View*){
+                                std::vector<DashboardEntry> buttons;
+                                if(open) {
+                                    const auto catalog=ctrl->getCloudTitles();
+                                    if(auto* match=achievementGame(catalog,value.game_title_id,value.game_name)) {
+                                        buttons.push_back({brls::getStr("lunarnx/dashboard/details"),UiIcon::Controller,
+                                            [open,game=*match] {
+                                                brls::Application::popActivity(brls::TransitionAnimation::NONE,
+                                                    [open,game]{open(game);});
+                                            }});
+                                    }
+                                }
+                                buttons.push_back({brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}});
+                                const auto detail=value.detail+(value.description.empty()?"":"\n"+value.description);
+                                brls::Application::pushActivity(new DashboardMenu(value.name,detail,std::move(buttons),value.image));
                                 return true;
                             });
                             row->setBackgroundColor(nvgRGB(31, 34, 41));
@@ -2065,6 +2124,10 @@ private:
                     copy->addView(play);
                 }
                 row->addView(copy);
+                if(entry.play) row->registerAction(brls::getStr("lunarnx/dashboard/play"),brls::ControllerButton::BUTTON_X,
+                    [play=entry.play](brls::View*) {
+                        return brls::Application::popActivity(brls::TransitionAnimation::NONE,play);
+                    });
                 row->registerClickAction([action=entry.action](brls::View*) {
                     return brls::Application::popActivity(brls::TransitionAnimation::NONE,action);
                 });
@@ -2432,6 +2495,7 @@ void MainActivity::toggleFavorite(const api::CloudTitle& title) {
         return;
     }
     favorites_ = std::move(next);
+    if(home_->getVisibility()==brls::Visibility::VISIBLE) refreshShelf();
     brls::Application::notify(brls::getStr(favorites_.count(key)
         ? "lunarnx/dashboard/favorite_added" : "lunarnx/dashboard/favorite_removed"));
     if (cloud_filter_ == CloudLibraryFilter::Favorites && library_->getVisibility() == brls::Visibility::VISIBLE)
@@ -2451,6 +2515,7 @@ void MainActivity::togglePlayLater(const api::CloudTitle& title) {
         return;
     }
     play_later_ = std::move(next);
+    if(home_->getVisibility()==brls::Visibility::VISIBLE) refreshShelf();
     brls::Application::notify(brls::getStr(play_later_.count(key) ?
         "lunarnx/dashboard/play_later_added" : "lunarnx/dashboard/play_later_removed"));
     if (cloud_filter_ == CloudLibraryFilter::PlayLater && library_->getVisibility() == brls::Visibility::VISIBLE)
@@ -2471,6 +2536,9 @@ void MainActivity::openGameDetails(const api::CloudTitle& title) {
         actions.push_back({brls::getStr(play_later_.count(key) ? "lunarnx/dashboard/play_later_remove" : "lunarnx/dashboard/play_later_add"),
             UiIcon::Recent, [this, title] { togglePlayLater(title); }});
     }
+    if(!title.genre.empty() || !title.publisher.empty())
+        actions.push_back({brls::getStr("lunarnx/dashboard/related"),UiIcon::Search,
+            [this,title]{changeChannel(HomeChannel::Related,title);}});
     brls::Application::pushActivity(new GameDetailsActivity(title, std::move(actions),ctrl_),brls::TransitionAnimation::NONE);
 }
 
@@ -2563,6 +2631,8 @@ void MainActivity::openGuide() {
     guide->gamerscore = profile_.gamerscore;
     guide->open_profile = [this] { openProfile(); };
     guide->gamerpic = gamerpic_;
+    guide->collections = [this] { chooseChannel(); };
+    guide->open_game = [this](api::CloudTitle game){openGameDetails(game);};
     guide->home = {
         {brls::getStr("lunarnx/dashboard/home"), UiIcon::Home, [this] { showHome(); }},
         {brls::getStr("lunarnx/dashboard/my_games"), UiIcon::Library, [this] { browse(CloudLibraryFilter::All); }},
@@ -2573,10 +2643,11 @@ void MainActivity::openGuide() {
     };
     for (const auto& game : effectiveRecentTitles()) {
         if (game.title_id.empty() || !api::canAttemptCloudLaunch(game.access)) continue;
-        guide->recent.push_back({game.name, UiIcon::Resume, [this, game] { openGameDetails(game); }, game.image_url});
+        guide->recent.push_back({game.name, UiIcon::Resume, [this, game] { openGameDetails(game); }, game.image_url, [this,game]{quickPlay(game);}});
         if (guide->recent.size() == 3) break;
     }
     guide->system = {
+        {brls::getStr("lunarnx/dashboard/collections"), UiIcon::Library, [this]{chooseChannel();}},
         {brls::getStr("lunarnx/dashboard/profile"), UiIcon::Account, [this] { openProfile(); }},
         {brls::getStr("lunarnx/common/settings"), UiIcon::Settings, [this] { openDashboardSettings(); }},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Controller, [this] { openAppearance(); }},
@@ -2604,7 +2675,66 @@ void MainActivity::browse(CloudLibraryFilter filter, bool search) {
     if (search) promptCloudSearch();
 }
 
+void MainActivity::quickPlay(const api::CloudTitle& title) {
+    if (!quickLaunchable(title)) {
+        brls::Application::notify(brls::getStr("lunarnx/dashboard/access_unavailable"));
+        return;
+    }
+    if(fetching_cloud_->load()) {
+        brls::Application::notify(brls::getStr("lunarnx/main/loading_cloud"));
+        return;
+    }
+    startCloudTitleStream(title);
+}
+
+void MainActivity::chooseChannel() {
+    std::vector<DashboardEntry> entries;
+    for(auto channel:{HomeChannel::Home,HomeChannel::Recent,HomeChannel::Favorites,
+                      HomeChannel::Later,HomeChannel::New,HomeChannel::Shuffle}) {
+        auto icon=channel==HomeChannel::Home?UiIcon::Home:channel==HomeChannel::Recent?UiIcon::Recent:
+            channel==HomeChannel::Shuffle?UiIcon::Controller:channel==HomeChannel::New?UiIcon::Cloud:UiIcon::Library;
+        entries.push_back({brls::getStr(channelKey(channel)),icon,[this,channel]{changeChannel(channel);}});
+    }
+    brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/collections"),"",std::move(entries)));
+}
+
+void MainActivity::changeChannel(HomeChannel channel, api::CloudTitle source) {
+    if(fetching_cloud_->load() || connecting_->load()) {
+        brls::Application::notify(brls::getStr("lunarnx/main/loading_cloud"));
+        return;
+    }
+    channel_=channel;
+    related_source_=std::move(source);
+    home_slot_=home_page_=0;
+    shuffle_seed_=static_cast<unsigned>(std::chrono::steady_clock::now().time_since_epoch().count());
+    menuAudio().play(Cue::Move);
+    if(home_->getVisibility()!=brls::Visibility::VISIBLE) {
+        library_->setVisibility(brls::Visibility::GONE);
+        home_->setVisibility(brls::Visibility::VISIBLE);
+        brls::Application::giveFocus(home_button_);
+        PosterLoader::instance().beginBatch();
+        prepareConsoleListForReplacement(home_button_);
+    }
+    refreshShelf();
+    if (auto* first = shelf_->getDefaultFocus()) brls::Application::giveFocus(first);
+    else brls::Application::giveFocus(home_button_);
+}
+
+void MainActivity::pageShelf(int direction) {
+    if(fetching_cloud_->load() || connecting_->load()) return;
+    if(homePageCount(channel_games_.size())<2) {
+        if(channel_==HomeChannel::Shuffle) changeChannel(channel_);
+        return;
+    }
+    home_page_=stepHomePage(home_page_,channel_games_.size(),direction);
+    menuAudio().play(Cue::Move);
+    renderShelf(true);
+}
+
 void MainActivity::showHome() {
+    channel_=HomeChannel::Home;
+    related_source_={};
+    home_slot_=home_page_=0;
     library_->setVisibility(brls::Visibility::GONE);
     home_->setVisibility(brls::Visibility::VISIBLE);
     brls::Application::giveFocus(home_button_);
@@ -2616,43 +2746,85 @@ void MainActivity::showHome() {
 }
 
 void MainActivity::refreshShelf() {
+    const auto all=ctrl_->getCloudTitles();
+    if(channel_!=HomeChannel::Home) {
+        channel_games_=homeCollection(channel_,all,effectiveRecentTitles(),ctrl_->getNewCloudTitles(),
+                                      favorites_,play_later_,related_source_,shuffle_seed_);
+    } else {
+        auto games = buildCloudLibraryViewModel(all,
+            effectiveRecentTitles(), ctrl_->getNewCloudTitles(), "",
+            CloudLibraryFilter::Playable, CloudLibrarySort::RecentFirst, 7);
+        std::vector<api::CloudTitle> ordered;
+        for (const auto& key : dashboard_prefs_.pins) {
+            auto it = std::find_if(all.begin(), all.end(), [&](const auto& item) { return cloudFavoriteKey(item) == key && !item.title_id.empty() && api::canAttemptCloudLaunch(item.access); });
+            if (it != all.end()) ordered.push_back(*it);
+        }
+        if (!dashboard_prefs_.pins_only) for (const auto& item : games.items) {
+            if (ordered.size() >= DashboardPreferences::max_pins) break;
+            if (!quickLaunchable(item)) continue;
+            if (std::none_of(ordered.begin(),ordered.end(),[&](const auto& old){return cloudFavoriteKey(old)==cloudFavoriteKey(item);})) ordered.push_back(item);
+        }
+        channel_games_=std::move(ordered);
+    }
+    renderShelf(shelf_->isChildFocused());
+}
+
+void MainActivity::renderShelf(bool restore) {
     if (shelf_->isChildFocused()) brls::Application::giveFocus(home_button_);
     auto batch = PosterLoader::instance().beginBatch();
     covers_.clear();
     shelf_->clearViews();
     applyWallpaper(batch);
-    auto games = buildCloudLibraryViewModel(ctrl_->getCloudTitles(),
-        effectiveRecentTitles(), ctrl_->getNewCloudTitles(), "",
-        CloudLibraryFilter::Playable, CloudLibrarySort::RecentFirst, 7);
-    const auto all = ctrl_->getCloudTitles();
-    std::vector<api::CloudTitle> ordered;
-    for (const auto& key : dashboard_prefs_.pins) {
-        auto it = std::find_if(all.begin(), all.end(), [&](const auto& item) { return cloudFavoriteKey(item) == key && !item.title_id.empty() && api::canAttemptCloudLaunch(item.access); });
-        if (it != all.end()) ordered.push_back(*it);
-    }
-    if (!dashboard_prefs_.pins_only) for (const auto& item : games.items) {
-        if (ordered.size() >= DashboardPreferences::max_pins) break;
-        if (std::none_of(ordered.begin(),ordered.end(),[&](const auto& old){return cloudFavoriteKey(old)==cloudFavoriteKey(item);})) ordered.push_back(item);
-    }
-    games.items = std::move(ordered);
-    home_status_->setText(games.items.empty() ? brls::getStr(dashboard_prefs_.pins_only ? "lunarnx/dashboard/home_pins_empty" : "lunarnx/main/no_cloud_found") : "");
+    const auto pages=homePageCount(channel_games_.size());
+    home_page_=std::min(home_page_,pages?pages-1:size_t{0});
+    const size_t begin=home_page_*homeSlots;
+    const size_t end=std::min(begin+homeSlots,channel_games_.size());
+    CloudLibraryViewModel games;
+    games.items.assign(channel_games_.begin()+begin,channel_games_.begin()+end);
+    home_slot_=games.items.empty()?0:std::min(home_slot_,games.items.size()-1);
+    std::string label=brls::getStr(channelKey(channel_));
+    if(channel_==HomeChannel::Related) label+="  ·  "+related_source_.name;
+    channel_label_->setText("ZL   "+hubExcerpt(label,24)+"   ZR");
+    selection_label_->setText("");
+    shortcut_label_->setText(pages>1 ? "L    "+std::to_string(home_page_+1)+" / "+std::to_string(pages)+"    R" :
+        "Y   "+brls::getStr("lunarnx/dashboard/search"));
+    const char* empty=channel_==HomeChannel::Home?(dashboard_prefs_.pins_only?"lunarnx/dashboard/home_pins_empty":"lunarnx/main/no_cloud_found"):
+        channel_==HomeChannel::Favorites || channel_==HomeChannel::Later?"lunarnx/dashboard/save_prompt":"lunarnx/dashboard/discover_empty";
+    home_status_->setText(games.items.empty()?brls::getStr(empty):"");
     home_status_->setVisibility(games.items.empty() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    brls::View* target=nullptr;
     bool lead = true;
     for (const auto& game : games.items) {
-        if (game.title_id.empty()) continue;
         auto* tile = new HomeGameTile(lead);
+        const size_t slot=covers_.size();
+        if(slot==home_slot_) target=tile;
+        const auto key=cloudFavoriteKey(game);
+        tile->badges(favorites_.count(key)!=0,play_later_.count(key)!=0);
+        tile->getFocusEvent()->subscribe([this,slot,game](brls::View*) {
+            home_slot_=slot;
+            selection_label_->setText(game.name);
+            std::string prompts=quickLaunchable(game)?"X   "+brls::getStr("lunarnx/dashboard/play")+"     ":"";
+            if(homePageCount(channel_games_.size())>1)
+                prompts+="L   "+std::to_string(home_page_+1)+" / "+std::to_string(homePageCount(channel_games_.size()))+"   R";
+            else prompts+="+   "+brls::getStr("lunarnx/dashboard/options");
+            shortcut_label_->setText(prompts);
+        });
         auto* overlay = static_cast<GameArt*>(highlight_art_);
         tile->getFocusEvent()->subscribe([overlay, coverUrl=game.image_url,
                 hero=artworkSource(game.product_id,game.hero_url,game.image_url)](brls::View*) {
             menuAudio().play(Cue::Move);
             if (immersion().artwork) overlay->highlight(coverUrl,hero);
         });
-        tile->getFocusLostEvent()->subscribe([overlay](brls::View*) {
+        tile->getFocusLostEvent()->subscribe([this,overlay](brls::View*) {
+            selection_label_->setText("");
+            shortcut_label_->setText("Y   "+brls::getStr("lunarnx/dashboard/search"));
             overlay->highlight("", "");
         });
         auto* cover = tile->cover();
         covers_.push_back(cover);
-        if (!game.image_url.empty()) PosterLoader::instance().load(cover, game.image_url, batch);
+        if (!game.image_url.empty()) {
+            PosterLoader::instance().load(cover,game.image_url,batch);
+        }
         tile->registerClickAction([this, game](brls::View*) {
             openGameDetails(game);
             return true;
@@ -2661,6 +2833,7 @@ void MainActivity::refreshShelf() {
         shelf_->addView(tile);
         lead = false;
     }
+    if(restore) brls::Application::giveFocus(target?target:home_button_);
 }
 
 brls::View* MainActivity::createContentView() {
@@ -2673,6 +2846,9 @@ brls::View* MainActivity::createContentView() {
     workspace->registerAction(brls::getStr("lunarnx/common/back"),
         brls::ControllerButton::BUTTON_B,
         [this](brls::View*) -> bool {
+            if(home_->getVisibility()==brls::Visibility::VISIBLE && channel_!=HomeChannel::Home) {
+                changeChannel(HomeChannel::Home); return true;
+            }
             if (home_->getVisibility() != brls::Visibility::VISIBLE && !cloud_search_query_.empty()) {
                 cloud_search_query_.clear();
                 cloud_visible_limit_ = 20;
@@ -2698,20 +2874,28 @@ brls::View* MainActivity::createContentView() {
         }, true, false);
     workspace->registerAction("", brls::ControllerButton::BUTTON_LT,
         [this](brls::View*) -> bool {
-            if (home_->getVisibility() == brls::Visibility::VISIBLE) return false;
+            if (home_->getVisibility() == brls::Visibility::VISIBLE) {
+                changeChannel(stepChannel(channel_,-1)); return true;
+            }
             stepCloudTab(-1);
             return true;
         }, true, false);
     workspace->registerAction("", brls::ControllerButton::BUTTON_RT,
         [this](brls::View*) -> bool {
-            if (home_->getVisibility() == brls::Visibility::VISIBLE) return false;
+            if (home_->getVisibility() == brls::Visibility::VISIBLE) {
+                changeChannel(stepChannel(channel_,1)); return true;
+            }
             stepCloudTab(1);
             return true;
         }, true, false);
     workspace->registerAction("", brls::ControllerButton::BUTTON_X,
         [this](brls::View*) -> bool {
             if (home_->getVisibility() == brls::Visibility::VISIBLE) {
-                refreshCurrentSource();
+                const auto index=home_page_*homeSlots+home_slot_;
+                if(shelf_->isChildFocused() && index<channel_games_.size()) {
+                    auto selected=channel_games_[index];
+                    quickPlay(selected);
+                } else refreshCurrentSource();
                 return true;
             }
             if (fetching_cloud_->load()) return true;
@@ -2829,6 +3013,27 @@ brls::View* MainActivity::createContentView() {
     link(brls::getStr("lunarnx/dashboard/groups"), [this] { openGroups(); });
     link(brls::getStr("lunarnx/dashboard/stream"), [this] { openStreamSettings(); });
     home_->addView(links);
+    auto* strip=new brls::Box(brls::Axis::ROW);
+    strip->setHeight(40); strip->setMarginTop(16); strip->setCornerRadius(7);
+    strip->setBackgroundColor(nvgRGBA(6,9,15,191));
+    strip->setAlignItems(brls::AlignItems::CENTER);
+    auto field=[strip](float width) {
+        auto* item=makeMutedLabel("",16);
+        item->setWidth(width); item->setSingleLine(true);
+        item->setTextColor(uiPalette().text);
+        item->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        strip->addView(item);
+        return item;
+    };
+    channel_label_=field(308);
+    channel_label_->setBackgroundColor(nvgLerpRGBA(p.surface,p.accent,.28f));
+    channel_label_->setHeight(40); channel_label_->setCornerRadius(7);
+    channel_label_->setVerticalAlign(brls::VerticalAlign::CENTER);
+    selection_label_=field(0); selection_label_->setGrow(1);
+    shortcut_label_=field(290);
+    home_->addView(strip);
+    home_->registerAction("",brls::ControllerButton::BUTTON_LB,[this](brls::View*){pageShelf(-1);return true;},true,false);
+    home_->registerAction("",brls::ControllerButton::BUTTON_RB,[this](brls::View*){pageShelf(1);return true;},true,false);
     workspace->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK,
         [this](brls::View*) { openGuide(); return true; });
 

@@ -8,7 +8,13 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.4.1 · Optional OpenXBL sync**
+**Xphere v1.5.0 · Home collections**
+
+On Home, press ZL or ZR to cycle through Home, Recently played, Favorites, Play later, New additions and Surprise me. Use L and R to page through seven covers at a time. B returns to the pinned Home row. A opens the game hub. X on a focused game starts the cloud launch flow, and X away from the row refreshes. A gold star marks favorites and a clock marks games saved for later.
+
+Open the Guide with Minus. Y opens the collection picker. X on a recent game starts streaming and A shows details. In the dashboard Guide, an achievement can take you to its game when the catalog has one unambiguous match. From a game hub, select the magnifying glass for More like this. Xphere uses genre and publisher metadata and excludes the original game. Surprise me shuffles games with known cloud access. Xbox still checks access at launch.
+
+## Optional OpenXBL sync
 
 Sign in to Xbox, then go to **Settings → OpenXBL → Enter API key**. Use a personal key from [OpenXBL](https://xbl.io/dashboard) linked to the same Xbox account. This optional third-party service receives requests for profile, friends, title history, achievements and game stats. Streaming and messages stay on the native connection. Play history cannot establish a purchase.
 
@@ -47,17 +53,17 @@ The app restores a cached catalog when available. Press **X** on Home to refresh
 
 ## Dashboard
 
-Home uses a controller-first, console-style dashboard with original Xphere branding. Move up from the games to reach My games, Recently played, Guide, Search and Settings. The Guide includes up to three recent games. Its lower shortcuts open Search, Personalize Home, Settings and Sign out.
+Home uses a controller-first, console-style dashboard with original Xphere branding. Move up from the games to reach My games, Cloud catalog, Guide, Search and Settings. The Guide includes up to three recent games. Its lower shortcuts open Game groups, Cloud catalog, Settings and Search.
 
 In My games, choose a category on the left with **A** and press **Right** to enter the grid. Move left from the first column to return to categories.
 
 | Control | Action |
 | --- | --- |
 | D-pad or left stick, A | Select a game or open a dashboard tile |
-| Plus | Open the Guide from Home or the library |
-| Minus on a game in Home or the library | Set its artwork as the Home background |
+| Minus | Open the Guide from Home or the library |
+| Plus on a game in Home or the library | Open game options, including wallpaper and pins |
 | Y | Search the cloud catalog |
-| ZL / ZR | Change library categories |
+| ZL / ZR | Change Home collections or library categories |
 | B | Clear search, go back, or return to the account screen |
 | Capture button, L + Minus, or swipe left from the right edge during play | Open the local Guide for resume, performance, settings, controls and disconnect |
 | B while the Guide is open | Close the Guide |
