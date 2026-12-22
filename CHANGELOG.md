@@ -2,6 +2,12 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 1.4.0 (2026-12-22)
+
+- Link a matching personal OpenXBL account in Settings to sync profile, friends, play history and recent achievements.
+- Save snapshots on the SD card across launches and load per-game awards and playtime on demand.
+- Keep previous data during failed refreshes and rate limits. Use Sync now to refresh or Disconnect to remove the saved link and data.
+
 ## 1.3.0 (2026-12-22)
 
 - Open the achievement gallery from the game popup to browse artwork, points, unlock dates and locked goals.

@@ -8,7 +8,15 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.3.0 · Interactive game hubs**
+**Xphere v1.4.0 · Optional OpenXBL sync**
+
+Sign in to Xbox, then go to **Settings → OpenXBL → Enter API key**. Use a personal key from [OpenXBL](https://xbl.io/dashboard) linked to the same Xbox account. This optional third-party service receives requests for profile, friends, title history, achievements and game stats. Streaming and messages stay on the native connection. Play history cannot establish a purchase.
+
+The key and snapshots are stored unencrypted in the app data folder under `openxbl/`. Keep SD backups private. Disconnect to clear this integration’s key and cache, and revoke exposed keys on the dashboard. Never include a key in a bug report.
+
+On access, Xphere reuses friends for 15 minutes, recent achievements for an hour, history and game details for six hours, and profile data for a day. Game details load as you open each hub, with a 32 MiB game cache. **Sync now** refreshes the main lists and marks older game snapshots for refresh on next use. If a refresh fails, saved data may be stale.
+
+## Interactive game hubs
 
 Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Press Up from Play to browse achievements. Move right to read the game description or explore add-ons. Highlight an item for artwork and progress, then press A for details. The hub uses Xbox-reported playtime and game-specific Gamerscore. It can calculate progress from a complete set of achievements. Secret goals stay hidden until unlocked. The add-on gallery previews up to 24 items from the US Xbox Store when available. It does not sell or install content.
 

@@ -35,6 +35,8 @@ romfs/*
 !romfs/cacert.pem
 
 # Secrets
+openxbl/
+openxbl.key
 token.json
 config.json
 auth.json

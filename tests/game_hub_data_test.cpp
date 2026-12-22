@@ -1,7 +1,81 @@
-#include "../src/api/game_extras.h"
+#include "../src/api/openxbl.h"
 #include <cassert>
+#include <unistd.h>
+
 using namespace lunar::api;
+static void openXblTests() {
+    char dir[]="/tmp/xphere-cache-XXXXXX";
+    assert(mkdtemp(dir));
+    using State=OpenXbl::State;
+    const std::string key(36,'a');
+    auto cancel=[] {return false;};
+    int calls=0;
+    auto response=[](std::string body,int code=200) {
+        HttpResponse result;result.status_code=code;result.body=std::move(body);return result;
+    };
+    auto fetch=[&](const std::string& path,const std::string& secret) {
+        assert(secret==key);
+        ++calls;
+        if(path=="/v2/account") return response(R"({"code":200,"content":{"profileUsers":[{"id":"123","settings":[{"id":"Gamertag","value":"Test"}]}]}})");
+        if(path=="/v2/friends") return response(R"({"content":{"people":[{"gamertag":"Friend","xuid":"456"}]}})");
+        if(path=="/v2/titles") return response(R"({"content":{"xuid":"123","titles":[
+            {"type":"Game","titleId":1,"titleHistory":{"lastTimePlayed":"2026-12-20"}},
+            {"type":"Game","titleId":2,"titleHistory":{"lastTimePlayed":"2026-12-21"}},
+            {"type":"Game","titleId":3,"titleHistory":{"visible":false,"lastTimePlayed":"2026-12-22"}},
+            {"type":"App","titleId":4,"titleHistory":{"lastTimePlayed":"2026-12-23"}}]}})");
+        if(path=="/v2/achievements/title/42") return response(R"({"content":{"achievements":[
+            {"id":"1","progressState":"Achieved","titleAssociations":[{"id":42}],"rewards":[{"type":"Gamerscore","value":"25"}]}],
+            "pagingInfo":{"totalRecords":2,"continuationToken":"abc+/="}}})");
+        if(path=="/v2/achievements/title/42?continuationToken=abc%2B%2F%3D") return response(R"({"content":{"achievements":[
+            {"id":"2","progressState":"NotStarted","titleAssociations":[{"id":42}],"rewards":[{"type":"Gamerscore","value":50}]}]}})");
+        assert(false); return HttpResponse{};
+    };
+    assert(!OpenXbl::validKey(key+"\r\n"));
+    assert(OpenXbl::unwrap(R"({"code":403,"content":{"people":[]}})").empty());
+    OpenXbl x(dir);
+    assert(x.state()==State::Off);
+    assert(x.get("user","account",fetch,cancel).empty() && calls==0);
+    assert(x.link("user","789",key,fetch,cancel)==State::WrongAccount);
+    assert(!lunar::app::existsFile(std::string(dir)+"/link"));
+    assert(x.link("user","123",key,fetch,cancel)==State::Linked);
+    assert(x.get("other","account",fetch,cancel).empty());
+    assert(x.get("user","../link",fetch,cancel).empty());
+    assert(x.get("user","awards-../link",fetch,cancel).empty());
+    assert(x.get("user","recent",fetch,[]{return true;}).empty());
+    auto profile=x.get("user","account",fetch,cancel);
+    assert(parseDashboardAccount(AccountPage::Profile,profile).gamertag=="Test" && calls==2);
+    auto friends=x.get("user","friends",fetch,cancel);
+    assert(parseDashboardAccount(AccountPage::Friends,friends).rows.size()==1);
+    assert(calls==3 && friends.find(key)==std::string::npos);
+    auto titles=OpenXbl::recentTitles(x.get("user","titles",fetch,cancel));
+    assert(titles.size()==2 && titles[0]=="2" && titles[1]=="1");
+    auto awards=x.get("user","awards-42",fetch,cancel);
+    GameAwards result;
+    assert(result.read(awards,"42") && result.complete && result.earned==25 && result.possible==75 && calls==6);
+    x.saveMinutes("user","123","42",R"({"statlistscollection":[{"xuid":"123","stats":[{"name":"MinutesPlayed","value":43}]}]})");
+    OpenXbl restart(dir);
+    assert(parseHubMinutes(restart.get("user","time-42",fetch,cancel),"123")==43);
+    assert(restart.get("user","awards-42",fetch,cancel)==awards && calls==6);
+    auto interrupted=[&](auto path,auto secret) {
+        if(path.find('?')==std::string::npos) return fetch(path,secret);
+        return response("{}",200);
+    };
+    assert(restart.get("user","awards-42",interrupted,cancel,true)==awards);
+    assert(restart.get("user","friends",fetch,cancel)==friends && calls==7);
+    auto broken=[&](auto,auto){return response("invalid",500);};
+    assert(restart.get("user","friends",broken,cancel,true)==friends && restart.state()==State::Offline);
+    OpenXbl retry(dir);
+    auto limited=[&](auto,auto){auto r=response("",429);r.headers["retry-after"]="300";return r;};
+    assert(retry.get("user","friends",limited,cancel,true)==friends && retry.state()==State::Limited);
+    assert(retry.get("user","account",fetch,cancel,true)==profile && calls==7);
+    auto unrelated=std::string(dir)+"/123-notes";
+    std::ofstream(unrelated)<<"keep";
+    assert(retry.disconnect() && retry.state()==State::Off);
+    assert(std::remove(unrelated.c_str())==0);
+    assert(rmdir(dir)==0);
+}
 int main() {
+    openXblTests();
     auto* lightweight=cJSON_Parse(R"({"ProductDescription":"A long description"})");
     assert(hubDescription(lightweight)=="A long description");
     cJSON_Delete(lightweight);

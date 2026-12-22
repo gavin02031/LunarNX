@@ -1,7 +1,7 @@
 #pragma once
 #include "../auth/auth_manager.h"
 #include "../api/dashboard_account.h"
-#include "../api/game_extras.h"
+#include "../api/openxbl.h"
 #include "../api/xbox_api_client.h"
 #include "../stream/media_pipeline.h"
 #include "../stream/stream_backend_provider.h"
@@ -41,6 +41,10 @@ public:
     bool loadTokens(const std::string& path);
     bool saveTokens(const std::string& path);
     void signOut();
+    api::OpenXbl::State openXblState() const {return open_xbl_.state();}
+    api::OpenXbl::State syncOpenXbl(const std::string& key,api::HttpClient::CancelCallback cancel);
+    bool disconnectOpenXbl();
+    void restoreOpenHistory(api::HttpClient::CancelCallback cancel);
     std::string getAuthError() const;
     std::string getGamertag() const;
     api::HubStoreMetadata fetchGameStore(const api::CloudTitle& game,api::HttpClient::CancelCallback cancel);
@@ -173,6 +177,9 @@ private:
     std::mutex stream_operation_mutex_;
     std::atomic<InventoryStatus> inventory_status_{InventoryStatus::Cached};
     std::mutex auth_operation_mutex_;
+    api::OpenXbl open_xbl_{dataPath("openxbl")};
+    std::vector<std::string> open_history_;
+    void setOpenHistory(const std::string& owner,const std::string& data);
     std::atomic<bool> streaming_{false};
     std::atomic<bool> cancel_requested_{false};
     std::atomic<uint32_t> stream_generation_{0};

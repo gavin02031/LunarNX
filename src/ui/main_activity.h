@@ -41,6 +41,9 @@ private:
     void openUpdateSettings();
     void openCloudPlaytime();
     void openLibraryStatus();
+    void openOpenXbl();
+    void runOpenXblSync(std::string key,bool remove);
+    bool open_sync_=false;
     void promotePin(const api::CloudTitle& title);
     void onPause() override { dashboard_active_ = false; }
     bool dashboard_active_ = false;

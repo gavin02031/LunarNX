@@ -208,6 +208,7 @@ void StreamController::signOut() {
     std::lock_guard<std::mutex> auth_lock(auth_operation_mutex_);
     std::lock_guard<std::mutex> operation_lock(stream_operation_mutex_);
     cleanupStreamResources(false);
+    open_xbl_.disconnect();
     if (auth_) {
         inventory_status_=InventoryStatus::Cached;
         auth_->clearTokens();
@@ -219,6 +220,7 @@ void StreamController::signOut() {
         std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
         mock_mode_ = false;
         consoles_.clear();
+        open_history_.clear();
         cloud_titles_.clear();
         recent_cloud_titles_.clear();
         new_cloud_titles_.clear();
@@ -321,42 +323,145 @@ api::DashboardAccount StreamController::fetchAddons(const std::string& product,
     return result;
 }
 
+namespace {
+api::OpenXbl::Fetch openXblRequest(api::HttpClient& http, const std::string& locale,
+                                    api::HttpClient::CancelCallback cancel) {
+    return [&http,locale,cancel](const std::string& path,const std::string& key) {
+        return http.getSensitive("https://api.xbl.io"+path,"OpenXBL data",
+            {{"Accept","application/json"},{"Accept-Language",locale},{"X-Authorization",key}},
+            cancel,4*1024*1024);
+    };
+}
+}
+
+api::OpenXbl::State StreamController::syncOpenXbl(const std::string& key,api::HttpClient::CancelCallback cancel) {
+    using State=api::OpenXbl::State;
+    auto stop=[&]{return signing_out_.load() || (cancel && cancel());};
+    std::string owner,token;
+    {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if(!auth_ || mock_mode_ || stop()) return State::Off;
+        owner=auth_->getUserHash();
+        token=auth_->getWebToken();
+    }
+    if(owner.empty() || token.empty()) return State::Offline;
+    api::HttpClient http;
+    auto fetch=openXblRequest(http,getPreferredGameLanguage(),stop);
+    if(!key.empty()) {
+        if(!api::OpenXbl::validKey(key)) return State::Rejected;
+        auto me=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
+            "Verify Xbox profile",{{"Authorization","XBL3.0 x="+owner+";"+token},{"x-xbl-contract-version","2"}},
+            stop,128*1024);
+        const auto id=api::parseDashboardAccount(api::AccountPage::Profile,me.body).xuid;
+        if(me.status_code!=200 || !api::dashboardXuid(id) || stop()) return State::Offline;
+        auto status=open_xbl_.link(owner,id,key,fetch,stop);
+        if(status!=State::Linked) return status;
+    } else if(open_xbl_.state()==State::Off) return State::Off;
+    State result=State::Saved;
+    for(auto page:{"account","titles","friends","recent"}) {
+        if(stop()) return State::Offline;
+        const auto data=open_xbl_.get(owner,page,fetch,stop,key.empty() || std::string(page)!="account");
+        auto state=open_xbl_.state();
+        if(state==State::Limited || state==State::Rejected || state==State::Storage) return state;
+        if(data.empty() || state==State::Partial || state==State::Offline) result=State::Partial;
+        if(std::string(page)=="titles" && !data.empty()) setOpenHistory(owner,data);
+    }
+    return result;
+}
+
+bool StreamController::disconnectOpenXbl() {
+    std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+    bool removed=open_xbl_.disconnect();
+    std::lock_guard<std::mutex> guard(stream_lifecycle_mutex_);
+    open_history_.clear();
+    return removed;
+}
+
+void StreamController::setOpenHistory(const std::string& owner,const std::string& data) {
+    auto ids=api::OpenXbl::recentTitles(data);
+    std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+    if(!auth_ || signing_out_ || auth_->getUserHash()!=owner || open_xbl_.state()==api::OpenXbl::State::Off) return;
+    std::lock_guard<std::mutex> guard(stream_lifecycle_mutex_);
+    open_history_=std::move(ids);
+}
+
+void StreamController::restoreOpenHistory(api::HttpClient::CancelCallback cancel) {
+    if(open_xbl_.state()==api::OpenXbl::State::Off) return;
+    std::string owner;
+    {
+        std::lock_guard<std::mutex> lock(auth_operation_mutex_);
+        if(!auth_ || mock_mode_ || signing_out_ || cancel()) return;
+        owner=auth_->getUserHash();
+    }
+    api::HttpClient http;
+    auto stop=[&]{return signing_out_.load() || cancel();};
+    auto data=open_xbl_.get(owner,"titles",openXblRequest(http,getPreferredGameLanguage(),stop),stop);
+    if(!stop() && !data.empty()) setOpenHistory(owner,data);
+}
+
 api::GameHubStats StreamController::fetchGameHubStats(
     const api::CloudTitle& game, api::GameAwards& awards, api::HttpClient::CancelCallback cancel) {
     api::GameHubStats out;
-    std::string credential;
+    std::string credential,owner;
     auto stopped=[&]{return signing_out_.load() || (cancel && cancel());};
     {
         std::lock_guard<std::mutex> lock(auth_operation_mutex_);
         if (!auth_ || mock_mode_ || stopped()) return out;
         const auto token=auth_->getWebToken(),hash=auth_->getUserHash();
         if(token.empty() || hash.empty()) return out;
+        owner=hash;
         credential="XBL3.0 x="+hash+";"+token;
     }
     api::HttpClient http;
     std::map<std::string,std::string> headers{{"Authorization",credential},{"Accept","application/json"},
         {"Content-Type","application/json"},{"x-xbl-contract-version","2"}};
-    auto profile=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
-        "Xbox game statistics",headers,stopped,128*1024);
-    const auto xuid=api::parseDashboardAccount(api::AccountPage::Profile,profile.body).xuid;
-    if(profile.status_code!=200 || !api::dashboardXuid(xuid) || stopped()) return out;
-    const auto base="https://titlehub.xboxlive.com/users/xuid("+xuid+")/titles/";
+    auto fetch=openXblRequest(http,getPreferredGameLanguage(),stopped);
+    auto read=[&](const std::string& name){return open_xbl_.get(owner,name,fetch,stopped);};
+    auto xuid=api::parseDashboardAccount(api::AccountPage::Profile,read("account")).xuid;
     const auto& id=game.xbox_title_id;
     const bool known=!id.empty() && id.size()<=10 && id.find_first_not_of("0123456789")==std::string::npos;
     if(known) out.title_id=id;
-    auto history=http.getSensitive(base+(known?"titleid("+id+")/decoration/Achievement":
-        "titleHistory/decoration/Achievement?maxItems=1000"),"Xbox game statistics",headers,stopped,2*1024*1024);
-    if(history.status_code==200) api::parseHubTitle(history.body,known?id:"",game.name,out);
-    if(known && out.earned<0 && !stopped()) {
-        auto list=http.getSensitive(base+"titlehistory/decoration/achievement?maxItems=1000",
-            "Title achievement summary",headers,stopped,3*1024*1024);
-        if(list.status_code==200) api::parseHubTitle(list.body,id,game.name,out);
+    if(api::dashboardXuid(xuid) && !stopped()) {
+        api::parseHubTitle(read("titles"),known?id:"",game.name,out);
+        if(!out.title_id.empty() && !stopped()) {
+            api::GameAwards saved;
+            if(saved.read(read("awards-"+out.title_id),out.title_id) && saved.complete) {
+                saved.finish(out);
+                awards=std::move(saved);
+            }
+            out.minutes=api::parseHubMinutes(read("time-"+out.title_id),xuid);
+            if(awards.complete && out.minutes>=0) return out;
+        }
+    }
+    if(stopped()) return out;
+    if(!api::dashboardXuid(xuid)) {
+        auto profile=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
+            "Xbox game statistics",headers,stopped,128*1024);
+        xuid=api::parseDashboardAccount(api::AccountPage::Profile,profile.body).xuid;
+        if(profile.status_code!=200 || !api::dashboardXuid(xuid) || stopped()) return out;
+    }
+    const auto base="https://titlehub.xboxlive.com/users/xuid("+xuid+")/titles/";
+    if(out.earned<0 && !awards.complete) {
+        auto history=http.getSensitive(base+(known?"titleid("+id+")/decoration/Achievement":
+            "titleHistory/decoration/Achievement?maxItems=1000"),"Xbox game statistics",headers,stopped,2*1024*1024);
+        if(history.status_code==200) api::parseHubTitle(history.body,known?id:"",game.name,out);
+        if(known && out.earned<0 && !stopped()) {
+            auto list=http.getSensitive(base+"titlehistory/decoration/achievement?maxItems=1000",
+                "Title achievement summary",headers,stopped,3*1024*1024);
+            if(list.status_code==200) api::parseHubTitle(list.body,id,game.name,out);
+        }
     }
     if(out.title_id.empty() || stopped()) return out;
-    const auto payload="{\"arrangebyfield\":\"xuid\",\"xuids\":[\""+xuid+
-        "\"],\"stats\":[{\"name\":\"MinutesPlayed\",\"titleId\":\""+out.title_id+"\"}]}";
-    auto minutes=http.postSensitive("https://userstats.xboxlive.com/batch","Xbox game statistics",payload,headers,stopped);
-    if(minutes.status_code==200 && !stopped()) out.minutes=api::parseHubMinutes(minutes.body,xuid);
+    if(out.minutes<0) {
+        const auto payload="{\"arrangebyfield\":\"xuid\",\"xuids\":[\""+xuid+
+            "\"],\"stats\":[{\"name\":\"MinutesPlayed\",\"titleId\":\""+out.title_id+"\"}]}";
+        auto minutes=http.postSensitive("https://userstats.xboxlive.com/batch","Xbox game statistics",payload,headers,stopped);
+        if(minutes.status_code==200 && !stopped()) {
+            out.minutes=api::parseHubMinutes(minutes.body,xuid);
+            if(out.minutes>=0) open_xbl_.saveMinutes(owner,xuid,out.title_id,minutes.body);
+        }
+    }
+    if(awards.complete || stopped()) return out;
     headers["x-xbl-contract-version"]="4";
     headers["Accept-Language"]=getPreferredGameLanguage();
     const auto endpoint="https://achievements.xboxlive.com/users/xuid("+xuid+
@@ -375,16 +480,35 @@ api::GameHubStats StreamController::fetchGameHubStats(
 
 api::DashboardAccount StreamController::fetchDashboardAccount(
     api::AccountPage page, api::HttpClient::CancelCallback cancel, const std::string& recipient) {
-    std::string credential;
+    std::string credential,owner;
     {
         std::lock_guard<std::mutex> lock(auth_operation_mutex_);
         if (!auth_ || mock_mode_ || signing_out_ || cancel()) return {};
         const auto token = auth_->getWebToken();
         const auto hash = auth_->getUserHash();
         if (token.empty() || hash.empty()) return {};
+        owner=hash;
         credential = "XBL3.0 x=" + hash + ";" + token;
     }
     api::HttpClient client;
+    if(open_xbl_.state()!=api::OpenXbl::State::Off && recipient.empty()) {
+        const bool profile=page==api::AccountPage::Profile || page==api::AccountPage::ProfileDetails;
+        const char* resource=profile?"account":page==api::AccountPage::Friends?"friends":
+            page==api::AccountPage::Achievements?"recent":nullptr;
+        if(resource) {
+            auto stop=[&]{return signing_out_.load() || cancel();};
+            auto data=open_xbl_.get(owner,resource,openXblRequest(client,getPreferredGameLanguage(),stop),stop);
+            if(stop()) return {};
+            auto result=api::parseDashboardAccount(page,data);
+            if(result.available && (profile || !result.rows.empty() || page==api::AccountPage::Friends)) {
+                if(page==api::AccountPage::Achievements) {
+                    std::stable_sort(result.rows.begin(),result.rows.end(),[](const auto& a,const auto& b){return a.timestamp>b.timestamp;});
+                    if(result.rows.size()>25) result.rows.resize(25);
+                }
+                return result;
+            }
+        }
+    }
     auto fetch = [&](const std::string& url, const char* version) {
         return client.getSensitive(url, "Xbox account", {{"Authorization", credential},
             {"Accept", "application/json"}, {"Accept-Language", getPreferredGameLanguage()}, {"x-xbl-contract-version", version}}, cancel, 2 * 1024 * 1024);
@@ -870,7 +994,25 @@ std::vector<api::CloudTitle> StreamController::getCloudTitles() const {
 
 std::vector<api::CloudTitle> StreamController::getRecentCloudTitles() const {
     std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
-    return recent_cloud_titles_;
+    if(open_history_.empty()) return recent_cloud_titles_;
+    // History contributes ordering only. Preserve the live catalog's launch
+    // identifier and license flags, and skip ambiguous editions.
+    std::map<std::string,const api::CloudTitle*> matches;
+    for(const auto& game:cloud_titles_) if(!game.xbox_title_id.empty()) {
+        auto inserted=matches.emplace(game.xbox_title_id,&game);
+        if(!inserted.second) inserted.first->second=nullptr;
+    }
+    std::vector<api::CloudTitle> recent;
+    std::set<std::string> added;
+    for(const auto& id:open_history_) {
+        auto it=matches.find(id);
+        if(it==matches.end() || !it->second || it->second->title_id.empty() ||
+            !api::canAttemptCloudLaunch(it->second->access) || !added.insert(it->second->title_id).second) continue;
+        recent.push_back(*it->second);
+        if(recent.size()==25) break;
+    }
+    for(const auto& game:recent_cloud_titles_) if(added.insert(game.title_id).second) recent.push_back(game);
+    return recent;
 }
 
 std::vector<api::CloudTitle> StreamController::getNewCloudTitles() const {

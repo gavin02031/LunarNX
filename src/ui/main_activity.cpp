@@ -3038,6 +3038,7 @@ void MainActivity::refreshGamerpic() {
     if (!lunar::platform::startNetworkWorker("account-picture", [this, alive = alive_, ctrl = ctrl_] {
         auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
         const auto profile = ctrl->fetchDashboardAccount(api::AccountPage::Profile, cancel);
+        if(!cancel()) ctrl->restoreOpenHistory(cancel);
         std::shared_ptr<const std::string> bytes;
         const auto picture = api::dashboardImageUrl(profile.picture);
         if (!cancel() && !picture.empty()) {
@@ -3146,12 +3147,97 @@ void MainActivity::openPower() {
         "Xphere",std::move(options)));
 }
 
+namespace {
+std::string openXblStatus(api::OpenXbl::State state) {
+    using S=api::OpenXbl::State;
+    const char* id="off";
+    switch(state) {
+        case S::Off: break;
+        case S::Linked: id="linked"; break;
+        case S::Saved: id="saved"; break;
+        case S::Limited: id="limited"; break;
+        case S::Rejected: id="rejected"; break;
+        case S::WrongAccount: id="mismatch"; break;
+        case S::Offline: id="offline"; break;
+        case S::Storage: id="storage"; break;
+        case S::Partial: id="partial"; break;
+    }
+    return brls::getStr(std::string("lunarnx/dashboard/ox_")+id);
+}
+}
+
+void MainActivity::openOpenXbl() {
+    auto status=ctrl_->openXblState();
+    std::vector<DashboardEntry> options{
+        {brls::getStr("lunarnx/dashboard/ox_enter"),UiIcon::Account,[this] {
+            SwkbdConfig config{};
+            if(R_FAILED(swkbdCreate(&config,0))) {
+                brls::Application::notify(brls::getStr("lunarnx/dashboard/ox_keyboard"));
+                return;
+            }
+            swkbdConfigMakePresetPassword(&config);
+            swkbdConfigSetHeaderText(&config,"OpenXBL");
+            swkbdConfigSetGuideText(&config,brls::getStr("lunarnx/dashboard/ox_enter").c_str());
+            swkbdConfigSetStringLenMax(&config,128);
+            swkbdConfigSetDicFlag(&config,0);
+            char input[512]{};
+            const auto result=swkbdShow(&config,input,sizeof(input));
+            swkbdClose(&config);
+            if(R_SUCCEEDED(result) && input[0]) runOpenXblSync(input,false);
+            std::fill(std::begin(input),std::end(input),0);
+        }}
+    };
+    if(status!=api::OpenXbl::State::Off) {
+        options.push_back({brls::getStr("lunarnx/dashboard/ox_sync"),UiIcon::Recent,[this] {
+            runOpenXblSync("",false);
+        }});
+        options.push_back({brls::getStr("lunarnx/dashboard/ox_remove"),UiIcon::SignOut,[this] {
+            auto* dialog=new brls::Dialog(brls::getStr("lunarnx/dashboard/ox_confirm"));
+            dialog->addButton(brls::getStr("lunarnx/common/back"),[]{});
+            dialog->addButton(brls::getStr("lunarnx/dashboard/ox_remove"),[this,alive=alive_] {
+                if(alive->load()) runOpenXblSync("",true);
+            });
+            dialog->open();
+        }});
+    }
+    brls::Application::pushActivity(new DashboardMenu("OpenXBL",openXblStatus(status),std::move(options)));
+}
+
+void MainActivity::runOpenXblSync(std::string key,bool remove) {
+    if(open_sync_) {brls::Application::notify(brls::getStr("lunarnx/dashboard/ox_busy"));return;}
+    open_sync_=true;
+    auto alive=alive_;
+    brls::Application::notify(brls::getStr("lunarnx/dashboard/ox_busy"));
+    if(!lunar::platform::startNetworkWorker("openxbl-sync",[this,alive,ctrl=ctrl_,key=std::move(key),remove] {
+        auto stop=[alive]{return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
+        if(stop()) return;
+        using S=api::OpenXbl::State;
+        const auto state=remove?(ctrl->disconnectOpenXbl()?S::Off:S::Storage):ctrl->syncOpenXbl(key,stop);
+        if(stop()) return;
+        brls::sync([this,alive,state] {
+            if(!alive->load()) return;
+            open_sync_=false;
+            brls::Application::notify(openXblStatus(state));
+            if(state==api::OpenXbl::State::Off || state==api::OpenXbl::State::Saved || state==api::OpenXbl::State::Partial) {
+                gamerpic_.reset();
+                profile_={};
+                recent_dirty_=true;
+                if(dashboard_active_) refreshGamerpic();
+            }
+        });
+    })) {
+        open_sync_=false;
+        brls::Application::notify(openXblStatus(api::OpenXbl::State::Offline));
+    }
+}
+
 void MainActivity::openDashboardSettings() {
     std::vector<DashboardEntry> options{
         {brls::getStr("lunarnx/dashboard/stream"), UiIcon::Controller, [this]{openStreamSettings();}},
         {brls::getStr("lunarnx/dashboard/personalize"), UiIcon::Home, [this]{openAppearance();}},
         {brls::getStr("lunarnx/dashboard/software_updates"), UiIcon::Info, [this]{openUpdateSettings();}},
         {brls::getStr("lunarnx/dashboard/cloud_hours"), UiIcon::Cloud, [this]{openCloudPlaytime();}},
+        {"OpenXBL", UiIcon::Account, [this]{openOpenXbl();}},
         {brls::getStr("lunarnx/dashboard/library_status"), UiIcon::Library, [this]{openLibraryStatus();}},
         {brls::getStr("lunarnx/dashboard/immersion"), UiIcon::Home, [this]{openImmersion();}},
         {brls::getStr("lunarnx/dashboard/power"), UiIcon::SignOut, [this]{openPower();}}
