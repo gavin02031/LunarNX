@@ -42,6 +42,11 @@ private:
     void openUpdateSettings();
     void openCloudPlaytime();
     void openLibraryStatus();
+    void openOwnedSettings();
+    bool setMarkedOwned(const std::string& key, bool owned);
+    std::string ownership_user_;
+    std::set<std::string> marked_owned_;
+    brls::Image* library_avatar_ = nullptr;
     void openOpenXbl();
     void runOpenXblSync(std::string key,bool remove);
     bool open_sync_=false;
@@ -111,6 +116,10 @@ private:
     bool large_covers_ = false;
     bool apps_mode_ = false;
     void showAppsLibrary();
+    std::shared_ptr<bool> guide_visible_;
+    bool marked_only_=false;
+    brls::Box* library_tools_=nullptr;
+    brls::Button* ownership_filter_=nullptr;
     brls::Button* cloud_sort_btn_ = nullptr;
     brls::Button* cloud_more_btn_ = nullptr;
     brls::Button* cloud_prev_sentinel_ = nullptr;

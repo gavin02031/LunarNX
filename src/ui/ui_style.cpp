@@ -69,6 +69,15 @@ public:
         nvgLineJoin(vg, NVG_ROUND);
         nvgBeginPath(vg);
         switch (icon_) {
+            case UiIcon::Filter:
+                nvgMoveTo(vg,cx-10,cy-8); nvgLineTo(vg,cx+10,cy-8);
+                nvgLineTo(vg,cx+2,cy+1); nvgLineTo(vg,cx+2,cy+10);
+                nvgLineTo(vg,cx-2,cy+7); nvgLineTo(vg,cx-2,cy+1); nvgClosePath(vg);
+                break;
+            case UiIcon::Check:
+                nvgRoundedRect(vg,cx-10,cy-10,20,20,3);
+                nvgMoveTo(vg,cx-6,cy); nvgLineTo(vg,cx-2,cy+4); nvgLineTo(vg,cx+6,cy-5);
+                break;
             case UiIcon::Bell:
                 nvgMoveTo(vg,cx-10,cy+6);
                 nvgBezierTo(vg,cx-5,cy+2,cx-11,cy-10,cx,cy-10);
@@ -134,7 +143,7 @@ public:
                 nvgRestore(vg);
                 if (active_) {
                     nvgBeginPath(vg); if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
-        else if (icon_ != UiIcon::None) nvgRect(vg, x + width - 5, y, 5, height);
+        else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x + width - 5, y, 5, height);
                     nvgFillColor(vg, uiPalette().accent); nvgFill(vg);
                 }
                 return;
@@ -199,7 +208,7 @@ public:
         if (!active_) return;
         nvgBeginPath(vg);
         if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
-        else if (icon_ != UiIcon::None) nvgRect(vg, x + width - 5, y, 5, height);
+        else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x + width - 5, y, 5, height);
         nvgFillColor(vg, uiPalette().accent);
         nvgFill(vg);
     }
@@ -265,7 +274,7 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     // emerging below the midpoint. Blend rather than add opacity to
     // keep the white Guide labels readable even with bright accents.
     const auto base = nvgRGB(32, 32, 32);
-    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .46f);
+    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .29f);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .48f, x, y + height,
         base, bottom));
     nvgFill(vg);

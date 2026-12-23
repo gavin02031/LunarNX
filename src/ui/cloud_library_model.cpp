@@ -77,7 +77,8 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     const std::string& query,
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
-    size_t visible_limit, const std::set<std::string>& favorites, const std::set<std::string>& play_later) {
+    size_t visible_limit, const std::set<std::string>& favorites, const std::set<std::string>& play_later,
+    const std::set<std::string>& marked_owned, bool marked_only) {
     const auto recent_ids = identities(recent);
     const auto new_ids = identities(newly_added);
     std::unordered_map<std::string, size_t> recent_rank;
@@ -96,8 +97,10 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
         const std::string id = identity(title);
         const bool is_recent = title.is_recent || recent_ids.count(id) != 0;
         const bool is_new = new_ids.count(id) != 0;
+        if (marked_only && !marked_owned.count(cloudFavoriteKey(title))) continue;
         const bool filter_match =
-            (filter == CloudLibraryFilter::All && title.owned()) ||
+            (filter == CloudLibraryFilter::All &&
+                (title.owned() || marked_owned.count(cloudFavoriteKey(title)) != 0)) ||
             filter == CloudLibraryFilter::Catalog ||
             (filter == CloudLibraryFilter::Playable && (is_recent || title.access == api::CloudAccess::Direct || title.access == api::CloudAccess::Subscription || title.access == api::CloudAccess::Free || title.access == api::CloudAccess::Entitled) && api::canAttemptCloudLaunch(title.access)) ||
             (filter == CloudLibraryFilter::Recent && is_recent) ||

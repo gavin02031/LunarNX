@@ -152,6 +152,21 @@ int main() {
         CloudLibrarySort::Title, 20).total_matches == 3);
     assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Playable,
         CloudLibrarySort::Title, 20).total_matches == 2);
+    // Local membership neither grants access nor duplicates direct licenses.
+    const std::set<std::string> marks{lunar::ui::cloudFavoriteKey(access_library[0]),
+                                      lunar::ui::cloudFavoriteKey(access_library[2])};
+    auto marked = buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::All,
+        CloudLibrarySort::Title, 20, {}, {}, marks);
+    assert(marked.total_matches==2 && marked.items.size()==2);
+    assert(!access_library[2].owned() && !lunar::api::canAttemptCloudLaunch(access_library[2].access));
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Playable,
+        CloudLibrarySort::Title, 20, {}, {}, marks).total_matches==2);
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Catalog,
+        CloudLibrarySort::Title, 1, {}, {}, marks,true).total_matches==2);
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::All,
+        CloudLibrarySort::Title, 20, {}, {}, {}).total_matches==1);
+    assert(buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::Favorites,
+        CloudLibrarySort::Title, 20, {}, {}, marks,true).total_matches==0);
     access_library[1].title_id = "FORZAHORIZON5";
     access_library[1].name = "FORZAHORIZON5";
     assert(buildCloudLibraryViewModel(access_library, {}, {}, "Forza Horizon 5", CloudLibraryFilter::Catalog,

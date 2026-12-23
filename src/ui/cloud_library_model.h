@@ -38,7 +38,8 @@ CloudLibraryViewModel buildCloudLibraryViewModel(
     CloudLibraryFilter filter,
     CloudLibrarySort sort,
     size_t visible_limit, const std::set<std::string>& favorites = {},
-    const std::set<std::string>& play_later = {});
+    const std::set<std::string>& play_later = {},
+    const std::set<std::string>& marked_owned = {}, bool marked_only = false);
 
 std::string officialStoreUrl(const std::string& product_id);
 void promoteRecentTitle(std::vector<api::CloudTitle>& recent, const api::CloudTitle& title);

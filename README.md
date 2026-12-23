@@ -8,7 +8,11 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v2.0.0 · Series S dashboard**
+**Xphere v2.1.0 · Series X|S dashboard**
+
+In Game details, move up from the first action and press A on **Mark as owned** under the cover. The check disappears after saving. Use **Full library → Owned games** to see Xbox-confirmed and manually added games together. **Filter by marks** shows your own selections within the current tab. Select **Marked only** again to clear the filter.
+
+Open **Settings → Account → Manage owned games** to switch individual marks off or back on before leaving. Marks are stored locally per gamertag. Removing one leaves Xbox-confirmed licenses intact. A mark cannot grant cloud access or add games missing from the catalog.
 
 The selected game expands in place on Home. Press Minus for the Guide. Use L and R across the top tabs, then A to enter a section. Below recent games, five shortcuts open unread messages, groups, the cloud catalog, search and settings. The bell shows unread conversations only.
 
@@ -30,7 +34,7 @@ On access, Xphere reuses friends for 15 minutes, recent achievements for an hour
 
 Select a game to open its hub in a wide popup over the dashboard or library. Press A on Play to stream, move right for collection actions, or press B to return. Press Up from Play to browse achievements. Move right to read the game description or explore add-ons. Highlight an item for artwork and progress, then press A for details. The hub uses Xbox-reported playtime and game-specific Gamerscore. It can calculate progress from a complete set of achievements. Secret goals stay hidden until unlocked. The add-on gallery previews up to 24 items from the US Xbox Store when available. It does not sell or install content.
 
-After updating, refresh the library while signed in. Settings → Library status shows whether Xbox inventory responded. Owned games checks direct game licenses in account inventory alongside explicit ownership and account-specific bring-your-own-game evidence from Xbox. Bundles, unsupported inventory formats and permissions may limit coverage. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
+After updating, refresh the library while signed in. Settings → System → Library status shows whether Xbox inventory responded. Owned games checks direct game licenses in account inventory alongside explicit ownership and account-specific bring-your-own-game evidence from Xbox. Bundles, unsupported inventory formats and permissions may limit coverage. A game can appear here even if Xbox blocks cloud play. This list covers titles returned by cloud services and may omit purchases. Subscription access, catalog membership and recent play alone do not count as ownership.
 
 Press A or B to skip the startup animation. In **Settings → Console experience**, independently switch startup, menu audio and game art on focus on or off. These choices are saved on this device. Pause on a Home game to preview its art. Move off the row to see your wallpaper again.
 
@@ -117,4 +121,4 @@ Xphere is a fork of LunarNX and is not affiliated with, authorized by, or endors
 
 ### Cloud playtime
 
-Settings → Account → Cloud playtime opens a QR handoff to the official Xbox cloud gaming page. Complete purchase on your phone with the same Microsoft account, then select Refresh cloud access. Xphere does not process payments or display an unverified hour balance. Settings → Library status shows catalog and confirmed-owned counts plus the latest refresh status. Personalize Home → Home preferences has a pins-only shelf mode; use a pinned game’s options to move it to the front.
+Settings → Account → Cloud playtime opens a QR handoff to the official Xbox cloud gaming page. Complete purchase on your phone with the same Microsoft account, then select Refresh cloud access. Xphere does not process payments or display an unverified hour balance. Settings → System → Library status shows catalog and confirmed-owned counts plus the latest refresh status. Personalize Home → Home preferences has a pins-only shelf mode; use a pinned game’s options to move it to the front.

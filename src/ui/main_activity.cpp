@@ -111,6 +111,16 @@ MainActivity::~MainActivity() {
 }
 
 namespace {
+// Keep the layout stable while the translucent Guide draws its own status cluster.
+class HomeIndicators final : public brls::Box {
+public:
+    std::shared_ptr<bool> covered=std::make_shared<bool>(false);
+    HomeIndicators():brls::Box(brls::Axis::ROW) {}
+    void draw(NVGcontext* vg,float x,float y,float w,float h,brls::Style style,brls::FrameContext* ctx) override {
+        if(!*covered) brls::Box::draw(vg,x,y,w,h,style,ctx);
+    }
+};
+
 class DashboardClock : public brls::Label {
     std::time_t minute_ = -1;
 public:
@@ -541,6 +551,69 @@ struct DashboardEntry {
     std::function<void()> play;
 };
 
+// A stable snapshot keeps focus on the same game after a toggle. Only
+// construct one page of controls even for very large collections.
+class OwnershipSettings final : public brls::Activity {
+    static constexpr size_t pageSize=8;
+    size_t offset=0;
+    brls::Label* range=nullptr;
+    std::vector<brls::Button*> rows;
+    void refresh() {
+        const auto end=std::min(offset+pageSize,games.size());
+        range->setText(std::to_string(offset+1)+" – "+std::to_string(end)+" / "+std::to_string(games.size()));
+        for(size_t i=0;i<rows.size();++i) {
+            auto* row=rows[i];
+            row->setVisibility(offset+i<end?brls::Visibility::VISIBLE:brls::Visibility::GONE);
+            if(offset+i>=end) continue;
+            const auto& game=games[offset+i];
+            const bool on=checked(game.second);
+            row->setText(brls::getStr(on?"lunarnx/dashboard/mark_on":"lunarnx/dashboard/mark_off")+"      "+game.first);
+            row->setBackgroundColor(on?uiPalette().accent_soft:nvgRGB(47,47,47));
+        }
+    }
+public:
+    std::vector<std::pair<std::string,std::string>> games;
+    std::function<bool(const std::string&)> checked;
+    std::function<bool(const std::string&,bool)> save;
+    brls::View* createContentView() override {
+        auto* page=new brls::Box(brls::Axis::COLUMN);
+        page->setBackgroundColor(nvgRGB(30,30,30)); page->setPadding(38,84,28,84);
+        auto* title=makeMutedLabel(brls::getStr("lunarnx/dashboard/manage_owned"),32);
+        title->setTextColor(uiPalette().text); title->setHeight(56); page->addView(title);
+        auto* help=makeMutedLabel(brls::getStr("lunarnx/dashboard/owned_help"),18);
+        help->setHeight(48); page->addView(help);
+        for(size_t i=0;i<pageSize;++i) {
+            auto* row=makeSidebarButton("",false,UiIcon::None);
+            row->setPaddingLeft(22); row->setHeight(56); row->setMarginBottom(6);
+            row->registerClickAction([this,i](brls::View*) {
+                if(offset+i>=games.size()) return true;
+                const auto& key=games[offset+i].second;
+                if(save(key,!checked(key))) { menuAudio().play(Cue::Select); refresh(); }
+                return true;
+            });
+            rows.push_back(row); page->addView(row);
+        }
+        range=makeMutedLabel("",17); range->setHeight(38); page->addView(range);
+        if(games.size()>pageSize) {
+            page->addView(makeMutedLabel(brls::getStr("lunarnx/dashboard/owned_pages"),16));
+            for(int direction:{-1,1})
+                page->registerAction("",direction<0?brls::ControllerButton::BUTTON_LT:brls::ControllerButton::BUTTON_RT,
+                    [this,direction](brls::View*) {
+                        if(direction<0 && offset) offset-=pageSize;
+                        else if(direction>0 && offset+pageSize<games.size()) offset+=pageSize;
+                        else return true;
+                        brls::Application::giveFocus(rows.front());
+                        refresh();
+                        return true;
+                    },true,false);
+        }
+        refresh();
+        page->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
+            [](brls::View*){return brls::Application::popActivity();});
+        return page;
+    }
+};
+
 class ConsoleSettings final : public brls::Activity {
 public:
     struct Section {
@@ -549,16 +622,28 @@ public:
     };
     std::vector<Section> sections;
     std::string user;
+    std::shared_ptr<const std::string> portrait;
     brls::View* createContentView() override {
         auto* root=new brls::Box(brls::Axis::ROW);
         root->setBackgroundColor(nvgRGB(32,32,32));
         auto* side=new brls::Box(brls::Axis::COLUMN);
         side->setWidth(318);
         side->setPadding(42,0,0,0);
-        auto* profile=makeMutedLabel("        "+user,19);
+        auto* account=new brls::Box(brls::Axis::ROW);
+        account->setPaddingLeft(32); account->setAlignItems(brls::AlignItems::CENTER);
+        auto* gear=makeSidebarButton("",false,UiIcon::Settings);
+        gear->setWidth(44); gear->setFocusable(false); account->addView(gear);
+        auto* avatar=new brls::Image();
+        avatar->setWidth(34); avatar->setHeight(34); avatar->setCornerRadius(17);
+        avatar->setScalingType(brls::ImageScalingType::FILL);
+        if(portrait) avatar->setImageFromMem(reinterpret_cast<const unsigned char*>(portrait->data()),static_cast<int>(portrait->size()));
+        else avatar->setImageFromRes("img/platform/xbox.png");
+        account->addView(avatar);
+        auto* profile=makeMutedLabel(user,17);
+        profile->setMarginLeft(10); profile->setWidth(184);
         profile->setSingleLine(true);
         profile->setHeight(70);
-        side->addView(profile);
+        account->addView(profile); side->addView(account);
         root->addView(side);
         auto* border=new brls::Box();
         border->setWidth(1); border->setBackgroundColor(nvgRGB(68,68,68));
@@ -1035,9 +1120,10 @@ class GameDetailsActivity final : public brls::Activity {
     std::shared_ptr<app::StreamController> ctrl_;
     std::shared_ptr<std::atomic_bool> alive_=std::make_shared<std::atomic_bool>(true);
 public:
+    std::function<bool()> mark_;
     GameDetailsActivity(api::CloudTitle title, std::vector<DashboardEntry> actions,
-                        std::shared_ptr<app::StreamController> ctrl)
-        : title_(std::move(title)), actions_(std::move(actions)), ctrl_(std::move(ctrl)) {}
+                        std::shared_ptr<app::StreamController> ctrl, std::function<bool()> mark)
+        : title_(std::move(title)), actions_(std::move(actions)), ctrl_(std::move(ctrl)), mark_(std::move(mark)) {}
     bool isTranslucent() override { return true; }
     ~GameDetailsActivity() { alive_->store(false); }
     brls::View* createContentView() override {
@@ -1089,7 +1175,7 @@ public:
         if (!title_.image_url.empty()) {
             loader.preview(art,title_.image_url); loader.load(art,title_.image_url,batch);
         }
-        line(cover,brls::getStr(title_.owned()?"lunarnx/dashboard/access_direct":api::cloudAccessKey(title_.access)),17,48);
+        auto* access=line(cover,brls::getStr(title_.owned()?"lunarnx/dashboard/access_direct":api::cloudAccessKey(title_.access)),17,48);
         auto awards=std::make_shared<HubCollection>();
         auto extras=std::make_shared<HubCollection>();
         auto* stats=panel(300);
@@ -1140,7 +1226,7 @@ public:
         if (title_.title_id.empty() || !api::canAttemptCloudLaunch(title_.access))
             actions_.insert(actions_.begin(),{brls::getStr("lunarnx/common/back"),UiIcon::Home,[]{}});
 
-        auto enable=[hint,bar](brls::Box* card,const std::string& label) {
+        auto enable=[hint,bar](brls::View* card,const std::string& label) {
             card->setFocusable(true); card->setHideHighlightBackground(true);
             card->setCustomNavigationRoute(brls::FocusDirection::DOWN,bar);
             card->getFocusEvent()->subscribe([hint,label](brls::View*) {
@@ -1169,8 +1255,10 @@ public:
         info->setCustomNavigationRoute(brls::FocusDirection::RIGHT,store);
         store->setCustomNavigationRoute(brls::FocusDirection::LEFT,info);
         brls::View* previous=nullptr;
+        brls::View* first=nullptr;
         for (size_t i=0;i<actions_.size();++i) {
             auto* button=new HubAction(actions_[i],i?88:284,i==0,hint);
+            if(i==0) first=button;
             bar->addView(button);
             button->setCustomNavigationRoute(brls::FocusDirection::UP,i<3?stats:info);
             if (previous) {
@@ -1178,6 +1266,28 @@ public:
                 button->setCustomNavigationRoute(brls::FocusDirection::LEFT,previous);
             }
             previous=button;
+        }
+        if (mark_) {
+            access->setVisibility(brls::Visibility::GONE);
+            auto label=brls::getStr("lunarnx/dashboard/mark_owned");
+            auto* mark=makeSidebarButton(label,false,UiIcon::Check);
+            mark->setHeight(44); mark->setMarginTop(5);
+            mark->setBackgroundColor(uiPalette().accent_soft);
+            cover->addView(mark);
+            enable(mark,label);
+            mark->setCustomNavigationRoute(brls::FocusDirection::RIGHT,stats);
+            stats->setCustomNavigationRoute(brls::FocusDirection::LEFT,mark);
+            if(first) first->setCustomNavigationRoute(brls::FocusDirection::UP,mark);
+            mark->registerClickAction([save=mark_,mark,access,stats,first](brls::View*) {
+                if(!save()) return true;
+                stats->setCustomNavigationRoute(brls::FocusDirection::LEFT,stats);
+                if(first) first->setCustomNavigationRoute(brls::FocusDirection::UP,stats);
+                brls::Application::giveFocus(stats);
+                mark->setVisibility(brls::Visibility::GONE);
+                access->setVisibility(brls::Visibility::VISIBLE);
+                brls::Application::notify(brls::getStr("lunarnx/dashboard/marked_owned"));
+                return true;
+            });
         }
         bar->addView(hint);
         bar->setDefaultFocusedIndex(0);
@@ -1356,6 +1466,11 @@ brls::Box* makeAccountRow(const api::DashboardAccountRow& value, bool friend_row
     item->setFocusable(true);
     item->setHideHighlightBackground(true);
     return item;
+}
+
+static std::string profileDesign(int index) {
+    const std::string designs[]={kAccentWallpaper,kPrismWallpaper,kTideWallpaper,kAuroraWallpaper,kDuskWallpaper,kMidnightWallpaper};
+    return designs[index>=0 && index<6?index:0];
 }
 
 class ProfileActivity final : public brls::Activity {
@@ -1692,8 +1807,7 @@ private:
     std::function<bool(const DashboardPreferences&)> save_;
     std::function<void(api::CloudTitle)> show_game_;
     std::string design() const {
-        const std::string designs[]={kAccentWallpaper,kPrismWallpaper,kTideWallpaper,kAuroraWallpaper,kDuskWallpaper,kMidnightWallpaper};
-        return designs[prefs_.banner];
+        return profileDesign(prefs_.banner);
     }
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
 };
@@ -1893,7 +2007,9 @@ public:
     std::shared_ptr<app::StreamController> controller;
     std::vector<DashboardEntry> home, recent, system;
     bool in_game = false;
-    ~Guide() { alive_->store(false); }
+    std::shared_ptr<bool> cover_status;
+    std::string banner=kOrbitWallpaper;
+    ~Guide() { alive_->store(false); if(cover_status) *cover_status=false; }
     bool isTranslucent() override { return true; }
 
     brls::View* createContentView() override {
@@ -1947,10 +2063,7 @@ public:
         heading_->setGrow(1);
         heading_->setWidth(0);
         masthead->addView(heading_);
-        auto* score = makeMutedLabel(gamerscore.empty() ? "" : gamerscore + " G", 15);
-        score->setWidth(88);
-        score->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
-        masthead->addView(score);
+
         content->addView(masthead);
         addDivider(content);
         body_ = new brls::Box(brls::Axis::COLUMN);
@@ -2053,7 +2166,7 @@ private:
         return button;
     }
     void addProfileCard() {
-        auto* summary = new WallpaperPreview(kOrbitWallpaper);
+        auto* summary = new WallpaperPreview(banner);
         summary->setHeight(208);
         summary->setPadding(12, 12, 12, 12);
         summary->setMarginBottom(14);
@@ -2695,7 +2808,10 @@ void MainActivity::openGameDetails(const api::CloudTitle& title) {
     if(!title.genre.empty() || !title.publisher.empty())
         actions.push_back({brls::getStr("lunarnx/dashboard/related"),UiIcon::Search,
             [this,title]{changeChannel(HomeChannel::Related,title);}});
-    brls::Application::pushActivity(new GameDetailsActivity(title, std::move(actions),ctrl_),brls::TransitionAnimation::NONE);
+    std::function<bool()> mark;
+    if (!title.owned() && !ownership_user_.empty() && validDashboardKey(key) && !marked_owned_.count(key))
+        mark=[this,key]{return setMarkedOwned(key,true);};
+    brls::Application::pushActivity(new GameDetailsActivity(title, std::move(actions),ctrl_,std::move(mark)),brls::TransitionAnimation::NONE);
 }
 
 void MainActivity::openCatalog() {
@@ -2786,6 +2902,9 @@ void MainActivity::openGuide() {
     guide->controller = ctrl_;
     guide->gamerscore = profile_.gamerscore;
     guide->gamerpic = gamerpic_;
+    guide->banner=profileDesign(dashboard_prefs_.banner);
+    guide->cover_status=guide_visible_;
+    *guide_visible_=true;
     guide->collections = [this] { chooseChannel(); };
     guide->open_game = [this](api::CloudTitle game){openGameDetails(game);};
     guide->home = {
@@ -3059,7 +3178,7 @@ brls::View* MainActivity::createContentView() {
             const auto model = buildCloudLibraryViewModel(
                 ctrl_->getCloudTitles(), effectiveRecentTitles(),
                 ctrl_->getNewCloudTitles(), cloud_search_query_, cloud_filter_,
-                cloud_sort_, cloud_visible_limit_, favorites_, play_later_);
+                cloud_sort_, cloud_visible_limit_, favorites_, play_later_, marked_owned_, marked_only_);
             if (model.total_matches > model.items.size()) loadMoreCloudTitles();
             else refreshCurrentSource();
             return true;
@@ -3122,12 +3241,16 @@ brls::View* MainActivity::createContentView() {
     spacer->setGrow(1);
     bar->addView(spacer);
     auto* platform = brls::Application::getPlatform();
-    if (platform->canShowWirelessLevel()) bar->addView(new brls::WirelessWidget());
-    if (platform->canShowBatteryLevel()) bar->addView(new brls::BatteryWidget());
+    auto* indicators=new HomeIndicators();
+    guide_visible_=indicators->covered;
+    indicators->setAlignItems(brls::AlignItems::CENTER);
+    if (platform->canShowWirelessLevel()) indicators->addView(new brls::WirelessWidget());
+    if (platform->canShowBatteryLevel()) indicators->addView(new brls::BatteryWidget());
     auto* clock = new DashboardClock();
     clock->setWidth(108);
     clock->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
-    bar->addView(clock);
+    indicators->addView(clock);
+    bar->addView(indicators);
     home_->addView(bar);
     auto* breathingRoom = new brls::Box(brls::Axis::COLUMN);
     breathingRoom->setGrow(1);
@@ -3237,7 +3360,7 @@ brls::View* MainActivity::createContentView() {
 
 
     auto* content_header = new brls::Box(brls::Axis::ROW);
-    content_header->setHeight(88);
+    content_header->setHeight(74);
     content_header->setAlignItems(brls::AlignItems::CENTER);
     auto* content_labels = new brls::Box(brls::Axis::COLUMN);
     content_labels->setGrow(1.0f);
@@ -3250,7 +3373,7 @@ brls::View* MainActivity::createContentView() {
     content_subtitle_ = makeMutedLabel("", 15);
     content_subtitle_->setHeight(25);
     content_subtitle_->setSingleLine(true);
-    content_labels->addView(content_subtitle_);
+    content_subtitle_->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     content_header->addView(content_labels);
 
     auto* refreshBtn = new brls::Button();
@@ -3296,14 +3419,21 @@ brls::View* MainActivity::createContentView() {
     main->setWidth(0); main->setGrow(1);
     body->addView(main);
     cloud_toolbar_ = new brls::Box(brls::Axis::ROW);
-    cloud_toolbar_->setHeight(58);
+    cloud_toolbar_->setHeight(50);
     auto shortcut=[side](const std::string& label,UiIcon icon,std::function<void()> action) {
         auto* button=makeSidebarButton(label,false,icon);
         button->registerClickAction([action](brls::View*) {action(); return true;});
         side->addView(button);
         return button;
     };
-    auto* user=shortcut(ctrl_->getGamertag().empty()?"Xbox":ctrl_->getGamertag(),UiIcon::Account,[this]{openProfile();});
+    auto* user=shortcut(ctrl_->getGamertag().empty()?"Xbox":ctrl_->getGamertag(),UiIcon::None,[this]{openProfile();});
+    user->setPaddingLeft(64);
+    library_avatar_=new brls::Image();
+    library_avatar_->setWidth(38); library_avatar_->setHeight(38); library_avatar_->setCornerRadius(19);
+    library_avatar_->setScalingType(brls::ImageScalingType::FILL);
+    library_avatar_->detach(); library_avatar_->setDetachedPosition(13,7);
+    library_avatar_->setImageFromRes("img/platform/xbox.png");
+    user->addView(library_avatar_);
     user->setMarginBottom(38);
     library_games_=shortcut(brls::getStr("lunarnx/dashboard/games"),UiIcon::Recent,[this]{selectCloudTab(CloudLibraryFilter::Recent);});
 
@@ -3377,14 +3507,33 @@ brls::View* MainActivity::createContentView() {
     styleSecondaryButton(cloud_sort_btn_);
     cloud_sort_btn_->setWidth(228);
     cloud_sort_btn_->setFontSize(16);
-    cloud_sort_btn_->setMarginLeft(10);
+    cloud_sort_btn_->setHeight(40);
     cloud_sort_btn_->registerClickAction([this](brls::View*) -> bool {
         cycleCloudSort();
         return true;
     });
-    content_header->addView(cloud_sort_btn_);
+    library_tools_=new brls::Box(brls::Axis::ROW);
+    library_tools_->setHeight(54); library_tools_->setAlignItems(brls::AlignItems::CENTER);
+    library_tools_->addView(cloud_sort_btn_);
+    content_subtitle_->setGrow(1); content_subtitle_->setWidth(0);
+    content_subtitle_->setMarginRight(18); content_subtitle_->setFontSize(17);
+    library_tools_->addView(content_subtitle_);
+    ownership_filter_=makeSidebarButton(brls::getStr("lunarnx/dashboard/show_marked"),false,UiIcon::Filter);
+    ownership_filter_->setHeight(40); ownership_filter_->setWidth(218);
+    ownership_filter_->registerClickAction([this](brls::View*) {
+        marked_only_=!marked_only_;
+        cloud_visible_limit_=20; cloud_page_start_=0;
+        rebuildCloudList();
+        return true;
+    });
+    library_tools_->addView(ownership_filter_);
+    for(auto* button:{refresh_btn_,cloud_search_btn_,cloud_sort_btn_,ownership_filter_}) {
+        button->setCornerRadius(4); button->setHighlightCornerRadius(5);
+        button->setBorderThickness(0); button->setBackgroundColor(nvgRGB(46,46,46));
+    }
     main->addView(content_header);
     main->addView(cloud_toolbar_);
+    main->addView(library_tools_);
     main->addView(scroll);
     library_->addView(body);
     updateCloudToolbar();
@@ -3405,7 +3554,15 @@ brls::View* MainActivity::createContentView() {
     installStateCallback();
 
     {
-        const std::string path = dashboardPreferencesPath(ctrl_->getGamertag());
+        ownership_user_=ctrl_->getGamertag();
+        const std::string path = dashboardPreferencesPath(ownership_user_);
+        if (!ownership_user_.empty()) {
+            std::ifstream marks(path+".owned");
+            if (!marks) marks.open(path+".owned.bak");
+            std::string key;
+            while (marked_owned_.size()<4096 && std::getline(marks,key))
+                if (validDashboardKey(key)) marked_owned_.insert(key);
+        }
         std::ifstream in(path, std::ios::binary | std::ios::ate);
         if (!in) in.open(path + ".bak", std::ios::binary | std::ios::ate);
         const auto size = in ? in.tellg() : std::streampos(-1);
@@ -3464,6 +3621,8 @@ void MainActivity::refreshGamerpic() {
             if (avatar_->getTexture() > 0 && avatar_->getTexture() != previous) {
                 avatar_->setFreeTexture(true);
                 gamerpic_ = bytes;
+                if(library_avatar_) library_avatar_->setImageFromMem(
+                    reinterpret_cast<const unsigned char*>(bytes->data()),static_cast<int>(bytes->size()));
             }
         });
     })) gamerpic_loading_ = false;
@@ -3636,6 +3795,7 @@ void MainActivity::runOpenXblSync(std::string key,bool remove) {
 
 void MainActivity::openDashboardSettings() {
     auto* settings=new ConsoleSettings();
+    settings->portrait=gamerpic_;
     settings->user=ctrl_->getGamertag().empty()?"Xbox":ctrl_->getGamertag();
     auto entry=[this](const char* key,UiIcon icon,void (MainActivity::*method)()) {
         return DashboardEntry{brls::getStr(key),icon,[this,method]{(this->*method)();}};
@@ -3649,6 +3809,7 @@ void MainActivity::openDashboardSettings() {
         {brls::getStr("lunarnx/dashboard/section_general"),{appearance,stream,experience,power}},
         {brls::getStr("lunarnx/dashboard/section_account"),{
             entry("lunarnx/dashboard/profile",UiIcon::Account,&MainActivity::openProfile),
+            entry("lunarnx/dashboard/manage_owned",UiIcon::Check,&MainActivity::openOwnedSettings),
             entry("lunarnx/dashboard/cloud_hours",UiIcon::Cloud,&MainActivity::openCloudPlaytime),
             {"OpenXBL",UiIcon::Link,[this]{openOpenXbl();}},
             entry("lunarnx/common/sign_out",UiIcon::SignOut,&MainActivity::confirmSignOut)}},
@@ -3678,6 +3839,41 @@ void MainActivity::openCloudPlaytime() {
     }));
 }
 
+bool MainActivity::setMarkedOwned(const std::string& key, bool owned) {
+    auto next=marked_owned_;
+    if (owned) next.insert(key);
+    else next.erase(key);
+    if (ownership_user_.empty() || ownership_user_!=ctrl_->getGamertag() ||
+        !validDashboardKey(key) || next.size()>4096 ||
+        !saveDashboardCollection(dashboardPreferencesPath(ownership_user_)+".owned",next)) {
+        brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+        return false;
+    }
+    marked_owned_=std::move(next);
+    if (!apps_mode_ && (cloud_filter_==CloudLibraryFilter::All || marked_only_)) recent_dirty_=true;
+    return true;
+}
+
+void MainActivity::openOwnedSettings() {
+    if (marked_owned_.empty()) {
+        auto* dialog=new brls::Dialog(brls::getStr("lunarnx/dashboard/no_owned_games"));
+        dialog->addButton(brls::getStr("lunarnx/common/back"),[]{});
+        dialog->open();
+        return;
+    }
+    auto* manager=new OwnershipSettings();
+    std::set<std::string> missing=marked_owned_;
+    for (const auto& game:ctrl_->getCloudTitles()) {
+        auto key=cloudFavoriteKey(game);
+        if (missing.erase(key)) manager->games.emplace_back(game.name.empty()?key:game.name,key);
+    }
+    for (const auto& key:missing) manager->games.emplace_back(key,key);
+    std::sort(manager->games.begin(),manager->games.end());
+    manager->checked=[this](const std::string& key){return marked_owned_.count(key)!=0;};
+    manager->save=[this](const std::string& key,bool value){return setMarkedOwned(key,value);};
+    brls::Application::pushActivity(manager);
+}
+
 void MainActivity::openLibraryStatus() {
     const auto titles=ctrl_->getCloudTitles();
     const auto owned=std::count_if(titles.begin(),titles.end(),[](const auto& title){
@@ -3688,6 +3884,7 @@ void MainActivity::openLibraryStatus() {
         titles.empty()?"lunarnx/dashboard/library_sync_empty":"lunarnx/dashboard/library_sync_available";
     std::vector<DashboardEntry> options{
         {brls::getStr("lunarnx/dashboard/catalog_total",titles.size()),UiIcon::Cloud,[this]{browse(CloudLibraryFilter::Catalog);}},
+        {brls::getStr("lunarnx/dashboard/manage_owned")+"  ·  "+std::to_string(marked_owned_.size()),UiIcon::Check,[this]{openOwnedSettings();}},
         {owned?brls::getStr("lunarnx/dashboard/owned_total",owned):brls::getStr("lunarnx/dashboard/ownership_unconfirmed"),UiIcon::Library,[this]{browse(CloudLibraryFilter::All);}},
         {brls::getStr("lunarnx/dashboard/cloud_hours_refresh"),UiIcon::Recent,[this]{browse(CloudLibraryFilter::Catalog);refreshCurrentSource();}}
     };
@@ -3941,14 +4138,16 @@ void MainActivity::prepareConsoleListForReplacement(brls::View* preferred_focus)
 
     // Persistent controls can retain raw custom routes into the dynamic list.
     // Rewire them to persistent peers before any card is queued for deletion.
-    wireVerticalGridNavigation({{refresh_btn_,cloud_search_btn_,cloud_sort_btn_},
-        {cloud_all_tab_,cloud_recent_tab_,cloud_new_tab_,favorites_tab_,play_later_tab_,catalog_tab_}});
+    wireVerticalGridNavigation({{refresh_btn_,cloud_search_btn_},
+        {cloud_all_tab_,cloud_recent_tab_,cloud_new_tab_,favorites_tab_,play_later_tab_,catalog_tab_},
+        {cloud_sort_btn_,ownership_filter_}});
+    cloud_sort_btn_->setCustomNavigationRoute(brls::FocusDirection::LEFT,library_full_);
     apps_tab_->setCustomNavigationRoute(brls::FocusDirection::RIGHT,refresh_btn_);
     cloud_all_tab_->setCustomNavigationRoute(brls::FocusDirection::LEFT,library_full_);
     refresh_btn_->setCustomNavigationRoute(brls::FocusDirection::LEFT,library_full_);
     // Reset the empty-results button route before destroying that button.
     for(auto* tab : {cloud_all_tab_,cloud_recent_tab_,cloud_new_tab_,favorites_tab_,play_later_tab_,catalog_tab_})
-        tab->setCustomNavigationRoute(brls::FocusDirection::DOWN,tab);
+        tab->setCustomNavigationRoute(brls::FocusDirection::DOWN,tab==cloud_all_tab_ || tab==cloud_recent_tab_ || tab==cloud_new_tab_ ? cloud_sort_btn_:ownership_filter_);
 
     console_list_->clearViews();
     cloud_more_btn_ = nullptr;
@@ -4061,6 +4260,9 @@ void MainActivity::showAppsLibrary() {
 
 void MainActivity::updateCloudToolbar() {
     if (!cloud_toolbar_) return;
+    library_tools_->setVisibility(apps_mode_?brls::Visibility::GONE:brls::Visibility::VISIBLE);
+    ownership_filter_->setText(brls::getStr(marked_only_?"lunarnx/dashboard/marked_only":"lunarnx/dashboard/show_marked"));
+    ownership_filter_->setBackgroundColor(marked_only_?uiPalette().accent_soft:nvgRGB(46,46,46));
     const auto update_tab = [this](brls::Button* tab, CloudLibraryFilter filter) {
         if (!tab) return;
         tab->setText(brls::getStr(cloudLibraryFilterKey(filter)));
@@ -4069,7 +4271,7 @@ void MainActivity::updateCloudToolbar() {
         tab->setCornerRadius(21);
         tab->setHighlightCornerRadius(21);
         tab->setBackgroundColor(!apps_mode_ && cloud_filter_==filter ?
-            nvgLerpRGBA(nvgRGB(30,30,30),uiPalette().accent,.78f) : nvgRGBA(0,0,0,0));
+            nvgLerpRGBA(nvgRGB(30,30,30),uiPalette().accent,.48f) : nvgRGBA(0,0,0,0));
     };
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
     update_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
@@ -4089,6 +4291,7 @@ void MainActivity::updateCloudToolbar() {
 void MainActivity::selectCloudTab(CloudLibraryFilter filter, bool focus_tab) {
     apps_mode_ = false;
     cloud_filter_ = filter;
+    marked_only_=false;
     content_title_->setText(brls::getStr("lunarnx/dashboard/full_library"));
     brls::Button* selected = selectedCloudTab();
     if (focus_tab && selected) brls::Application::giveFocus(selected);
@@ -4229,15 +4432,15 @@ void MainActivity::rewireCloudNavigation() {
     auto rows = cloud_navigation_rows_;
     if(rows.empty()) return;
     if (cloud_more_btn_) rows.push_back({cloud_more_btn_});
-    rows.front()={cloud_all_tab_, cloud_recent_tab_, cloud_new_tab_, favorites_tab_, play_later_tab_, catalog_tab_};
+    rows.front()={cloud_sort_btn_,ownership_filter_};
     wireVerticalGridNavigation(rows);
-    for(auto* tab : rows.front()) tab->setCustomNavigationRoute(brls::FocusDirection::UP,cloud_search_btn_);
+    for(auto* tool : rows.front()) tool->setCustomNavigationRoute(brls::FocusDirection::UP,selectedCloudTab());
     // Enter the first actual game, skipping the previous-page sentinel.
     const size_t first = cloud_prev_sentinel_ ? 2 : 1;
     if (first >= cloud_navigation_rows_.size()) return;
     for(size_t i=0;i<rows.front().size();++i)
         rows.front()[i]->setCustomNavigationRoute(brls::FocusDirection::DOWN,
-            rows[first][gridTargetColumn(i,rows[first].size())]);
+            rows[first][i==0?0:rows[first].size()-1]);
     auto* active = library_full_;
     for (size_t i = first; i < cloud_navigation_rows_.size(); ++i)
         rows[i].front()->setCustomNavigationRoute(brls::FocusDirection::LEFT, active);
@@ -4261,7 +4464,7 @@ void MainActivity::rebuildCloudList() {
     brls::Button* selected_tab = selectedCloudTab();
     if (scroll_frame_) scroll_frame_->setContentOffsetY(0, false);
     prepareConsoleListForReplacement(selected_tab);
-    cloud_navigation_rows_.push_back({refresh_btn_, cloud_search_btn_, cloud_sort_btn_});
+    cloud_navigation_rows_.push_back({cloud_sort_btn_,ownership_filter_});
     console_list_->setVisibility(brls::Visibility::VISIBLE);
 
     auto titles = ctrl_->getCloudTitles();
@@ -4272,13 +4475,13 @@ void MainActivity::rebuildCloudList() {
 
     auto view_model = buildCloudLibraryViewModel(
         titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-        cloud_visible_limit_, favorites_, play_later_);
+        cloud_visible_limit_, favorites_, play_later_, marked_owned_, marked_only_);
     if (cloud_page_start_ >= view_model.total_matches) {
         cloud_page_start_ = 0;
         cloud_visible_limit_ = 20;
         view_model = buildCloudLibraryViewModel(
             titles, recent, newly, cloud_search_query_, cloud_filter_, cloud_sort_,
-            cloud_visible_limit_, favorites_, play_later_);
+            cloud_visible_limit_, favorites_, play_later_, marked_owned_, marked_only_);
     }
     if (content_subtitle_) content_subtitle_->setText(brls::getStr(
         cloud_search_query_.empty()
@@ -4292,8 +4495,12 @@ void MainActivity::rebuildCloudList() {
 
     if (view_model.items.empty()) {
         if (cloud_filter_ == CloudLibraryFilter::All && cloud_search_query_.empty()) {
-            if (content_subtitle_) content_subtitle_->setText(brls::getStr("lunarnx/dashboard/ownership_unconfirmed"));
+
             if (status_) status_->setText("");
+        }
+        if (marked_only_) {
+            setConsoleListMessage(brls::getStr("lunarnx/dashboard/marked_empty"));
+            return;
         }
         setConsoleListMessage(cloud_search_query_.empty()
             ? brls::getStr(cloud_filter_ == CloudLibraryFilter::All ?
@@ -4307,7 +4514,9 @@ void MainActivity::rebuildCloudList() {
             browse->registerClickAction([this](brls::View*) { selectCloudTab(CloudLibraryFilter::Catalog); return true; });
             console_list_->addView(browse);
             if(auto* selected=selectedCloudTab()) {
-                selected->setCustomNavigationRoute(brls::FocusDirection::DOWN,browse);
+                for(auto* tool:{cloud_sort_btn_,ownership_filter_})
+                    tool->setCustomNavigationRoute(brls::FocusDirection::DOWN,browse);
+                browse->setCustomNavigationRoute(brls::FocusDirection::UP,cloud_sort_btn_);
                 browse->setCustomNavigationRoute(brls::FocusDirection::LEFT,selected);
             }
         }

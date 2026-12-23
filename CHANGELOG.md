@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.1.0 (2026-12-23)
+
+- Add games from Game details to Owned games with a single check. Manage local marks under Settings → Account. Xbox still determines streaming access.
+- Filter any library tab by your marks, with sorting and counts in a separate toolbar above the covers.
+- Show your gamerpic in Full library and Settings, and carry your profile banner into the Guide.
+- Hide duplicate Home indicators behind the Guide and improve contrast for bright accents.
+
 ## 2.0.0 (2026-12-22)
 
 - Home fits nine covers, with a title on the expanded game and gamerscore under the account name.

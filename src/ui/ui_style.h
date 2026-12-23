@@ -82,6 +82,8 @@ enum class UiIcon {
     Store,
     Bell,
     SignOut,
+    Filter,
+    Check,
 };
 brls::Button* makeSidebarButton(const std::string& label, bool active = false,
                                 UiIcon icon = UiIcon::None);
