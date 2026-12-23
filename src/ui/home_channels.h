@@ -9,6 +9,14 @@ inline constexpr size_t homeSlots = 9;
 inline constexpr int homeWide=168, homeSmall=102, homeGap=20;
 static_assert(homeWide+(homeSlots-1)*(homeSmall+homeGap)==1280-2*68);
 
+// Nine stationary focus targets span the row. Only paint coordinates move.
+inline constexpr float homePitch=(1144.f+homeGap)/homeSlots;
+struct HomePose {float offset, side;};
+constexpr HomePose homePose(size_t slot,size_t selected) {
+    const float left=slot*(homeSmall+homeGap)+(slot>selected?homeWide-homeSmall:0);
+    return {left-slot*homePitch,slot==selected?float(homeWide):float(homeSmall)};
+}
+
 inline HomeChannel stepChannel(HomeChannel current, int direction) {
     constexpr int count = static_cast<int>(HomeChannel::Related);
     if (current == HomeChannel::Related) return HomeChannel::Home;

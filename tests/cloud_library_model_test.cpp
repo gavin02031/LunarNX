@@ -25,6 +25,17 @@ CloudTitle title(const char* id, const char* name, const char* publisher) {
 static void homeTests() {
     using namespace lunar::ui;
     using lunar::api::CloudAccess;
+    for(size_t selected=0;selected<homeSlots;++selected) {
+        float edge=0;
+        for(size_t i=0;i<homeSlots;++i) {
+            const auto pose=homePose(i,selected);
+            const auto left=i*homePitch+pose.offset;
+            assert(left==edge);
+            assert(pose.side==(i==selected?168:102));
+            edge=left+pose.side+homeGap;
+        }
+        assert(edge-homeGap==1144);
+    }
     assert(stepChannel(HomeChannel::Home,-1)==HomeChannel::Shuffle);
     assert(stepChannel(HomeChannel::Shuffle,1)==HomeChannel::Home);
     assert(stepChannel(HomeChannel::Related,1)==HomeChannel::Home);

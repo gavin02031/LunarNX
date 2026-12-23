@@ -265,10 +265,17 @@ private:
 // intervening covers, preserving the two outer edges of the shelf.
 class HomeGameTile final : public brls::Box {
 public:
-    explicit HomeGameTile(const std::string& title) : Box(brls::Axis::COLUMN) {
+    HomeGameTile(const std::string& title, size_t slot, std::shared_ptr<size_t> selected)
+        : Box(brls::Axis::COLUMN), slot_(slot), selected_(std::move(selected)),
+          pose_(homePose(slot_,*selected_)) {
+        // Keep controller focus geometry stable during the entire animation.
+        setWidth(homePitch-homeGap);
+        setHeight(homeWide);
         setFocusable(true);
         setHideHighlight(true);
         cover_ = new brls::Image();
+        cover_->setWidth(homeWide); cover_->setHeight(homeWide);
+        cover_->detach(); cover_->setDetachedPosition(0,0);
         cover_->setScalingType(brls::ImageScalingType::FILL);
         cover_->setCornerRadius(5);
         cover_->setImageFromRes("img/platform/xbox.png");
@@ -284,21 +291,35 @@ public:
         caption_->setDetachedPosition(0,homeWide-36);
         addView(caption_);
     }
-    void expand(bool active) {
-        const auto side = active ? homeWide : homeSmall;
-        setHeight(side); setWidth(side);
-        cover_->setHeight(side); cover_->setWidth(side);
-        caption_->setVisibility(active ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
-    }
     brls::Image* cover() const { return cover_; }
     void badges(bool favorite,bool later) {favorite_=favorite; later_=later;}
-    void onFocusGained() override { Box::onFocusGained(); focused_ = true; }
+    void onFocusGained() override { Box::onFocusGained(); *selected_=slot_; focused_ = true; }
     void onFocusLost() override { Box::onFocusLost(); focused_ = false; }
     void draw(NVGcontext* vg, float x, float y, float w, float h,
               brls::Style style, brls::FrameContext* ctx) override {
-        Box::draw(vg,x,y,w,h,style,ctx);
+        const auto now=std::chrono::steady_clock::now();
+        const auto target=homePose(slot_,*selected_);
+        const float dt=std::chrono::duration<float>(now-last_).count();
+        last_=now;
+        const float blend=dashboardMotionEnabled() ? std::min(1.f,dt*18.f) : 1.f;
+        pose_.offset+=(target.offset-pose_.offset)*blend;
+        pose_.side+=(target.side-pose_.side)*blend;
+        const float size_=pose_.side, left=x+pose_.offset, top=y+h-size_;
         nvgSave(vg);
-        const float left=x, top=y, size_=w;
+        if(slot_==*selected_) {
+            nvgSave(vg);
+            nvgTranslate(vg,left,top);
+            nvgScale(vg,size_/homeWide,size_/homeWide);
+            nvgTranslate(vg,-x,-y);
+            Box::draw(vg,x,y,w,h,style,ctx);
+            nvgRestore(vg);
+        } else {
+            const int texture=cover_->getTexture();
+            nvgBeginPath(vg); nvgRoundedRect(vg,left,top,size_,size_,5);
+            if(texture>0) nvgFillPaint(vg,nvgImagePattern(vg,left,top,size_,size_,0,texture,1));
+            else nvgFillColor(vg,uiPalette().surface);
+            nvgFill(vg);
+        }
         if(favorite_ || later_) {
             const float cy=top+17;
             nvgBeginPath(vg);
@@ -327,6 +348,10 @@ public:
         nvgRestore(vg);
     }
 private:
+    size_t slot_;
+    std::shared_ptr<size_t> selected_;
+    HomePose pose_;
+    std::chrono::steady_clock::time_point last_=std::chrono::steady_clock::now();
     bool focused_ = false, favorite_=false, later_=false;
     brls::Label* caption_ = nullptr;
     brls::Image* cover_ = nullptr;
@@ -2923,21 +2948,18 @@ void MainActivity::renderShelf(bool restore) {
     home_status_->setText(games.items.empty()?brls::getStr(empty):"");
     home_status_->setVisibility(games.items.empty() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     brls::View* target=nullptr;
-    auto tiles=std::make_shared<std::vector<HomeGameTile*>>();
+    auto selected=std::make_shared<size_t>(home_slot_);
     const bool standard = channel_ == HomeChannel::Home && pages <= 1;
     channel_label_->setVisibility(standard ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     shortcut_label_->setVisibility(standard ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     for (const auto& game : games.items) {
-        auto* tile = new HomeGameTile(game.name.empty()?game.title_id:game.name);
-        tile->expand(tiles->size()==home_slot_);
-        if(!tiles->empty()) tile->setMarginLeft(homeGap);
-        tiles->push_back(tile);
         const size_t slot=covers_.size();
+        auto* tile = new HomeGameTile(game.name.empty()?game.title_id:game.name,slot,selected);
+        if(slot) tile->setMarginLeft(homeGap);
         if(slot==home_slot_) target=tile;
         const auto key=cloudFavoriteKey(game);
         tile->badges(favorites_.count(key)!=0,play_later_.count(key)!=0);
-        tile->getFocusEvent()->subscribe([this,slot,game,tiles](brls::View*) {
-            for(size_t i=0;i<tiles->size();++i) (*tiles)[i]->expand(i==slot);
+        tile->getFocusEvent()->subscribe([this,slot,game](brls::View*) {
             home_slot_=slot;
             std::string prompts=quickLaunchable(game)?"X   "+brls::getStr("lunarnx/dashboard/play")+"     ":"";
             if(homePageCount(channel_games_.size())>1)

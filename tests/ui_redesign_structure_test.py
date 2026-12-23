@@ -59,23 +59,24 @@ def main() -> None:
     require("makeFlatSection" in style_header and "addFlatRow" in style_header,
             "flat sections and divider rows must be reusable")
     require("class SidebarButton" in style_source and
-            "nvgRect(vg, x, y + 8, 4, height - 16)" in style_source,
-            "active sidebar items need the approved four-pixel accent bar")
+            "nvgRect(vg, x + width - 5, y, 5, height)" in style_source,
+            "active sidebar items need the right-edge accent bar")
     require("enum class UiIcon" in style_header and
             "UiIcon::Search" in main_source and "UiIcon::Cloud" in ps_source,
             "sidebar navigation must use local vector icons")
-    require('makeSidebarButton(brls::getStr(cloudLibraryFilterKey(filter)), false, icon)' in main_source,
+    require('makeSidebarButton(brls::getStr(cloudLibraryFilterKey(filter)), false, UiIcon::None)' in main_source,
             "library tabs must be constructed with labels to avoid centered icons overlapping text")
     require("PosterLoader::instance().preview(art, entry.cover)" in main_source and
             "guide->recent.push_back" in main_source,
             "Guide recent game shortcuts must restore artwork")
     guide = main_source.split("class Guide final", 1)[1].split("void MainActivity::applyWallpaper", 1)[0]
-    require("rail->setWidth(76)" in guide and "panel->setWidth(514)" in guide and
+    require("rail = new brls::Box(brls::Axis::ROW)" in guide and "panel->setWidth(374)" in guide and
+            "tabs_.resize(6)" in guide and "shortcuts->addView(icon)" in guide and
             "addProfileCard()" in guide and "makeGamerpic(110)" in guide and
             "guide_controls_basic" in guide and "addDivider(content)" in guide,
-            "Guide must use its fixed split dock, real account summary and contextual footer")
+            "Guide must use its horizontal tabs and shortcut dock, real account summary and contextual footer")
     chat = main_source.split("class ConversationActivity final", 1)[1].split("class Guide final", 1)[0]
-    require("dock->setWidth(514)" in chat and "rail->setWidth(76)" in chat and
+    require("dock->setWidth(380)" in chat and "shade->setPadding(21,32,0,126)" in chat and
             "new GuidePanel()" not in chat and "last_bubble_ = nullptr" in chat and
             "BUTTON_Y" in chat and "draft_focus_" in chat,
             "conversation must match the fixed guide and preserve safe message focus")
@@ -128,7 +129,7 @@ def main() -> None:
             'addTile(brls::getStr("lunarnx/dashboard/home_preferences")' in appearance,
             "personalization retains all four paths with independent color and wallpaper panes")
     gradient = read("src/ui/ui_style.cpp").split("void GuidePanel::draw", 1)[1].split("static bool dashboardMotion", 1)[0]
-    require("new GuidePanel(brls::Axis::ROW)" in guide and
+    require("new GuidePanel()" in guide and
             "nvgLerpRGBA(base, uiPalette().accent" in gradient and
             "nvgLinearGradient" in gradient,
             "Guide backdrop must use the live accent as its lower gradient")
@@ -175,10 +176,17 @@ def main() -> None:
             "region_btn_" not in main_header + main_source,
             "home content must no longer contain inline stream settings controls")
     shelf = main_source.split("void MainActivity::refreshShelf()", 1)[1].split("brls::View* MainActivity::createContentView()", 1)[0]
-    require("new HomeGameTile(lead)" in shelf and
+    tile = main_source.split("class HomeGameTile final",1)[1].split("class DashboardLink",1)[0]
+    require("new HomeGameTile(" in shelf and "homePose(slot_,*selected_)" in tile and
+            "setWidth(" not in tile.split("void onFocusGained()",1)[1] and
             "children[i]->setWidth" not in shelf and
             "setCustomNavigationRoute" not in shelf,
             "Home shelf must use fixed slots and never resize views or install neighbor routes during focus handling")
+    require("class ConsoleSettings final" in main_source and
+            "grid_->isChildFocused()" in main_source and
+            "cloud_toolbar_ = new brls::Box(brls::Axis::ROW)" in main_source and
+            "scroll_frame_ = scroll;\n    scroll->setHeight(0)" in main_source,
+            "Settings must restore category focus and library cards must scroll below filters")
     require("DashboardLink" in main_source and "refreshShelf()" in main_source,
             "Home must provide a game shelf and dashboard links")
 
