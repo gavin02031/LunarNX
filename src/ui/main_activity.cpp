@@ -3324,8 +3324,8 @@ brls::View* MainActivity::createContentView() {
     tooltip->setCornerRadius(5); tooltip->setTextColor(nvgRGB(252,252,252));
     tooltip->setBackgroundColor(nvgRGBA(15,15,15,218));
     tooltip->setVisibility(brls::Visibility::GONE);
-    int shortcut=0;
-    auto quick = [bar,tooltip,&shortcut](UiIcon icon, const char* key, std::function<void()> fn) {
+    int shortcutSlot=0;
+    auto quick = [bar,tooltip,&shortcutSlot](UiIcon icon, const char* key, std::function<void()> fn) {
         auto* button = makeSidebarButton("", false, icon);
         button->setWidth(46);
         button->setHeight(46);
@@ -3334,7 +3334,7 @@ brls::View* MainActivity::createContentView() {
         button->setHighlightCornerRadius(23);
         button->setMarginRight(13);
         button->setBackgroundColor(nvgRGBA(0, 0, 0, 146));
-        button->getFocusEvent()->subscribe([tooltip,key,slot=shortcut++](brls::View*) {
+        button->getFocusEvent()->subscribe([tooltip,key,slot=shortcutSlot++](brls::View*) {
             menuAudio().play(Cue::Move);
             tooltip->setText(brls::getStr(key));
             tooltip->setDetachedPosition(405+slot*59,110);
