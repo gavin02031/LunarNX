@@ -102,6 +102,9 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "ribbons": "絲帶",
+  "pinned_notice": "已釘選到首頁",
+  "unpinned_notice": "已從首頁取消釘選",
   "mark_owned": "標記為已擁有",
   "marked_owned": "已加入擁有的遊戲",
   "manage_owned": "管理擁有的遊戲",

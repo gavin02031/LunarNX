@@ -8,17 +8,19 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v2.1.0 · Series X|S dashboard**
+**Xphere v2.2.0 · Series X|S dashboard**
 
 In Game details, move up from the first action and press A on **Mark as owned** under the cover. The check disappears after saving. Use **Full library → Owned games** to see Xbox-confirmed and manually added games together. **Filter by marks** shows your own selections within the current tab. Select **Marked only** again to clear the filter.
 
 Open **Settings → Account → Manage owned games** to switch individual marks off or back on before leaving. Marks are stored locally per gamertag. Removing one leaves Xbox-confirmed licenses intact. A mark cannot grant cloud access or add games missing from the catalog.
 
+Press ZR once from Home to open the Owned games shelf. Use L and R to page through it. Your gamertag keeps its own accent and background selection, starting with the existing device theme. Customize your Home → Set as background includes nine previews. Disable motion in Accessibility to pause animated backgrounds and transitions.
+
 The selected game expands in place on Home. Press Minus for the Guide. Use L and R across the top tabs, then A to enter a section. Below recent games, five shortcuts open unread messages, groups, the cloud catalog, search and settings. The bell shows unread conversations only.
 
 Full library has six filters above the covers. Press ZL or ZR to switch filters, Y to search and B to clear search or return Home. In Settings, choose a category on the left and move right to its tiles. Accessibility includes motion, wallpaper dimming, cover size and console experience options. The update screen tracks Xphere application updates only.
 
-On Home, press ZL or ZR to cycle through Home, Recently played, Favorites, Play later, New additions and Surprise me. Use L and R to page through nine covers at a time. B returns to the pinned Home row. A opens the game hub. X on a focused game starts the cloud launch flow, and X away from the row refreshes. A gold star marks favorites and a clock marks games saved for later.
+On Home, press ZL or ZR to cycle through Home, Owned games, Recently played, Favorites, Play later, New additions and Surprise me. Use L and R to page through nine covers at a time. B returns to the pinned Home row. A opens the game hub. X on a focused game starts the cloud launch flow, and X away from the row refreshes. A gold star marks favorites and a clock marks games saved for later.
 
 Open the Guide with Minus. Y opens the collection picker. X on a recent game starts streaming and A shows details. In the dashboard Guide, an achievement can take you to its game when the catalog has one unambiguous match. From a game hub, select the magnifying glass for More like this. Xphere uses genre and publisher metadata and excludes the original game. Surprise me shuffles games with known cloud access. Xbox still checks access at launch.
 

@@ -102,6 +102,9 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "ribbons": "丝带",
+  "pinned_notice": "已固定到主页",
+  "unpinned_notice": "已从主页取消固定",
   "mark_owned": "标记为已拥有",
   "marked_owned": "已添加到拥有的游戏",
   "manage_owned": "管理拥有的游戏",

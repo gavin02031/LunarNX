@@ -6,13 +6,18 @@
 #include <algorithm>
 #include <utility>
 #include <cstdio>
+#include <cmath>
 #include <fstream>
 #include <sys/stat.h>
 
 namespace lunar::ui {
 namespace {
 
-const char* appearancePath() { static const auto path=lunar::app::dataPath("appearance.txt"); return path.c_str(); }
+std::string profileAppearance;
+const char* appearancePath() {
+    static const auto legacy=lunar::app::dataPath("appearance.txt");
+    return profileAppearance.empty()?legacy.c_str():profileAppearance.c_str();
+}
 int currentAccent = 0;
 std::string wallpaper;
 
@@ -100,8 +105,10 @@ public:
                 nvgClosePath(vg);
                 break;
             case UiIcon::Library:
-                for (int i = 0; i < 4; ++i)
-                    nvgRect(vg, cx-10+(i%2)*12, cy-10+(i/2)*12, 8, 8);
+                nvgRoundedRect(vg,cx-11,cy-10,4,20,1);
+                nvgRoundedRect(vg,cx-4,cy-10,4,20,1);
+                nvgMoveTo(vg,cx+3,cy-9); nvgLineTo(vg,cx+7,cy-10);
+                nvgLineTo(vg,cx+12,cy+9); nvgLineTo(vg,cx+8,cy+10); nvgClosePath(vg);
                 break;
             case UiIcon::Recent:
                 nvgCircle(vg, cx, cy, 10);
@@ -133,20 +140,15 @@ public:
                 nvgClosePath(vg);
                 break;
             case UiIcon::Settings:
-                nvgCircle(vg, cx, cy, 9);
-                nvgMoveTo(vg, cx - 13, cy); nvgLineTo(vg, cx - 9, cy);
-                nvgMoveTo(vg, cx + 9, cy); nvgLineTo(vg, cx + 13, cy);
-                nvgMoveTo(vg, cx, cy - 13); nvgLineTo(vg, cx, cy - 9);
-                nvgMoveTo(vg, cx, cy + 9); nvgLineTo(vg, cx, cy + 13);
-                nvgStroke(vg);
-                nvgBeginPath(vg); nvgCircle(vg, cx, cy, 3); nvgStroke(vg);
-                nvgRestore(vg);
-                if (active_) {
-                    nvgBeginPath(vg); if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
-        else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x + width - 5, y, 5, height);
-                    nvgFillColor(vg, uiPalette().accent); nvgFill(vg);
+                for(int i=0;i<32;++i) {
+                    const float angle=(i+.5f)*.19634954f;
+                    const float radius=(i%4==0 || i%4==3)?12.f:9.f;
+                    const float px=cx+radius*std::cos(angle), py=cy+radius*std::sin(angle);
+                    if(i==0) nvgMoveTo(vg,px,py); else nvgLineTo(vg,px,py);
                 }
-                return;
+                nvgClosePath(vg);
+                nvgMoveTo(vg,cx+4,cy); nvgCircle(vg,cx,cy,4);
+                break;
             case UiIcon::Info:
                 nvgCircle(vg, cx, cy, 10); nvgStroke(vg);
                 nvgBeginPath(vg); nvgCircle(vg, cx, cy - 5, 1.5f); nvgFill(vg);
@@ -336,14 +338,25 @@ bool saveAppearance(int index, const std::string& url) {
     return true;
 }
 
-void installLunarTheme() {
+void selectProfileAppearance(const std::string& path) {
+    profileAppearance=path;
     std::ifstream file(appearancePath());
     if (!file) file.open(std::string(appearancePath()) + ".bak");
+    // Preserve pre-2.2 choices until the first save for this gamertag.
+    if (!file && !path.empty()) {
+        const auto legacy=lunar::app::dataPath("appearance.txt");
+        file.open(legacy);
+        if (!file) file.open(std::string(legacy)+".bak");
+    }
     int index = 0;
     std::string url;
     if (file >> index) file >> url;
     applyAppearance(index >= 0 && index < kAccentCount ? index : 0,
                     validWallpaper(url) ? url : "");
+}
+
+void installLunarTheme() {
+    selectProfileAppearance({});
     installThemeVariant(brls::Theme::getLightTheme(), kLightPalette, false);
 }
 

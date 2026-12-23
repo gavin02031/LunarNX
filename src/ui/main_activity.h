@@ -62,6 +62,8 @@ private:
     void bindWallpaper(brls::View* tile, const api::CloudTitle& title);
     void applyWallpaper(PosterLoader::BatchId batch);
     brls::Box* wallpaper_ = nullptr;
+    brls::Box* game_notice_=nullptr;
+    void gameNotice(const api::CloudTitle& game,const char* key);
     void browse(CloudLibraryFilter filter, bool search = false);
     void showHome();
     void refreshShelf();

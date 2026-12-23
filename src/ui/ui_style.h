@@ -30,6 +30,8 @@ struct UiPalette {
 void installLunarTheme();
 int accentIndex();
 NVGcolor accentColor(int index);
+void selectProfileAppearance(const std::string& path);
+inline constexpr char kRibbonWallpaper[] = "lunar:ribbon";
 inline constexpr char kOrbitWallpaper[] = "lunar:orbit";
 inline constexpr char kAuroraWallpaper[] = "lunar:aurora";
 inline constexpr char kDuskWallpaper[] = "lunar:dusk";
@@ -38,7 +40,7 @@ inline constexpr char kPrismWallpaper[] = "lunar:prism";
 inline constexpr char kTideWallpaper[] = "lunar:tide";
 inline constexpr char kAccentWallpaper[] = "lunar:accent";
 inline bool isBuiltinWallpaper(const std::string& id) {
-    return id == kOrbitWallpaper || id == kAuroraWallpaper || id == kDuskWallpaper ||
+    return id == kRibbonWallpaper || id == kOrbitWallpaper || id == kAuroraWallpaper || id == kDuskWallpaper ||
         id == kMidnightWallpaper || id == kAccentWallpaper || id == kPrismWallpaper || id == kTideWallpaper;
 }
 constexpr int kAccentCount = 12;

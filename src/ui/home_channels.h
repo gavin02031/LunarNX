@@ -4,7 +4,7 @@
 #include <random>
 
 namespace lunar::ui {
-enum class HomeChannel { Home, Recent, Favorites, Later, New, Shuffle, Related };
+enum class HomeChannel { Home, Owned, Recent, Favorites, Later, New, Shuffle, Related };
 inline constexpr size_t homeSlots = 9;
 inline constexpr int homeWide=168, homeSmall=102, homeGap=20;
 static_assert(homeWide+(homeSlots-1)*(homeSmall+homeGap)==1280-2*68);
@@ -25,6 +25,7 @@ inline HomeChannel stepChannel(HomeChannel current, int direction) {
 
 inline const char* channelKey(HomeChannel channel) {
     switch(channel) {
+        case HomeChannel::Owned: return cloudLibraryFilterKey(CloudLibraryFilter::All);
         case HomeChannel::Recent: return cloudLibraryFilterKey(CloudLibraryFilter::Recent);
         case HomeChannel::Favorites: return cloudLibraryFilterKey(CloudLibraryFilter::Favorites);
         case HomeChannel::Later: return cloudLibraryFilterKey(CloudLibraryFilter::PlayLater);
@@ -44,7 +45,8 @@ inline bool quickLaunchable(const api::CloudTitle& game) {
 inline std::vector<api::CloudTitle> homeCollection(HomeChannel channel,
         const std::vector<api::CloudTitle>& all, const std::vector<api::CloudTitle>& recent,
         const std::vector<api::CloudTitle>& additions, const std::set<std::string>& favorites,
-        const std::set<std::string>& later, const api::CloudTitle& source, unsigned seed) {
+        const std::set<std::string>& later, const api::CloudTitle& source, unsigned seed,
+        const std::set<std::string>& marks = {}) {
     using F=CloudLibraryFilter;
     std::vector<api::CloudTitle> games;
     if(channel==HomeChannel::Related || channel==HomeChannel::Shuffle) {
@@ -71,9 +73,9 @@ inline std::vector<api::CloudTitle> homeCollection(HomeChannel channel,
         return games;
     }
     auto filter=channel==HomeChannel::Favorites?F::Favorites:channel==HomeChannel::Later?F::PlayLater:
-        channel==HomeChannel::New?F::New:F::Recent;
+        channel==HomeChannel::New?F::New:channel==HomeChannel::Owned?F::All:F::Recent;
     auto model=buildCloudLibraryViewModel(all,recent,additions,"",filter,
-        CloudLibrarySort::RecentFirst,all.size(),favorites,later);
+        CloudLibrarySort::RecentFirst,all.size(),favorites,later,marks);
     std::set<std::string> seen;
     for(auto& game:model.items) {
         auto key=cloudFavoriteKey(game);

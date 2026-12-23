@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.2.0 (2026-12-23)
+
+- Press ZR from Home for an Owned games shelf that includes both your manual marks and confirmed games. L and R page through the covers.
+- Save your accent and wallpaper per gamertag. Choose Ribbons, Tide or Prism from the expanded background gallery.
+- Preview related artwork when focusing the library and groups shortcuts. Home icons now show their names on focus.
+- See the game title in animated confirmations for pins, favorites, Play later and ownership changes. Motion preferences apply to previews and confirmations.
+
 ## 2.1.0 (2026-12-23)
 
 - Add games from Game details to Owned games with a single check. Manage local marks under Settings → Account. Xbox still determines streaming access.

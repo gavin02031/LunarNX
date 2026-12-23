@@ -155,6 +155,11 @@ int main() {
     // Local membership neither grants access nor duplicates direct licenses.
     const std::set<std::string> marks{lunar::ui::cloudFavoriteKey(access_library[0]),
                                       lunar::ui::cloudFavoriteKey(access_library[2])};
+    assert(lunar::ui::stepChannel(lunar::ui::HomeChannel::Home,1)==lunar::ui::HomeChannel::Owned);
+    auto ownedShelf=lunar::ui::homeCollection(lunar::ui::HomeChannel::Owned,access_library,{},{},{},{},{},0,marks);
+    assert(ownedShelf.size()==2);
+    for (const auto& entry:ownedShelf)
+        if (!entry.owned()) assert(!lunar::ui::quickLaunchable(entry));
     auto marked = buildCloudLibraryViewModel(access_library, {}, {}, "", CloudLibraryFilter::All,
         CloudLibrarySort::Title, 20, {}, {}, marks);
     assert(marked.total_matches==2 && marked.items.size()==2);
