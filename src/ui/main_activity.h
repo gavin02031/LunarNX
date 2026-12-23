@@ -71,13 +71,13 @@ private:
     size_t home_page_ = 0, home_slot_ = 0;
     unsigned shuffle_seed_ = 0;
     brls::Label* channel_label_ = nullptr;
-    brls::Label* selection_label_ = nullptr;
     brls::Label* shortcut_label_ = nullptr;
     std::shared_ptr<app::StreamController> ctrl_;
     std::shared_ptr<std::atomic<bool>> alive_ = std::make_shared<std::atomic<bool>>(true);
     std::shared_ptr<std::atomic<bool>> connecting_ = std::make_shared<std::atomic<bool>>(false);
     std::shared_ptr<std::atomic<bool>> fetching_cloud_ = std::make_shared<std::atomic<bool>>(false);
     brls::Label* gamer_tag_ = nullptr;
+    brls::Label* home_score_ = nullptr;
     brls::Image* avatar_ = nullptr;
     std::shared_ptr<const std::string> gamerpic_;
     api::DashboardAccount profile_;
@@ -89,6 +89,7 @@ private:
     brls::Button* refresh_btn_ = nullptr;
     brls::Button* cloud_search_btn_ = nullptr;
     brls::Box* cloud_toolbar_ = nullptr;
+    brls::Button *library_games_ = nullptr, *library_full_ = nullptr;
     brls::Button* cloud_all_tab_ = nullptr;
     brls::Button* cloud_recent_tab_ = nullptr;
     brls::Button* cloud_new_tab_ = nullptr;

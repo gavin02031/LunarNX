@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.0.0 (2026-12-22)
+
+- Home fits nine covers, with a title on the expanded game and gamerscore under the account name.
+- The Guide has horizontal tabs, five dashboard shortcuts, a profile banner and markers for unread conversations. Chat opens in a narrower overlay.
+- Full library moves filters above the grid and groups account, apps, groups and settings on the left.
+- Settings uses a category sidebar and two columns of controls. Xphere updates show separate download, verification and installation segments.
+
 ## 1.5.0 (2026-12-22)
 
 - Cycle Home collections with ZL and ZR. Page with L and R, open details with A or launch a focused game with X. B returns to Home.

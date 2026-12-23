@@ -102,6 +102,11 @@
   "network_diag_done": "網路診斷完成：{0}/{1} 項正常，詳細資訊請見 lunarnx.log。"
  },
  "dashboard": {
+  "section_general": "一般",
+  "section_account": "帳戶",
+  "section_system": "系統",
+  "section_preferences": "喜好設定",
+  "section_access": "協助工具",
   "addons": "附加內容",
   "no_addons": "沒有列出附加內容",
   "addons_unavailable": "附加內容暫時無法使用",

@@ -102,6 +102,11 @@
   "network_diag_done": "Network diag done: {0}/{1} ok. See lunarnx.log."
  },
  "dashboard": {
+  "section_general": "General",
+  "section_account": "Account",
+  "section_system": "System",
+  "section_preferences": "Preferences",
+  "section_access": "Accessibility",
   "addons": "Add-ons",
   "no_addons": "No add-ons listed",
   "addons_unavailable": "Add-ons unavailable",
@@ -296,7 +301,7 @@
   "invalid_message": "Enter 1–256 bytes of text.",
   "sending": "Sending…",
   "send_uncertain": "Send not confirmed. Refresh before sending again.",
-  "full_library": "Cloud library",
+  "full_library": "Full library",
   "messages": "Messages",
   "you": "You",
   "message_attachment": "Attachment or non-text message",
@@ -321,7 +326,7 @@
   "large": "Larger covers",
   "orbit": "Orbit · animated",
   "my_games": "My games & apps",
-  "personalize": "Personalize Home",
+  "personalize": "Customize your Home",
   "color": "My color",
   "selected": "Selected",
   "wallpaper": "Set as background",
@@ -331,7 +336,7 @@
   "saved": "Home background saved",
 
   "home": "Home",
-  "browse": "My games & apps",
+  "browse": "Browse your games",
   "guide": "Guide",
   "search": "Search",
   "home_hint": "A   Play       +   Options       −   Guide       Y   Search",

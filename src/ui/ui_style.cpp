@@ -69,6 +69,19 @@ public:
         nvgLineJoin(vg, NVG_ROUND);
         nvgBeginPath(vg);
         switch (icon_) {
+            case UiIcon::Bell:
+                nvgMoveTo(vg,cx-10,cy+6);
+                nvgBezierTo(vg,cx-5,cy+2,cx-11,cy-10,cx,cy-10);
+                nvgBezierTo(vg,cx+11,cy-10,cx+5,cy+2,cx+10,cy+6);
+                nvgClosePath(vg);
+                nvgMoveTo(vg,cx-2,cy+10); nvgLineTo(vg,cx+2,cy+10);
+                break;
+            case UiIcon::Store:
+                nvgRoundedRect(vg,cx-10,cy-7,20,18,2);
+                nvgMoveTo(vg,cx-4,cy-7); nvgLineTo(vg,cx-4,cy-11);
+                nvgLineTo(vg,cx+4,cy-11); nvgLineTo(vg,cx+4,cy-7);
+                for(int i=0;i<4;++i) nvgRect(vg,cx-5+6*(i%2),cy-3+6*(i/2),4,4);
+                break;
             case UiIcon::Home:
                 nvgMoveTo(vg, cx-11, cy-1);
                 nvgLineTo(vg, cx, cy-11); nvgLineTo(vg, cx+11, cy-1);
@@ -120,8 +133,8 @@ public:
                 nvgBeginPath(vg); nvgCircle(vg, cx, cy, 3); nvgStroke(vg);
                 nvgRestore(vg);
                 if (active_) {
-                    nvgBeginPath(vg); if (icon_only_) nvgRoundedRect(vg, x + width * .3f, y + height - 4, width * .4f, 3, 1.5f);
-        else nvgRect(vg, x, y + 8, 4, height - 16);
+                    nvgBeginPath(vg); if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
+        else if (icon_ != UiIcon::None) nvgRect(vg, x + width - 5, y, 5, height);
                     nvgFillColor(vg, uiPalette().accent); nvgFill(vg);
                 }
                 return;
@@ -185,8 +198,8 @@ public:
         nvgRestore(vg);
         if (!active_) return;
         nvgBeginPath(vg);
-        if (icon_only_) nvgRoundedRect(vg, x + width * .3f, y + height - 4, width * .4f, 3, 1.5f);
-        else nvgRect(vg, x, y + 8, 4, height - 16);
+        if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
+        else if (icon_ != UiIcon::None) nvgRect(vg, x + width - 5, y, 5, height);
         nvgFillColor(vg, uiPalette().accent);
         nvgFill(vg);
     }
@@ -251,9 +264,9 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     // Dark upper surface for text, with the user's accent gradually
     // emerging below the midpoint. Blend rather than add opacity to
     // keep the white Guide labels readable even with bright accents.
-    const auto base = nvgRGB(21, 23, 28);
+    const auto base = nvgRGB(32, 32, 32);
     const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .46f);
-    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .35f, x, y + height,
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .48f, x, y + height,
         base, bottom));
     nvgFill(vg);
 

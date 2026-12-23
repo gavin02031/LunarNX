@@ -79,6 +79,8 @@ enum class UiIcon {
     Trophy,
     Message,
     Link,
+    Store,
+    Bell,
     SignOut,
 };
 brls::Button* makeSidebarButton(const std::string& label, bool active = false,

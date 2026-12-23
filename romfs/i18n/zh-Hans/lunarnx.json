@@ -102,6 +102,11 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "section_general": "常规",
+  "section_account": "帐户",
+  "section_system": "系统",
+  "section_preferences": "首选项",
+  "section_access": "辅助功能",
   "addons": "附加内容",
   "no_addons": "没有列出附加内容",
   "addons_unavailable": "附加内容暂不可用",

@@ -5,7 +5,9 @@
 
 namespace lunar::ui {
 enum class HomeChannel { Home, Recent, Favorites, Later, New, Shuffle, Related };
-inline constexpr size_t homeSlots = 7;
+inline constexpr size_t homeSlots = 9;
+inline constexpr int homeWide=168, homeSmall=102, homeGap=20;
+static_assert(homeWide+(homeSlots-1)*(homeSmall+homeGap)==1280-2*68);
 
 inline HomeChannel stepChannel(HomeChannel current, int direction) {
     constexpr int count = static_cast<int>(HomeChannel::Related);

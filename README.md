@@ -8,9 +8,13 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v1.5.0 · Home collections**
+**Xphere v2.0.0 · Series S dashboard**
 
-On Home, press ZL or ZR to cycle through Home, Recently played, Favorites, Play later, New additions and Surprise me. Use L and R to page through seven covers at a time. B returns to the pinned Home row. A opens the game hub. X on a focused game starts the cloud launch flow, and X away from the row refreshes. A gold star marks favorites and a clock marks games saved for later.
+The selected game expands in place on Home. Press Minus for the Guide. Use L and R across the top tabs, then A to enter a section. Below recent games, five shortcuts open unread messages, groups, the cloud catalog, search and settings. The bell shows unread conversations only.
+
+Full library has six filters above the covers. Press ZL or ZR to switch filters, Y to search and B to clear search or return Home. In Settings, choose a category on the left and move right to its tiles. Accessibility includes motion, wallpaper dimming, cover size and console experience options. The update screen tracks Xphere application updates only.
+
+On Home, press ZL or ZR to cycle through Home, Recently played, Favorites, Play later, New additions and Surprise me. Use L and R to page through nine covers at a time. B returns to the pinned Home row. A opens the game hub. X on a focused game starts the cloud launch flow, and X away from the row refreshes. A gold star marks favorites and a clock marks games saved for later.
 
 Open the Guide with Minus. Y opens the collection picker. X on a recent game starts streaming and A shows details. In the dashboard Guide, an achievement can take you to its game when the catalog has one unambiguous match. From a game hub, select the magnifying glass for More like this. Xphere uses genre and publisher metadata and excludes the original game. Surprise me shuffles games with known cloud access. Xbox still checks access at launch.
 
@@ -113,4 +117,4 @@ Xphere is a fork of LunarNX and is not affiliated with, authorized by, or endors
 
 ### Cloud playtime
 
-Settings → Cloud playtime opens a QR handoff to the official Xbox cloud gaming page. Complete purchase on your phone with the same Microsoft account, then select Refresh cloud access. Xphere does not process payments or display an unverified hour balance. Settings → Library status shows catalog and confirmed-owned counts plus the latest refresh status. Personalize Home → Home preferences has a pins-only shelf mode; use a pinned game’s options to move it to the front.
+Settings → Account → Cloud playtime opens a QR handoff to the official Xbox cloud gaming page. Complete purchase on your phone with the same Microsoft account, then select Refresh cloud access. Xphere does not process payments or display an unverified hour balance. Settings → Library status shows catalog and confirmed-owned counts plus the latest refresh status. Personalize Home → Home preferences has a pins-only shelf mode; use a pinned game’s options to move it to the front.
