@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.3.0 (2026-12-23)
+
+- Press + on a game to open its cover, access status and actions in a compact overlay. Press B or + to return.
+- Guide panels slide in, Game details rises into view, and highlighted library covers and toolbar icons zoom in place. Reduced motion disables these effects.
+- Five new dashboard sounds cover navigation, selection, back, opening the Guide and saved changes. Adjust menu volume in Settings → General → Console experience.
+- Keep the existing audio toggle and preserve a separate audio path for streams.
+
 ## 2.2.0 (2026-12-23)
 
 - Press ZR from Home for an Owned games shelf that includes both your manual marks and confirmed games. L and R page through the covers.

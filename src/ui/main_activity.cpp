@@ -1171,6 +1171,7 @@ public:
         }
     }
     void showGame(const std::string& name,const char* key) {
+        menuAudio().play(Cue::Notify);
         action_->setText(brls::getStr(key)); game_->setText(name);
         start_=Clock::now();
     }
@@ -1201,6 +1202,91 @@ public:
     }
 };
 
+class DetailsSurface final : public brls::Box {
+    using Clock=std::chrono::steady_clock;
+    Clock::time_point first_{};
+public:
+    DetailsSurface():Box(brls::Axis::COLUMN) {}
+    void draw(NVGcontext* vg,float x,float y,float w,float h,brls::Style style,brls::FrameContext* ctx) override {
+        auto now=Clock::now();
+        if(first_==Clock::time_point{}) first_=now;
+        const float t=dashboardMotionEnabled()?std::min(1.f,std::chrono::duration<float>(now-first_).count()/.18f):1.f;
+        nvgSave(vg);
+        nvgTranslate(vg,0,40*(1-t)*(1-t));
+        Box::draw(vg,x,y,w,h,style,ctx);
+        nvgRestore(vg);
+    }
+};
+
+// Plus opens a compact menu in front of the current shelf or library.
+// The source activity retains its scroll offset, focus and artwork batch.
+class GameOptions final : public brls::Activity {
+    api::CloudTitle game_;
+    std::vector<DashboardEntry> entries_;
+public:
+    GameOptions(api::CloudTitle game,std::vector<DashboardEntry> entries)
+        :game_(std::move(game)),entries_(std::move(entries)) {}
+    bool isTranslucent() override { return true; }
+    brls::View* createContentView() override {
+        auto* shade=new brls::Box(brls::Axis::COLUMN);
+        shade->setAlignItems(brls::AlignItems::CENTER);
+        shade->setJustifyContent(brls::JustifyContent::CENTER);
+        shade->setBackgroundColor(nvgRGBA(0,0,0,154));
+        auto* surface=new DetailsSurface();
+        surface->setWidth(490);
+        auto* menu=new brls::Box(brls::Axis::COLUMN);
+        menu->setPadding(16,14,16,14); menu->setCornerRadius(10);
+        menu->setBackgroundColor(nvgRGB(32,32,32));
+        surface->addView(menu); shade->addView(surface);
+        auto* header=new brls::Box(brls::Axis::ROW);
+        header->setHeight(94); header->setPaddingLeft(10);
+        header->setAlignItems(brls::AlignItems::CENTER);
+        auto* art=new brls::Image();
+        art->setWidth(72); art->setHeight(72); art->setCornerRadius(5);
+        art->setScalingType(brls::ImageScalingType::FILL);
+        art->setImageFromRes("img/platform/xbox.png");
+        if(!game_.image_url.empty()) PosterLoader::instance().preview(art,game_.image_url);
+        header->addView(art);
+        auto* labels=new brls::Box(brls::Axis::COLUMN);
+        labels->setWidth(346); labels->setMarginLeft(16);
+        auto* name=makeMutedLabel(game_.name.empty()?game_.title_id:game_.name,21);
+        name->setTextColor(uiPalette().text); name->setSingleLine(true); name->setHeight(34);
+        labels->addView(name);
+        auto* detail=makeMutedLabel(brls::getStr(api::cloudAccessKey(game_.access)),16);
+        detail->setSingleLine(true); detail->setHeight(28); labels->addView(detail);
+        header->addView(labels); menu->addView(header);
+        auto* divider=new brls::Box(); divider->setHeight(1);
+        divider->setBackgroundColor(nvgRGB(76,76,76)); divider->setMarginBottom(10);
+        menu->addView(divider);
+        std::vector<std::vector<brls::View*>> rows;
+        for(const auto& entry:entries_) {
+            auto* item=makeSidebarButton(entry.label,false,entry.icon);
+            item->setHeight(52); item->setMarginBottom(4);
+            item->getFocusEvent()->subscribe([item](brls::View*) {
+                item->setBackgroundColor(nvgRGB(57,57,57));
+                menuAudio().play(Cue::Move);
+            });
+            item->getFocusLostEvent()->subscribe([item](brls::View*) {
+                item->setBackgroundColor(nvgRGBA(0,0,0,0));
+            });
+            item->registerClickAction([action=entry.action](brls::View*) {
+                menuAudio().play(Cue::Select);
+                return brls::Application::popActivity(brls::TransitionAnimation::NONE,action);
+            });
+            menu->addView(item); rows.push_back({item});
+        }
+        menu->setDefaultFocusedIndex(2);
+        wireVerticalGridNavigation(rows);
+        auto close=[](brls::View*) {
+            menuAudio().play(Cue::Back);
+            return brls::Application::popActivity(brls::TransitionAnimation::NONE);
+        };
+        shade->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,close);
+        shade->registerAction("",brls::ControllerButton::BUTTON_START,close,true,false);
+        return shade;
+    }
+};
+
 class GameDetailsActivity final : public brls::Activity {
     api::CloudTitle title_;
     std::vector<DashboardEntry> actions_;
@@ -1220,7 +1306,7 @@ public:
         constexpr float panelHeight = 14 + 46 + 30 + 10 + 334 + 16 + HubAction::actionHeight + 14;
         root->setBackgroundColor(nvgRGBA(0,0,0,94));
         root->setJustifyContent(brls::JustifyContent::CENTER);
-        auto* panelRoot=new brls::Box(brls::Axis::COLUMN);
+        auto* panelRoot=new DetailsSurface();
         panelRoot->setHeight(panelHeight);
         panelRoot->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
         panelRoot->setBackgroundColor(uiPalette().background);
@@ -1384,7 +1470,7 @@ public:
         panelRoot->setDefaultFocusedIndex(1);
         root->setDefaultFocusedIndex(0);
         root->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
-            [](brls::View*) { return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
+            [](brls::View*) { menuAudio().play(Cue::Back); return brls::Application::popActivity(brls::TransitionAnimation::NONE); });
         auto alive=alive_;
         if (!lunar::platform::startNetworkWorker("game-hub",[alive,ctrl=ctrl_,game=title_,update,art,hero,playtime,score,status,recent,latest,fill,awards,batch]() mutable {
             auto cancel=[alive] {return !alive->load() || lunar::platform::networkWorkersShuttingDown();};
@@ -2186,7 +2272,10 @@ public:
         auto* identity=makeMutedLabel(account,18);
         identity->setTextColor(uiPalette().text); outside->addView(identity);
         shade->addView(outside);
-        auto close = [](brls::View*) { return brls::Application::popActivity(); };
+        auto close = [this](brls::View*) {
+            if(!in_game) menuAudio().play(Cue::Back);
+            return brls::Application::popActivity();
+        };
         shade->registerAction(brls::getStr("lunarnx/common/back"), brls::ControllerButton::BUTTON_B, close);
         shade->registerAction(brls::getStr("lunarnx/dashboard/guide"), brls::ControllerButton::BUTTON_BACK, close);
         shade->registerAction(brls::getStr("lunarnx/dashboard/retry"), brls::ControllerButton::BUTTON_X,
@@ -2249,6 +2338,13 @@ private:
         button->setHighlightCornerRadius(10);
         button->setMarginBottom(8);
         button->setCustomNavigationRoute(brls::FocusDirection::LEFT, tabs_[selected_]);
+        button->getFocusEvent()->subscribe([this,button](brls::View*) {
+            if(!in_game) menuAudio().play(Cue::Move);
+            button->setBackgroundColor(nvgRGBA(255,255,255,32));
+        });
+        button->getFocusLostEvent()->subscribe([button](brls::View*) {
+            button->setBackgroundColor(nvgRGBA(0,0,0,0));
+        });
         button->registerClickAction([action = entry.action](brls::View*) {
             return brls::Application::popActivity(brls::TransitionAnimation::NONE, action);
         });
@@ -2295,6 +2391,7 @@ private:
     int selected_ = -1;
     void select(int index) {
         if (!body_ || selected_ == index) return;
+        if(selected_>=0 && !in_game) menuAudio().play(Cue::Move);
         if (request_) request_->store(false);
         selected_ = index;
         body_->clearViews();
@@ -2424,7 +2521,8 @@ private:
                 row->setCornerRadius(10);
                 row->setFocusable(true);
                 row->setCustomNavigationRoute(brls::FocusDirection::LEFT,tabs_[0]);
-                row->getFocusEvent()->subscribe([row](brls::View*) {
+                row->getFocusEvent()->subscribe([this,row](brls::View*) {
+                    if(!in_game) menuAudio().play(Cue::Move);
                     row->setBackgroundColor(nvgLerpRGBA(uiPalette().surface,uiPalette().accent,.38f));
                 });
                 row->getFocusLostEvent()->subscribe([row,featured](brls::View*) {
@@ -2482,6 +2580,7 @@ private:
                 if(i>2) icon->setMarginLeft(10);
                 icon->setBackgroundColor(nvgRGBA(0,0,0,122));
                 icon->getFocusEvent()->subscribe([this,label=home[i].label](brls::View*) {
+                    if(!in_game) menuAudio().play(Cue::Move);
                     footer_->setText(label);
                 });
                 icon->getFocusLostEvent()->subscribe([this](brls::View*) {
@@ -2888,6 +2987,7 @@ void MainActivity::togglePlayLater(const api::CloudTitle& title) {
 }
 
 void MainActivity::openGameDetails(const api::CloudTitle& title) {
+    menuAudio().play(Cue::Select);
     std::vector<DashboardEntry> actions;
     if (!title.title_id.empty() && api::canAttemptCloudLaunch(title.access))
         actions.push_back({brls::getStr("lunarnx/dashboard/play"), UiIcon::Resume, [this, title] { startCloudTitleStream(title); }});
@@ -2978,7 +3078,8 @@ void MainActivity::bindWallpaper(brls::View* tile, const api::CloudTitle& title)
                     entries.push_back({brls::getStr("lunarnx/dashboard/pin_first"),UiIcon::Home,[this,title]{promotePin(title);}});
                 entries.push_back({brls::getStr("lunarnx/dashboard/edit_groups"),UiIcon::Library,[this,title]{editGameGroups(title);}});
             }
-            brls::Application::pushActivity(new DashboardMenu(title.name, "", std::move(entries)));
+            menuAudio().play(Cue::Select);
+            brls::Application::pushActivity(new GameOptions(title,std::move(entries)),brls::TransitionAnimation::NONE);
             return true;
         });
 }
@@ -2992,6 +3093,7 @@ void MainActivity::openAppearance() {
 }
 
 void MainActivity::openGuide() {
+    menuAudio().play(Cue::Guide);
     auto* guide = new Guide();
     guide->account = ctrl_->getGamertag();
     if (guide->account.empty()) guide->account = "Xbox";
@@ -3568,6 +3670,7 @@ brls::View* MainActivity::createContentView() {
         tab->setJustifyContent(brls::JustifyContent::CENTER);
         tab->setPadding(0); tab->setFontSize(15);
         tab->setMarginRight(4);
+        tab->getFocusEvent()->subscribe([](brls::View*){ menuAudio().play(Cue::Move); });
         tab->registerClickAction([this, filter](brls::View*) -> bool {
             selectCloudTab(filter);
             return true;
@@ -3796,6 +3899,16 @@ void MainActivity::openImmersion() {
     };
     setting("lunarnx/dashboard/boot_intro",UiIcon::Resume,&Immersion::intro);
     setting("lunarnx/dashboard/menu_sound",UiIcon::Controller,&Immersion::sound);
+    options.push_back({brls::getStr("lunarnx/dashboard/menu_volume")+"   "+std::to_string(immersion().volume*25)+"%",
+        UiIcon::Settings,[this] {
+            auto next=immersion();
+            next.volume=next.volume%4+1;
+            if(writeDashboardText(app::dataPath("immersion.txt"),next.encode())) {
+                immersion()=next;
+                menuAudio().play(Cue::Notify);
+            } else brls::Application::notify(brls::getStr("lunarnx/dashboard/save_failed"));
+            openImmersion();
+        }});
     setting("lunarnx/dashboard/focus_art",UiIcon::Home,&Immersion::artwork);
     brls::Application::pushActivity(new DashboardMenu(brls::getStr("lunarnx/dashboard/immersion"),
         "Xphere",std::move(options)));
@@ -4501,6 +4614,7 @@ brls::View* MainActivity::appendCloudCards(
             if (!title.product_id.empty() && (title.image_url.empty() || title.name == title.title_id)) {
                 missing.push_back(title); cards.push_back(card);
             }
+            card->getFocusEvent()->subscribe([](brls::View*){ menuAudio().play(Cue::Move); });
             bindWallpaper(card, title);
             row->addView(card);
             navigation_row.push_back(card);

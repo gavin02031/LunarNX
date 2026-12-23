@@ -102,6 +102,7 @@
   "network_diag_done": "网络诊断完成：{0}/{1} 项正常，详情见 lunarnx.log。"
  },
  "dashboard": {
+  "menu_volume": "菜单音量",
   "ribbons": "丝带",
   "pinned_notice": "已固定到主页",
   "unpinned_notice": "已从主页取消固定",

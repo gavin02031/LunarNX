@@ -664,6 +664,7 @@ void StreamView::stopAndReturn() {
 void StreamView::setQuickMenuVisible(bool visible) {
     if (!quick_menu_ || quick_menu_visible_ == visible) return;
     quick_menu_visible_ = visible;
+    if(visible) static_cast<GuidePanel*>(quick_menu_)->restartEntrance();
     quick_menu_->setVisibility(
         visible ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     updateInputOwnership();

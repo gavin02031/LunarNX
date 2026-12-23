@@ -5,6 +5,7 @@
 
 #include <string>
 #include <functional>
+#include <chrono>
 #include <vector>
 #include "local_wallpaper.h"
 
@@ -115,7 +116,9 @@ brls::Box* makePageHeading(const std::string& title,
 brls::Box* makeGuideHeader(const std::string& title);
 
 class GuidePanel final : public brls::Box {
+    std::chrono::steady_clock::time_point opened_{};
 public:
+    void restartEntrance() {opened_={};}
     explicit GuidePanel(brls::Axis axis = brls::Axis::COLUMN) : Box(axis) {}
     void draw(NVGcontext* vg, float x, float y, float width, float height,
               brls::Style style, brls::FrameContext* ctx) override;

@@ -59,6 +59,8 @@ class SidebarButton final : public brls::Button {
 public:
     explicit SidebarButton(UiIcon icon, bool icon_only) : icon_(icon), icon_only_(icon_only) {}
     void setActive(bool active) { active_ = active; }
+    void onFocusGained() override { brls::Button::onFocusGained(); focused_=true; }
+    void onFocusLost() override { brls::Button::onFocusLost(); focused_=false; }
 
     void draw(NVGcontext* vg, float x, float y, float width, float height,
               brls::Style style, brls::FrameContext* ctx) override {
@@ -67,6 +69,15 @@ public:
         const float cx = x + (icon_only_ || width <= 60 ? width * .5f : 25.0f);
         const float cy = y + height * 0.5f;
         nvgSave(vg);
+        if(icon_only_ && icon_!=UiIcon::None && dashboardMotionEnabled()) {
+            const auto now=std::chrono::steady_clock::now();
+            const float elapsed=std::chrono::duration<float>(now-last_).count();
+            last_=now;
+            const float target=focused_?1.f:0.f;
+            emphasis_+=(target-emphasis_)*std::min(1.f,elapsed*18.f);
+            const float scale=1.f+.1f*emphasis_;
+            nvgTranslate(vg,cx,cy); nvgScale(vg,scale,scale); nvgTranslate(vg,-cx,-cy);
+        }
         nvgStrokeWidth(vg, 2.0f);
         nvgStrokeColor(vg, color);
         nvgFillColor(vg, color);
@@ -216,6 +227,9 @@ public:
     }
 
 private:
+    bool focused_=false;
+    float emphasis_=0;
+    std::chrono::steady_clock::time_point last_{};
     bool active_ = false;
     UiIcon icon_ = UiIcon::None;
     bool icon_only_ = false;
@@ -269,7 +283,12 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
 
 void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float height,
                       brls::Style style, brls::FrameContext* ctx) {
+    const auto now=std::chrono::steady_clock::now();
+    if(opened_==std::chrono::steady_clock::time_point{}) opened_=now;
+    const float t=dashboardMotionEnabled()?std::min(1.f,std::chrono::duration<float>(now-opened_).count()/.19f):1.f;
+    const float remaining=(1-t)*(1-t)*(1-t);
     nvgSave(vg);
+    nvgTranslate(vg,-(width+52)*remaining,0);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
     // Dark upper surface for text, with the user's accent gradually
@@ -281,8 +300,8 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
         base, bottom));
     nvgFill(vg);
 
-    nvgRestore(vg);
     Box::draw(vg, x, y, width, height, style, ctx);
+    nvgRestore(vg);
 }
 
 static bool dashboardMotion = true;

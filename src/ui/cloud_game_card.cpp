@@ -5,6 +5,7 @@
 #include "cloud_library_model.h"
 
 #include <utility>
+#include <algorithm>
 
 namespace lunar::ui {
 
@@ -19,7 +20,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setCornerRadius(5);
     setHighlightCornerRadius(6);
     setFocusable(!title_.title_id.empty() || !officialStoreUrl(title_.product_id).empty());
-    setHideHighlightBackground(true);
+    setHideHighlight(true);
 
     auto* image = image_ = new brls::Image();
     image->setWidth(cover_size);
@@ -97,7 +98,40 @@ void CloudGameCard::onFocusLost() {
     updateChrome(false);
 }
 
+void CloudGameCard::draw(NVGcontext* vg,float x,float y,float w,float h,brls::Style style,brls::FrameContext* ctx) {
+    const auto now=std::chrono::steady_clock::now();
+    const float dt=std::chrono::duration<float>(now-last_).count();
+    last_=now;
+    if(w<=0 || h<=0) return;
+    const float goal=focused_?1.f:0.f;
+    lift_+=(goal-lift_)*(dashboardMotionEnabled()?std::min(1.f,dt*20.f):1.f);
+    if(!focused_ && lift_<.005f) {
+        Box::draw(vg,x,y,w,h,style,ctx);
+        return;
+    }
+    // Zoom inside the existing gutters. Controller hit boxes stay stationary.
+    const float pad=dashboardMotionEnabled()?std::min(3.f,w*.023f)*lift_:0.f;
+    nvgSave(vg);
+    nvgTranslate(vg,x-pad,y-pad);
+    nvgScale(vg,1+2*pad/w,1+2*pad/h);
+    nvgTranslate(vg,-x,-y);
+    Box::draw(vg,x,y,w,h,style,ctx);
+    nvgRestore(vg);
+    if(!focused_) return;
+    nvgSave(vg);
+    auto color=uiPalette().accent;
+    for(int i=2;i>=0;--i) {
+        color.a=i?.12f:1.f;
+        const float border=pad+2+i;
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg,x-border,y-border,w+2*border,h+2*border,7+i);
+        nvgStrokeColor(vg,color); nvgStrokeWidth(vg,i?4.f:3.f); nvgStroke(vg);
+    }
+    nvgRestore(vg);
+}
+
 void CloudGameCard::updateChrome(bool focused) {
+    focused_=focused;
     caption_->setVisibility(focused || title_.image_url.empty()
         ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
 }

@@ -8,7 +8,11 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v2.2.0 · Series X|S dashboard**
+**Xphere v2.3.0 · Series X|S dashboard**
+
+Press **+** on a cover to open its options without leaving the current page. Press **B** or **+** to dismiss the menu. Guide panels slide in from the left. Library covers and shortcut icons animate in place while the controller targets stay fixed.
+
+**Settings → General → Console experience** lets you toggle menu audio and cycle through four volume levels. The dashboard uses original sound effects for navigation, selection, back, the Guide and save confirmations. The menu audio output closes before streaming.
 
 In Game details, move up from the first action and press A on **Mark as owned** under the cover. The check disappears after saving. Use **Full library → Owned games** to see Xbox-confirmed and manually added games together. **Filter by marks** shows your own selections within the current tab. Select **Marked only** again to clear the filter.
 
