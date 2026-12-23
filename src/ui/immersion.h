@@ -7,6 +7,7 @@
 #include <vector>
 #include <cstdint>
 #include <chrono>
+#include <cstdlib>
 #ifdef __SWITCH__
 #include <switch.h>
 #include <malloc.h>
@@ -83,7 +84,8 @@ struct DashboardSounds {
     }
     int render(Cue cue,int16_t* stereo,int volume) const {
         const int index=static_cast<int>(cue)-1;
-        if(index<0 || index>=5 || samples.empty()) return 0;
+        if(index<0 || index>=5 || samples.size()!=static_cast<size_t>(offsets.back())) return 0;
+        volume=std::clamp(volume,1,4);
         const int first=offsets[index], count=offsets[index+1]-first;
         for(int i=0;i<count;++i) {
             int value=std::clamp(int(samples[first+i])*volume/4,-32768,32767);
@@ -111,7 +113,7 @@ public:
         busy[0]=busy[1]=false;
     }
     void play(Cue cue) {
-        if (!immersion().sound) return;
+        if (!immersion().sound) { stop(); return; }
         if(!loaded && cue!=Cue::Start) {
             loaded=true;
             sounds.load("romfs:/audio/dashboard.pcm");
@@ -120,7 +122,7 @@ public:
             if(R_FAILED(audoutInitialize())) return;
             for(int i=0;i<2;++i) {
                 auto& buffer=buffers[i];
-                const int frames=i?DashboardSounds::offsets.back():cueFrames(Cue::Start);
+                const int frames=cueFrames(Cue::Start);
                 buffer.buffer_size=(frames*4+4095)&~4095;
                 buffer.buffer=memalign(4096,buffer.buffer_size);
                 if(!buffer.buffer) {
