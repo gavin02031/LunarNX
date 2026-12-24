@@ -2,6 +2,14 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.5.0 (2026-12-24)
+
+- Show real gamerpics and achievement icons by rewriting TLS-broken Xbox image hosts and requesting supported 208px PNG/JPEG thumbnails.
+- Keep the signed-in Guide profile picture in sync with Library and My profile, including after a cold start.
+- Fill missing Game Hub Gamerscore from fetched achievement rewards when Title History omits the summary.
+- Save Xbox Live profile, friends, achievements and the signed-in gamerpic in a bounded `cache/xboxlive` snapshot, then refresh in the background without wiping valid cached data.
+- Darken Guide, Settings, My profile and Game Hub surfaces to Series X charcoal, and keep friend Gamerscore clear of the Guide scrollbar.
+
 ## 2.4.0 (2026-12-24)
 
 - Restyle Home, Guide and Settings with Series X charcoal surfaces, hairline borders and high-contrast white text. Accent colors still drive active states.
