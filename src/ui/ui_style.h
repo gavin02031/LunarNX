@@ -52,6 +52,11 @@ void setDashboardVisualPreferences(bool motion, int dim);
 bool dashboardMotionEnabled();
 int dashboardDimPercent();
 
+// Series X|S focus: white ring, inner gap, optional accent glow.
+void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float height,
+                       float radius, bool circular = false);
+void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label);
+
 brls::Box* makeUiCard(brls::Axis axis = brls::Axis::COLUMN);
 brls::Box* makeFlatSection(const std::string& title,
                            const std::string& subtitle = "");

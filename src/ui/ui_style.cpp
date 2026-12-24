@@ -22,20 +22,20 @@ int currentAccent = 0;
 std::string wallpaper;
 
 UiPalette kDarkPalette{
-    .background = nvgRGB(11, 14, 19),
-    .surface = nvgRGB(22, 27, 34),
-    .surface_alt = nvgRGB(35, 41, 49),
-    .card = nvgRGB(27, 32, 40),
-    .card_muted = nvgRGB(35, 41, 49),
+    .background = nvgRGB(14, 14, 14),
+    .surface = nvgRGB(22, 22, 22),
+    .surface_alt = nvgRGB(37, 37, 37),
+    .card = nvgRGB(31, 31, 31),
+    .card_muted = nvgRGB(45, 45, 45),
     .accent = nvgRGB(116, 210, 54),
-    .accent_soft = nvgRGBA(35, 65, 21, 220),
-    .text = nvgRGB(244, 246, 248),
-    .text_muted = nvgRGB(154, 163, 173),
-    .border = nvgRGB(47, 55, 66),
+    .accent_soft = nvgRGBA(28, 42, 18, 220),
+    .text = nvgRGB(255, 255, 255),
+    .text_muted = nvgRGB(176, 176, 176),
+    .border = nvgRGB(58, 58, 58),
     .success = nvgRGB(76, 195, 138),
     .warning = nvgRGB(224, 169, 75),
     .error = nvgRGB(229, 96, 90),
-    .stream_overlay = nvgRGBA(16, 16, 16, 238),
+    .stream_overlay = nvgRGBA(14, 14, 14, 238),
 };
 
 const UiPalette kLightPalette{
@@ -218,10 +218,14 @@ public:
         }
         nvgStroke(vg);
         nvgRestore(vg);
+        if (focused_) {
+            const bool circular = icon_only_ && width <= 64 && std::fabs(width - height) < 4.f;
+            drawXboxFocusRing(vg, x, y, width, height, circular ? width * .5f : 6.f, circular);
+        }
         if (!active_) return;
         nvgBeginPath(vg);
         if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
-        else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x + width - 5, y, 5, height);
+        else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x, y, 5, height);
         nvgFillColor(vg, uiPalette().accent);
         nvgFill(vg);
     }
@@ -242,7 +246,7 @@ void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
     theme.addColor("brls/accent", p.accent);
     theme.addColor("brls/click_pulse", p.accent_soft);
     theme.addColor("brls/highlight/background", dark
-        ? nvgRGB(35, 41, 49)
+        ? nvgRGB(37, 37, 37)
         : nvgRGB(220, 235, 234));
     theme.addColor("brls/highlight/color1", dark
         ? p.accent
@@ -290,15 +294,24 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgSave(vg);
     nvgTranslate(vg,-(width+52)*remaining,0);
     nvgBeginPath(vg);
+    nvgRoundedRect(vg, x + 6, y + 10, width, height, 12);
+    nvgFillColor(vg, nvgRGBA(0, 0, 0, 92));
+    nvgFill(vg);
+    nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
-    // Dark upper surface for text, with the user's accent gradually
+    // Dark charcoal acrylic for text, with the user's accent gradually
     // emerging below the midpoint. Blend rather than add opacity to
     // keep the white Guide labels readable even with bright accents.
-    const auto base = nvgRGB(32, 32, 32);
-    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .29f);
+    const auto base = nvgRGBA(16, 16, 16, 236);
+    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .16f);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .48f, x, y + height,
         base, bottom));
     nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x + .5f, y + .5f, width - 1, height - 1, 12);
+    nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 28));
+    nvgStrokeWidth(vg, 1);
+    nvgStroke(vg);
 
     Box::draw(vg, x, y, width, height, style, ctx);
     nvgRestore(vg);
@@ -385,13 +398,64 @@ const UiPalette& uiPalette() {
         : kLightPalette;
 }
 
+void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float height,
+                       float radius, bool circular) {
+    if (!vg || width <= 0 || height <= 0) return;
+    const auto now = std::chrono::steady_clock::now();
+    const float seconds = std::chrono::duration<float>(now.time_since_epoch()).count();
+    const float breath = dashboardMotionEnabled()
+        ? .72f + .28f * (.5f + .5f * std::sin(seconds * 3.4f))
+        : 1.f;
+    const float gap = circular ? 3.5f : 4.f;
+    auto glow = uiPalette().accent;
+    glow.a = .34f * breath;
+    auto ring = nvgRGB(255, 255, 255);
+    ring.a = .96f * breath;
+    nvgSave(vg);
+    nvgBeginPath(vg);
+    if (circular) nvgCircle(vg, x + width * .5f, y + height * .5f, width * .5f + gap + 2.4f);
+    else nvgRoundedRect(vg, x - gap - 2.4f, y - gap - 2.4f, width + 2 * (gap + 2.4f),
+                        height + 2 * (gap + 2.4f), radius + gap);
+    nvgStrokeColor(vg, glow);
+    nvgStrokeWidth(vg, 5.2f);
+    nvgStroke(vg);
+    nvgBeginPath(vg);
+    if (circular) nvgCircle(vg, x + width * .5f, y + height * .5f, width * .5f + gap);
+    else nvgRoundedRect(vg, x - gap, y - gap, width + 2 * gap, height + 2 * gap, radius + 2.f);
+    nvgStrokeColor(vg, ring);
+    nvgStrokeWidth(vg, 3.f);
+    nvgStroke(vg);
+    nvgRestore(vg);
+}
+
+void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label) {
+    if (!vg || !label || !*label) return;
+    NVGcolor fill = nvgRGB(48, 48, 48);
+    NVGcolor ink = nvgRGB(255, 255, 255);
+    const bool bumper = label[0] == 'L' || label[0] == 'R';
+    if (label[0] == 'A' && !label[1]) fill = nvgRGB(16, 124, 16);
+    else if (label[0] == 'B' && !label[1]) fill = nvgRGB(196, 43, 43);
+    else if (label[0] == 'X' && !label[1]) fill = nvgRGB(32, 96, 196);
+    else if (label[0] == 'Y' && !label[1]) { fill = nvgRGB(232, 196, 48); ink = nvgRGB(18, 18, 18); }
+    nvgBeginPath(vg);
+    if (bumper) nvgRoundedRect(vg, cx - radius * 1.15f, cy - radius * .78f, radius * 2.3f, radius * 1.56f, radius * .7f);
+    else nvgCircle(vg, cx, cy, radius);
+    nvgFillColor(vg, fill);
+    nvgFill(vg);
+    nvgFontSize(vg, radius * (bumper ? 1.05f : 1.18f));
+    nvgFontFace(vg, "sans-bold");
+    nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+    nvgFillColor(vg, ink);
+    nvgText(vg, cx, cy + .4f, label, nullptr);
+}
+
 brls::Box* makeUiCard(brls::Axis axis) {
     const auto& p = uiPalette();
     auto* card = new brls::Box(axis);
     card->setBackgroundColor(p.card);
     card->setBorderThickness(1);
     card->setBorderColor(p.border);
-    card->setCornerRadius(8);
+    card->setCornerRadius(6);
     card->setPadding(18, 20, 18, 20);
     return card;
 }
@@ -524,6 +588,7 @@ brls::Button* makeSidebarButton(const std::string& label, bool active, UiIcon ic
     button->setHeight(52);
     button->setCornerRadius(5);
     button->setHighlightCornerRadius(5);
+    button->setHideHighlight(true);
     button->setHideHighlightBackground(true);
     button->setJustifyContent(brls::JustifyContent::FLEX_START);
     button->setPaddingLeft(label.empty() ? 0 : icon == UiIcon::None ? 18 : 48);
@@ -547,7 +612,11 @@ brls::Button* makeSettingsTile(const std::string& label, UiIcon icon) {
     tile->setWidth(548);
     tile->setHeight(104);
     tile->setMarginRight(16);
-    tile->setBackgroundColor(uiPalette().surface_alt);
+    tile->setCornerRadius(6);
+    tile->setHighlightCornerRadius(8);
+    tile->setBackgroundColor(uiPalette().card);
+    tile->setBorderThickness(1);
+    tile->setBorderColor(uiPalette().border);
     return tile;
 }
 

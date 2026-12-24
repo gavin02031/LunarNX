@@ -2,6 +2,10 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## Unreleased
+
+- Restyle Home, Guide and Settings with Series X charcoal surfaces, a white focus ring with inner gap, a deeper Home scrim, and circular Guide button badges.
+
 ## 2.3.0 (2026-12-23)
 
 - Press + on a game to open its cover, access status and actions in a compact overlay. Press B or + to return.

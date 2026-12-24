@@ -50,17 +50,17 @@ def main() -> None:
             "Theme::getLightTheme" in style_source,
             "shared UI style must support Borealis light and dark themes")
     for color in (
-        "nvgRGB(11, 14, 19)", "nvgRGB(22, 27, 34)",
-        "nvgRGB(27, 32, 40)", "nvgRGB(116, 210, 54)",
-        "nvgLerpRGBA(p.accent", "nvgRGB(154, 163, 173)",
-        "nvgRGB(47, 55, 66)",
+        "nvgRGB(14, 14, 14)", "nvgRGB(22, 22, 22)",
+        "nvgRGB(31, 31, 31)", "nvgRGB(116, 210, 54)",
+        "nvgLerpRGBA(p.accent", "nvgRGB(176, 176, 176)",
+        "nvgRGB(58, 58, 58)",
     ):
         require(color in style_source, f"approved UI token missing: {color}")
     require("makeFlatSection" in style_header and "addFlatRow" in style_header,
             "flat sections and divider rows must be reusable")
     require("class SidebarButton" in style_source and
-            "nvgRect(vg, x + width - 5, y, 5, height)" in style_source,
-            "active sidebar items need the right-edge accent bar")
+            "nvgRect(vg, x, y, 5, height)" in style_source,
+            "active sidebar items need the left-edge accent bar")
     require("enum class UiIcon" in style_header and
             "UiIcon::Search" in main_source and "UiIcon::Cloud" in ps_source,
             "sidebar navigation must use local vector icons")
@@ -70,7 +70,7 @@ def main() -> None:
             "guide->recent.push_back" in main_source,
             "Guide recent game shortcuts must restore artwork")
     guide = main_source.split("class Guide final", 1)[1].split("void MainActivity::applyWallpaper", 1)[0]
-    require("rail = new brls::Box(brls::Axis::ROW)" in guide and "panel->setWidth(374)" in guide and
+    require("rail = new brls::Box(brls::Axis::ROW)" in guide and "panel->setWidth(386)" in guide and
             "tabs_.resize(6)" in guide and "shortcuts->addView(icon)" in guide and
             "addProfileCard()" in guide and "makeGamerpic(110)" in guide and
             "guide_controls_basic" in guide and "addDivider(content)" in guide,
@@ -133,6 +133,9 @@ def main() -> None:
             "nvgLerpRGBA(base, uiPalette().accent" in gradient and
             "nvgLinearGradient" in gradient,
             "Guide backdrop must use the live accent as its lower gradient")
+    require("drawXboxFocusRing" in style_header and "drawXboxButtonBadge" in style_source and
+            "drawXboxFocusRing" in main_source,
+            "dashboard focus must use the shared Series X ring and Guide button badges")
     require("class StreamSettingsActivity : public brls::Activity" in settings_header,
             "stream settings must live in a dedicated Activity")
     require("SelectorCell" in settings_source and "BooleanCell" in settings_source,
