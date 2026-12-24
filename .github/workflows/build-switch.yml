@@ -175,6 +175,8 @@ jobs:
           python3 tests/platform_settings_scope_test.py
           g++ -std=c++17 -Ilib tests/dashboard_account_test.cpp lib/cJSON.c -o /tmp/dashboard-account-test
           /tmp/dashboard-account-test
+          g++ -std=c++17 -Ilib -Isrc tests/xbox_live_cache_test.cpp lib/cJSON.c -o /tmp/xbox-live-cache-test
+          /tmp/xbox-live-cache-test
           g++ -std=c++17 -Ilib tests/cloud_library_model_test.cpp src/ui/cloud_library_model.cpp lib/cJSON.c -o /tmp/cloud-library-model-test
           /tmp/cloud-library-model-test
           g++ -std=c++17 -Ilib tests/game_hub_data_test.cpp lib/cJSON.c -o /tmp/game-hub-data-test

@@ -75,7 +75,21 @@ inline void parseHubTitle(const std::string& body,const std::string& id,const st
     out.unlocked=hubNumber(ach,"currentAchievements");
     out.total=hubNumber(ach,"totalAchievements");
     if(out.total<=0 || out.total<out.unlocked) out.total=-1;
-    if(out.possible<=0 || out.possible<out.earned) out.possible=-1;
+    if(out.possible<=0 || (out.earned>=0 && out.possible<out.earned)) out.possible=-1;
+    if(out.earned<0) out.earned=-1;
+}
+
+inline void applyHubAwardScores(GameHubStats& stats, long long earned, long long possible,
+                                long long unlocked, long long total, bool complete) {
+    if(complete) {
+        if(unlocked>=0) stats.unlocked=unlocked;
+        if(total>0) stats.total=total;
+    }
+    if(possible>0 && earned>=0 && earned<=possible &&
+       (stats.earned<0 || stats.possible<=0)) {
+        stats.earned=earned;
+        stats.possible=possible;
+    }
 }
 inline long long parseHubMinutes(const std::string& body,const std::string& xuid) {
     HubJson root(cJSON_Parse(body.c_str()),cJSON_Delete);

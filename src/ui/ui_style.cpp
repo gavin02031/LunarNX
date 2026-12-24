@@ -22,11 +22,11 @@ int currentAccent = 0;
 std::string wallpaper;
 
 UiPalette kDarkPalette{
-    .background = nvgRGB(14, 14, 14),
-    .surface = nvgRGB(22, 22, 22),
-    .surface_alt = nvgRGB(37, 37, 37),
-    .card = nvgRGB(31, 31, 31),
-    .card_muted = nvgRGB(45, 45, 45),
+    .background = nvgRGB(18, 18, 18),
+    .surface = nvgRGB(24, 24, 24),
+    .surface_alt = nvgRGB(42, 42, 42),
+    .card = nvgRGB(36, 36, 36),
+    .card_muted = nvgRGB(48, 48, 48),
     .accent = nvgRGB(116, 210, 54),
     .accent_soft = nvgRGBA(28, 42, 18, 220),
     .text = nvgRGB(255, 255, 255),
@@ -295,15 +295,15 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgTranslate(vg,-(width+52)*remaining,0);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x + 6, y + 10, width, height, 12);
-    nvgFillColor(vg, nvgRGBA(0, 0, 0, 92));
+    nvgFillColor(vg, nvgRGBA(0, 0, 0, 140));
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
     // Dark charcoal acrylic for text, with the user's accent gradually
     // emerging below the midpoint. Blend rather than add opacity to
     // keep the white Guide labels readable even with bright accents.
-    const auto base = nvgRGBA(16, 16, 16, 236);
-    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .16f);
+    const auto base = nvgRGBA(18, 18, 18, 248);
+    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .05f);
     nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .48f, x, y + height,
         base, bottom));
     nvgFill(vg);

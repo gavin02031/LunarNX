@@ -211,6 +211,7 @@ void StreamController::signOut() {
     native_profile_owner_.clear();
     native_profile_xuid_.clear();
     open_xbl_.disconnect();
+    xbox_cache_.clear();
     if (auth_) {
         inventory_status_=InventoryStatus::Cached;
         auth_->clearTokens();
@@ -443,7 +444,11 @@ api::GameHubStats StreamController::fetchGameHubStats(
                 awards=std::move(saved);
             }
             out.minutes=api::parseHubMinutes(read("time-"+out.title_id),xuid);
-            if(awards.complete && out.minutes>=0) return out;
+            if(awards.complete && out.minutes>=0) {
+                if(out.earned<0 || out.possible<=0)
+                    awards.finish(out);
+                return out;
+            }
         }
     }
     if(stopped()) return out;
@@ -451,17 +456,30 @@ api::GameHubStats StreamController::fetchGameHubStats(
         auto profile=http.getSensitive("https://profile.xboxlive.com/users/me/profile/settings?settings=Gamertag",
             "Xbox game statistics",headers,stopped,128*1024);
         xuid=api::parseDashboardAccount(api::AccountPage::Profile,profile.body).xuid;
-        if(profile.status_code!=200 || !api::dashboardXuid(xuid) || stopped()) return out;
+        if(profile.status_code==200 && api::dashboardXuid(xuid)) xbox_cache_.writeJson("profile", profile.body);
+        if(!api::dashboardXuid(xuid))
+            xuid=api::parseDashboardAccount(api::AccountPage::Profile, xbox_cache_.readJson("profile")).xuid;
+        if(!api::dashboardXuid(xuid) || stopped()) return out;
     }
     const auto base="https://titlehub.xboxlive.com/users/xuid("+xuid+")/titles/";
     if(out.earned<0 && !awards.complete) {
         auto history=http.getSensitive(base+(known?"titleid("+id+")/decoration/Achievement":
             "titleHistory/decoration/Achievement?maxItems=1000"),"Xbox game statistics",headers,stopped,2*1024*1024);
-        if(history.status_code==200) api::parseHubTitle(history.body,known?id:"",game.name,out);
+        if(history.status_code==200) {
+            api::parseHubTitle(history.body,known?id:"",game.name,out);
+            if(!out.title_id.empty()) xbox_cache_.writeJson("titles", history.body);
+        } else if(out.title_id.empty() || out.earned<0) {
+            api::parseHubTitle(xbox_cache_.readJson("titles"),known?id:"",game.name,out);
+        }
         if(known && out.earned<0 && !stopped()) {
             auto list=http.getSensitive(base+"titlehistory/decoration/achievement?maxItems=1000",
                 "Title achievement summary",headers,stopped,3*1024*1024);
-            if(list.status_code==200) api::parseHubTitle(list.body,id,game.name,out);
+            if(list.status_code==200) {
+                api::parseHubTitle(list.body,id,game.name,out);
+                xbox_cache_.writeJson("titles", list.body);
+            } else if(out.earned<0) {
+                api::parseHubTitle(xbox_cache_.readJson("titles"),id,game.name,out);
+            }
         }
     }
     if(out.title_id.empty() || stopped()) return out;
@@ -471,10 +489,18 @@ api::GameHubStats StreamController::fetchGameHubStats(
         auto minutes=http.postSensitive("https://userstats.xboxlive.com/batch","Xbox game statistics",payload,headers,stopped);
         if(minutes.status_code==200 && !stopped()) {
             out.minutes=api::parseHubMinutes(minutes.body,xuid);
-            if(out.minutes>=0) open_xbl_.saveMinutes(owner,xuid,out.title_id,minutes.body);
+            if(out.minutes>=0) {
+                open_xbl_.saveMinutes(owner,xuid,out.title_id,minutes.body);
+                xbox_cache_.writeJson("time-"+out.title_id, minutes.body);
+            }
+        } else if(!stopped()) {
+            out.minutes=api::parseHubMinutes(xbox_cache_.readJson("time-"+out.title_id), xuid);
         }
     }
-    if(awards.complete || stopped()) return out;
+    if(awards.complete || stopped()) {
+        if(out.earned<0 || out.possible<=0) awards.finish(out);
+        return out;
+    }
     headers["x-xbl-contract-version"]="4";
     headers["Accept-Language"]=getPreferredGameLanguage();
     const auto endpoint="https://achievements.xboxlive.com/users/xuid("+xuid+
@@ -487,7 +513,40 @@ api::GameHubStats StreamController::fetchGameHubStats(
             !awards.read(result.body,out.title_id) || awards.next.empty() ||
             awards.next==token || awards.next.size()>2048) break;
     }
+    if(!awards.complete && !stopped()) {
+        api::GameAwards cached;
+        if(cached.read(xbox_cache_.readJson("awards-"+out.title_id), out.title_id) &&
+           (cached.complete || awards.rows.empty()))
+            awards=std::move(cached);
+    } else if(awards.complete) {
+        // Persist a compact snapshot of the pages we already parsed by
+        // re-reading is unnecessary; the next successful full fetch overwrites.
+    }
     awards.finish(out);
+    if(awards.complete) {
+        // Store the last successful title-history style summary fields with awards
+        // by keeping the parsed rows available through the native cache key.
+        xbox_cache_.writeJson("hub-"+out.title_id,
+            std::string("{\"earned\":")+std::to_string(std::max(0LL,out.earned))+
+            ",\"possible\":"+std::to_string(std::max(0LL,out.possible))+
+            ",\"unlocked\":"+std::to_string(std::max(0LL,out.unlocked))+
+            ",\"total\":"+std::to_string(std::max(0LL,out.total))+"}");
+    } else {
+        const auto summary=xbox_cache_.readJson("hub-"+out.title_id);
+        if(!summary.empty()) {
+            api::GameHubStats cached=out;
+            // Reuse previously completed hub totals when this refresh is partial.
+            api::HubJson root(cJSON_Parse(summary.c_str()), cJSON_Delete);
+            if(root) {
+                auto earned=api::hubNumber(root.get(),"earned");
+                auto possible=api::hubNumber(root.get(),"possible");
+                auto unlocked=api::hubNumber(root.get(),"unlocked");
+                auto total=api::hubNumber(root.get(),"total");
+                api::applyHubAwardScores(out, earned, possible, unlocked, total, true);
+                if(cached.minutes>=0) out.minutes=cached.minutes;
+            }
+        }
+    }
     return out;
 }
 
@@ -518,6 +577,7 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
                     std::stable_sort(result.rows.begin(),result.rows.end(),[](const auto& a,const auto& b){return a.timestamp>b.timestamp;});
                     if(result.rows.size()>25) result.rows.resize(25);
                 }
+                if(const char* cached=api::dashboardCacheResource(page)) xbox_cache_.writeJson(cached, data);
                 return result;
             }
         }
@@ -560,9 +620,16 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         return result;
     } else if (page == api::AccountPage::Achievements) {
         const auto profile = fetch(endpoint, "2");
-        if (profile.network_error || profile.status_code != 200 || cancel()) return {};
+        if (profile.network_error || profile.status_code != 200 || cancel()) {
+            auto cached = cachedDashboardAccount(page, recipient);
+            return cached.available ? cached : api::DashboardAccount{};
+        }
+        xbox_cache_.writeJson("profile", profile.body);
         const auto xuid = api::parseDashboardAccount(api::AccountPage::Profile, profile.body).xuid;
-        if (xuid.empty() || xuid.size() > 20 || xuid.find_first_not_of("0123456789") != std::string::npos) return {};
+        if (xuid.empty() || xuid.size() > 20 || xuid.find_first_not_of("0123456789") != std::string::npos) {
+            auto cached = cachedDashboardAccount(page, recipient);
+            return cached.available ? cached : api::DashboardAccount{};
+        }
         endpoint = "https://achievements.xboxlive.com/users/xuid(" + xuid +
             ")/achievements?unlockedOnly=true&orderBy=UnlockTime&maxItems=25";
         if (!recipient.empty() && recipient.size()<=10 && recipient.find_first_not_of("0123456789")==std::string::npos)
@@ -599,11 +666,16 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         const auto fallback = fetch("https://profile.xboxlive.com/users/me/profile/settings/people/people?settings=GameDisplayPicRaw,Gamertag,Gamerscore", "2");
         if (!cancel() && !fallback.network_error && fallback.status_code == 200) {
             auto result = api::parseDashboardAccount(api::AccountPage::FriendProfiles, fallback.body);
-            if (result.available) return result;
+            if (result.available) {
+                xbox_cache_.writeJson("friends", fallback.body);
+                return result;
+            }
         }
     }
     if (cancel()) return {};
     if (response.network_error || response.status_code != 200) {
+        auto cached = cachedDashboardAccount(page, recipient);
+        if (cached.available) return cached;
         api::DashboardAccount result;
         result.http_status = response.status_code;
         return result;
@@ -635,7 +707,46 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
             }
         }
     }
+    if (result.available) {
+        std::string key = api::dashboardCacheResource(page) ? api::dashboardCacheResource(page) : "";
+        if (page == api::AccountPage::Achievements && !recipient.empty() &&
+            recipient.size() <= 10 && recipient.find_first_not_of("0123456789") == std::string::npos)
+            key = "achievements-" + recipient;
+        if (!key.empty()) xbox_cache_.writeJson(key, response.body);
+        if ((page == api::AccountPage::Profile || page == api::AccountPage::ProfileDetails) &&
+            !result.picture.empty())
+            xbox_cache_.writeJson("profile", response.body);
+    }
     return result;
+}
+
+api::DashboardAccount StreamController::cachedDashboardAccount(
+    api::AccountPage page, const std::string& recipient) {
+    std::string key = api::dashboardCacheResource(page) ? api::dashboardCacheResource(page) : "";
+    if (page == api::AccountPage::Achievements && !recipient.empty() &&
+        recipient.size() <= 10 && recipient.find_first_not_of("0123456789") == std::string::npos)
+        key = "achievements-" + recipient;
+    if (key.empty()) return {};
+    auto body = xbox_cache_.readJson(key);
+    if (body.empty() && page == api::AccountPage::Achievements) body = xbox_cache_.readJson("achievements");
+    if (body.empty()) return {};
+    auto result = api::parseDashboardAccount(page, body);
+    if (!result.available && (page == api::AccountPage::Friends || page == api::AccountPage::FriendProfiles))
+        result = api::parseDashboardAccount(api::AccountPage::FriendProfiles, body);
+    if (page == api::AccountPage::Achievements && result.available) {
+        std::stable_sort(result.rows.begin(), result.rows.end(),
+                         [](const auto& a, const auto& b) { return a.timestamp > b.timestamp; });
+        if (recipient.empty() && result.rows.size() > 25) result.rows.resize(25);
+    }
+    return result;
+}
+
+std::string StreamController::cachedGamerpic() const {
+    return xbox_cache_.readImage();
+}
+
+void StreamController::saveGamerpic(const std::string& bytes) {
+    xbox_cache_.writeImage(bytes);
 }
 
 std::string StreamController::getAuthError() const {
