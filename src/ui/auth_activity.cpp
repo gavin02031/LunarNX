@@ -130,8 +130,9 @@ brls::View* AuthActivity::createContentView() {
     story->setHeight(600);
     story->setPadding(38, 38, 38, 38);
     story->setBackgroundColor(nvgRGB(13, 64, 27));
-    story->setBorderThickness(0);
-    story->setCornerRadius(0);
+    story->setBorderThickness(1);
+    story->setBorderColor(nvgRGBA(255, 255, 255, 28));
+    story->setCornerRadius(10);
 
     auto* brand = new brls::Label();
     brand->setText("XBOX");
@@ -192,10 +193,10 @@ brls::View* AuthActivity::createContentView() {
     sign_in->setHeight(600);
     sign_in->setMarginLeft(28);
     sign_in->setPadding(30, 36, 26, 36);
-    sign_in->setBackgroundColor(p.surface);
-    sign_in->setBorderThickness(0);
-    sign_in->setBorderColor(p.border);
-    sign_in->setCornerRadius(0);
+    sign_in->setBackgroundColor(nvgRGB(22, 22, 22));
+    sign_in->setBorderThickness(1);
+    sign_in->setBorderColor(nvgRGBA(255, 255, 255, 28));
+    sign_in->setCornerRadius(10);
 
     auto* eyebrow = new brls::Label();
     eyebrow->setText(brls::getStr("lunarnx/auth/sign_in"));

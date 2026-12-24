@@ -28,9 +28,9 @@ brls::Button* makePlatformTile(const std::string& title,
     tile->setWidth(500);
     tile->setHeight(220);
     tile->setPadding(24, 28, 24, 28);
-    tile->setBackgroundColor(p.card);
+    tile->setBackgroundColor(nvgRGB(28, 28, 28));
     tile->setBorderThickness(1);
-    tile->setBorderColor(p.border);
+    tile->setBorderColor(nvgRGBA(255, 255, 255, 28));
     tile->setCornerRadius(8);
     tile->setHighlightCornerRadius(10);
     tile->setAxis(brls::Axis::ROW);
@@ -41,7 +41,7 @@ brls::Button* makePlatformTile(const std::string& title,
     logo_surface->setHeight(150);
     logo_surface->setAlignItems(brls::AlignItems::CENTER);
     logo_surface->setJustifyContent(brls::JustifyContent::CENTER);
-    logo_surface->setBackgroundColor(p.surface_alt);
+    logo_surface->setBackgroundColor(nvgRGB(22, 22, 22));
     logo_surface->setCornerRadius(8);
     auto* logo = new brls::Image();
     logo->setWidth(82);
@@ -87,9 +87,9 @@ brls::Button* makeUtilityTile(const std::string& title,
     tile->setWidth(1024);
     tile->setHeight(72);
     tile->setPadding(10, 22, 10, 22);
-    tile->setBackgroundColor(p.surface_alt);
+    tile->setBackgroundColor(nvgRGB(28, 28, 28));
     tile->setBorderThickness(1);
-    tile->setBorderColor(p.border);
+    tile->setBorderColor(nvgRGBA(255, 255, 255, 28));
     tile->setCornerRadius(8);
     tile->setHighlightCornerRadius(10);
     tile->setAxis(brls::Axis::ROW);

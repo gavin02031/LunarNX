@@ -16,9 +16,10 @@ def main() -> None:
     overlay_source = (ROOT / "src/ui/stream_overlay.cpp").read_text()
 
     require("bar->addView(avatar)" in main_source and
-            "bar->addView(gamer_tag_)" in main_source and
+            "identity->addView(gamer_tag_)" in main_source and
+            "bar->addView(identity)" in main_source and
             "guide->account = ctrl_->getGamertag()" in main_source and
-            "makeGuideHeader(account)" in main_source,
+            "makeMutedLabel(account,18)" in main_source,
             "Home and Guide must both show the signed-in identity")
     require(main_source.count("gamer_tag_->setText(") == 3,
             "content loading and result counts must not overwrite account identity")
