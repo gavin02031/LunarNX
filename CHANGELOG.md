@@ -2,9 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
-## Unreleased
+## 2.4.0 (2026-12-24)
 
-- Restyle Home, Guide and Settings with Series X charcoal surfaces, a white focus ring with inner gap, a deeper Home scrim, and circular Guide button badges.
+- Restyle Home, Guide and Settings with Series X charcoal surfaces, hairline borders and high-contrast white text. Accent colors still drive active states.
+- Highlight the focused tile with a white ring, inner gap and accent glow on Home, the Guide, library covers and Settings.
+- Darken the lower Home scrim so hero art stays visible while Recently Played and the four action tiles remain readable on Switch Lite.
+- Give the Guide a deeper translucent charcoal panel, circular A/B/X/Y and L/R badges, and a tighter clock and gamertag HUD.
+- Keep streaming, sign-in, automatic updates and controller navigation unchanged.
 
 ## 2.3.0 (2026-12-23)
 
