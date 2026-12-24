@@ -33,6 +33,16 @@ struct DashboardAccount {
     int http_status = 0;
 };
 
+inline std::string dashboardRewriteImageHost(std::string url, std::string host) {
+    std::string ssl;
+    if (host == "images-eds.xboxlive.com") ssl = "images-eds-ssl.xboxlive.com";
+    else if (host == "dlassets.xboxlive.com") ssl = "dlassets-ssl.xboxlive.com";
+    else if (host == "avatar.xboxlive.com") ssl = "avatar-ssl.xboxlive.com";
+    else if (host == "images.xboxlive.com") ssl = "images-eds-ssl.xboxlive.com";
+    if (ssl.empty()) return url;
+    return "https://" + ssl + url.substr(8 + host.size());
+}
+
 inline std::string dashboardImageUrl(std::string url) {
     if (url.rfind("//", 0) == 0) url = "https:" + url;
     if (url.rfind("http://", 0) == 0) url.replace(0, 7, "https://");
@@ -48,7 +58,10 @@ inline std::string dashboardImageUrl(std::string url) {
     };
     if (host.find_first_of("@:\\") != std::string::npos ||
         !(domain("xboxlive.com") || domain("s-microsoft.com") || domain("xbox.com") || domain("xboxservices.com") || host == "store-images.microsoft.com")) return {};
-    return url;
+    // Xbox APIs still emit HTTP image hosts whose HTTPS certificates do not
+    // match the requested name. Switch curl verifies the peer, so rewrite to
+    // the TLS endpoints that present *.xboxlive.com.
+    return dashboardRewriteImageHost(std::move(url), host);
 }
 
 inline bool dashboardSupportedImage(const std::string& bytes) {
@@ -59,7 +72,9 @@ inline bool dashboardSupportedImage(const std::string& bytes) {
 inline std::string dashboardThumbnailUrl(const std::string& raw, bool jpeg = false) {
     const auto url = dashboardImageUrl(raw);
     if (url.empty()) return {};
-    if (url.find("images-eds") == std::string::npos && url.find("images.xboxlive.com") == std::string::npos)
+    if (url.find("images-eds") == std::string::npos && url.find("images.xboxlive.com") == std::string::npos &&
+        url.find("dlassets-ssl.xboxlive.com") == std::string::npos &&
+        url.find("avatar-ssl.xboxlive.com") == std::string::npos)
         return url;
     // Replace existing size/format parameters instead of appending conflicting values.
     const auto query = url.find('?');
@@ -77,8 +92,9 @@ inline std::string dashboardThumbnailUrl(const std::string& raw, bool jpeg = fal
             start = end + 1;
         }
     }
+    // GameDisplayPicRaw accepts 64, 208 or 424. 256x256 is rejected with HTTP 400.
     return result + (result.find('?') == std::string::npos ? "?" : "&") +
-        (jpeg ? "w=256&h=256&format=jpg" : "w=256&h=256&format=png");
+        (jpeg ? "w=208&h=208&format=jpg" : "w=208&h=208&format=png");
 }
 
 inline bool dashboardXuid(const std::string& value) {
@@ -193,7 +209,10 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
         cJSON_ArrayForEach(setting, settings) {
             const auto id = field(setting, "id");
             const auto value = field(setting, "value");
-            if (id == "GameDisplayPicRaw" || (id == "GameDisplayPic" && out.picture.empty())) out.picture = value;
+            if (id == "GameDisplayPicRaw" || (id == "GameDisplayPic" && out.picture.empty())) {
+                auto rewritten = dashboardImageUrl(value);
+                out.picture = rewritten.empty() ? value : rewritten;
+            }
             else if (id == "Gamertag") out.gamertag = value;
             else if (id == "Gamerscore") out.gamerscore = value;
             else if (id == "AccountTier") out.account_tier = value;
@@ -261,9 +280,9 @@ inline DashboardAccount parseDashboardAccount(AccountPage page, const std::strin
             const cJSON* asset;
             cJSON_ArrayForEach(asset, cJSON_GetObjectItemCaseSensitive(entry, "mediaAssets")) {
                 const auto kind = field(asset, "type");
-                auto candidate = field(asset, "url");
-                if (candidate.empty()) candidate = field(asset, "uri");
-                if (dashboardImageUrl(candidate).empty()) continue;
+                auto candidate = dashboardImageUrl(field(asset, "url"));
+                if (candidate.empty()) candidate = dashboardImageUrl(field(asset, "uri"));
+                if (candidate.empty()) continue;
                 if (kind == "Icon" || kind == "icon") {
                     if (image.empty()) image = candidate;
                     else if (image != candidate) alternate = candidate;

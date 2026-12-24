@@ -29,10 +29,12 @@ int main() {
         R"({"profileUsers":[{"settings":[{"id":"Gamertag","value":"Nova"},{"id":"Gamerscore","value":"3240"},{"id":"GameDisplayPicRaw","value":"https://images-eds-ssl.xboxlive.com/pic"}]}]})");
     assert(basic.available && basic.rows.size() == 1 && basic.rows[0].name == "Nova" &&
            basic.rows[0].score == "3240" && basic.rows[0].detail.empty());
-    assert(dashboardImageUrl("http://images-eds.xboxlive.com/a") == "https://images-eds.xboxlive.com/a");
+    assert(dashboardImageUrl("http://images-eds.xboxlive.com/a") == "https://images-eds-ssl.xboxlive.com/a");
     assert(dashboardImageUrl("https://xboxlive.com.evil.test/a").empty());
-    assert(dashboardImageUrl("//images-eds.xboxlive.com/a") == "https://images-eds.xboxlive.com/a");
-    assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a?foo=1").find("&w=256") != std::string::npos);
+    assert(dashboardImageUrl("//images-eds.xboxlive.com/a") == "https://images-eds-ssl.xboxlive.com/a");
+    assert(dashboardImageUrl("https://dlassets.xboxlive.com/x") == "https://dlassets-ssl.xboxlive.com/x");
+    assert(dashboardImageUrl("https://avatar.xboxlive.com/avatar/x") == "https://avatar-ssl.xboxlive.com/avatar/x");
+    assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a?foo=1").find("&w=208") != std::string::npos);
     assert(dashboardImageUrl("https://evil.test@xboxlive.com/a").empty());
     assert(dashboardSupportedImage("\xff\xd8\xff"));
     assert(dashboardSupportedImage("\x89PNG\r\n\x1a\n"));
@@ -42,17 +44,19 @@ int main() {
     assert(artwork.rows.size() == 1 && artwork.rows[0].score == "10" && !artwork.rows[0].image.empty());
     auto alternate = parseDashboardAccount(AccountPage::Achievements,
         R"({"achievements":[{"name":"Alternate","mediaAssets":[{"type":"Image","uri":"https://images-eds.xboxlive.com/large"},{"type":"Icon","url":"https://images-eds.xboxlive.com/small"}],"rewards":[{"type":"Gamerscore","value":15}]},{"name":"Legacy","image":{"uri":"//images-eds.xboxlive.com/legacy"}}]})");
-    assert(alternate.rows.size() == 2 && alternate.rows[0].image == "https://images-eds.xboxlive.com/small");
-    assert(alternate.rows[0].image_fallback == "https://images-eds.xboxlive.com/large" && alternate.rows[0].score == "15");
-    assert(alternate.rows[1].image == "https://images-eds.xboxlive.com/legacy");
+    assert(alternate.rows.size() == 2 && alternate.rows[0].image == "https://images-eds-ssl.xboxlive.com/small");
+    assert(alternate.rows[0].image_fallback == "https://images-eds-ssl.xboxlive.com/large" && alternate.rows[0].score == "15");
+    assert(alternate.rows[1].image == "https://images-eds-ssl.xboxlive.com/legacy");
     auto mixed = parseDashboardAccount(AccountPage::Friends,
         R"({"people":[{"gamertag":"Nova","displayPicRaw":"https://invalid.example/pic","displayPic":{"url":"//images-eds.xboxlive.com/nova"},"gamerPicUrl":"https://images-eds.xboxlive.com/alt"}]})");
-    assert(mixed.rows.size() == 1 && mixed.rows[0].image == "https://images-eds.xboxlive.com/nova");
-    assert(mixed.rows[0].image_fallback == "https://images-eds.xboxlive.com/alt");
+    assert(mixed.rows.size() == 1 && mixed.rows[0].image == "https://images-eds-ssl.xboxlive.com/nova");
+    assert(mixed.rows[0].image_fallback == "https://images-eds-ssl.xboxlive.com/alt");
     assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a?w=999&h=999&format=webp&foo=1") ==
-        "https://images-eds.xboxlive.com/a?foo=1&w=256&h=256&format=png");
+        "https://images-eds-ssl.xboxlive.com/a?foo=1&w=208&h=208&format=png");
     assert(dashboardThumbnailUrl("https://images-eds.xboxlive.com/a", true) ==
-        "https://images-eds.xboxlive.com/a?w=256&h=256&format=jpg");
+        "https://images-eds-ssl.xboxlive.com/a?w=208&h=208&format=jpg");
+    assert(dashboardThumbnailUrl("https://images-eds-ssl.xboxlive.com/a?w=256&h=256&format=png") ==
+        "https://images-eds-ssl.xboxlive.com/a?w=208&h=208&format=png");
     auto friends = parseDashboardAccount(AccountPage::Friends,
         R"({"people":[{"gamertag":"Atlas","presenceState":"Online"},{"gamertag":null}]})");
     assert(friends.rows.size() == 1 && friends.rows[0].name == "Atlas" && friends.rows[0].detail == "Online");

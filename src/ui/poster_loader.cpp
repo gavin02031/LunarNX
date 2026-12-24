@@ -311,6 +311,8 @@ void runQueueWorker() {
                 lunar::api::HttpResponse resp{};
                 if (!download.empty() && !cancelled())
                     resp = http.getSensitive(download, "cover artwork", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
+                if (!cancelled() && (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
+                    resp = http.getSensitive(download, "cover artwork retry", {{"Accept", "image/png,image/jpeg"}}, cancelled, kMaximumPosterBytes);
                 const auto jpeg = lunar::api::dashboardThumbnailUrl(job.url, true);
                 if (!job.landscape && !jpeg.empty() && jpeg != download && jpeg != job.url && !cancelled() &&
                     (resp.network_error || resp.status_code != 200 || !hasImageSignature(resp.body)))
@@ -459,6 +461,15 @@ void PosterLoader::load(brls::Image* view, const std::string& url, BatchId batch
             cached = findCachedPosterLocked(posterThumbnailUrl(url, landscape));
     }
     if (cached) { replacePosterTexture(view, cached); return; }
+    cached = readDiskPoster(posterThumbnailUrl(url, landscape));
+    if (cached) {
+        {
+            std::lock_guard<std::mutex> lock(g_mutex);
+            cachePosterLocked(posterThumbnailUrl(url, landscape), cached);
+        }
+        replacePosterTexture(view, cached);
+        return;
+    }
     const uint32_t seq = ++g_seq;
     bool start_worker = false;
     {

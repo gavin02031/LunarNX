@@ -50,8 +50,8 @@ def main() -> None:
             "Theme::getLightTheme" in style_source,
             "shared UI style must support Borealis light and dark themes")
     for color in (
-        "nvgRGB(14, 14, 14)", "nvgRGB(22, 22, 22)",
-        "nvgRGB(31, 31, 31)", "nvgRGB(116, 210, 54)",
+        "nvgRGB(18, 18, 18)", "nvgRGB(24, 24, 24)",
+        "nvgRGB(36, 36, 36)", "nvgRGB(116, 210, 54)",
         "nvgLerpRGBA(p.accent", "nvgRGB(176, 176, 176)",
         "nvgRGB(58, 58, 58)",
     ):

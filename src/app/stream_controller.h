@@ -2,6 +2,7 @@
 #include "../auth/auth_manager.h"
 #include "../api/dashboard_account.h"
 #include "../api/openxbl.h"
+#include "../api/xbox_live_cache.h"
 #include "../api/xbox_api_client.h"
 #include "../stream/media_pipeline.h"
 #include "../stream/stream_backend_provider.h"
@@ -56,6 +57,10 @@ public:
     api::DashboardAccount fetchDashboardAccount(api::AccountPage page,
                                                  api::HttpClient::CancelCallback cancel,
                                                  const std::string& recipient = {});
+    api::DashboardAccount cachedDashboardAccount(api::AccountPage page,
+                                                 const std::string& recipient = {});
+    std::string cachedGamerpic() const;
+    void saveGamerpic(const std::string& bytes);
     api::HttpResponse sendDashboardMessage(const std::string& recipient, const std::string& text,
                                           api::HttpClient::CancelCallback cancel);
     std::string getAuthCode() const;
@@ -180,6 +185,7 @@ private:
     // Only set from the native authenticated profile under auth_operation_mutex_.
     std::string native_profile_owner_, native_profile_xuid_;
     api::OpenXbl open_xbl_{dataPath("openxbl")};
+    api::XboxLiveCache xbox_cache_{dataPath("cache/xboxlive")};
     std::vector<std::string> open_history_;
     void setOpenHistory(const std::string& owner,const std::string& data);
     std::atomic<bool> streaming_{false};

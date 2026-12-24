@@ -125,9 +125,19 @@ struct GameAwards {
             if(a.detail!=b.detail) return a.detail=="earned";
             return a.timestamp>b.timestamp;
         });
-        if(!complete) return;
-        stats.unlocked=unlocked; stats.total=rows.size();
-        if(points && possible>0) {stats.earned=earned; stats.possible=possible;}
+        if(complete) {
+            stats.unlocked=unlocked;
+            stats.total=static_cast<long long>(rows.size());
+            if(possible>0) {
+                stats.earned=earned;
+                stats.possible=possible;
+            }
+        } else if(possible>0 && points) {
+            // Title history sometimes omits currentGamerscore even when the
+            // achievement list is present. Sum whatever scored rows we have.
+            applyHubAwardScores(stats, earned, possible, unlocked,
+                                static_cast<long long>(rows.size()), false);
+        }
     }
 };
 

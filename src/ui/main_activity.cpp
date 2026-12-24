@@ -683,8 +683,12 @@ public:
         auto* avatar=new brls::Image();
         avatar->setWidth(34); avatar->setHeight(34); avatar->setCornerRadius(17);
         avatar->setScalingType(brls::ImageScalingType::FILL);
-        if(portrait) avatar->setImageFromMem(reinterpret_cast<const unsigned char*>(portrait->data()),static_cast<int>(portrait->size()));
-        else avatar->setImageFromRes("img/platform/xbox.png");
+        avatar->setImageFromRes("img/platform/xbox.png");
+        if(portrait) {
+            avatar->setFreeTexture(false);
+            avatar->setImageFromMem(reinterpret_cast<const unsigned char*>(portrait->data()),static_cast<int>(portrait->size()));
+            avatar->setFreeTexture(true);
+        }
         account->addView(avatar);
         auto* profile=makeMutedLabel(user,17);
         profile->setMarginLeft(10); profile->setWidth(184);
@@ -1315,7 +1319,7 @@ public:
         // Keep the dashboard alive above and below the game panel. The
         // artwork is absolute, so constrain it independently of the panel.
         constexpr float panelHeight = 14 + 46 + 30 + 10 + 334 + 16 + HubAction::actionHeight + 14;
-        root->setBackgroundColor(nvgRGBA(0,0,0,94));
+        root->setBackgroundColor(nvgRGBA(8,8,8,214));
         root->setJustifyContent(brls::JustifyContent::CENTER);
         auto* panelRoot=new DetailsSurface();
         panelRoot->setHeight(panelHeight);
@@ -1330,7 +1334,7 @@ public:
         hero->load(title_.image_url,artworkSource(title_.product_id,title_.hero_url,title_.image_url),batch);
         auto* page=new brls::Box(brls::Axis::COLUMN);
         page->setHeight(panelHeight); page->setPadding(14,52,14,52);
-        page->setBackgroundColor(nvgRGBA(8,11,18,125));
+        page->setBackgroundColor(nvgRGBA(18,18,18,232));
         panelRoot->addView(page);
         auto line=[](brls::Box* parent,const std::string& text,int size,int height) {
             auto* label=makeMutedLabel(text,size);
@@ -1346,7 +1350,8 @@ public:
         auto panel=[cards](int width) {
             auto* box=new brls::Box(brls::Axis::COLUMN);
             box->setWidth(width); box->setHeight(334); box->setMarginRight(14);
-            box->setBackgroundColor(nvgRGBA(18,22,30,213)); box->setCornerRadius(8);
+            box->setBackgroundColor(nvgRGB(36,36,36)); box->setCornerRadius(8);
+            box->setBorderThickness(1); box->setBorderColor(nvgRGB(58,58,58));
             box->setPadding(16,16,16,16); cards->addView(box);
             return box;
         };
@@ -1516,6 +1521,8 @@ public:
             brls::sync([alive,update,game] {if (alive->load()) update(game);});
             api::GameAwards results;
             auto totals=ctrl->fetchGameHubStats(game,results,cancel);
+            if ((totals.earned < 0 || totals.possible <= 0) && !results.rows.empty())
+                results.finish(totals);
             if (cancel()) return;
             if(results.rows.empty()) {
                 auto data=ctrl->fetchDashboardAccount(api::AccountPage::Achievements,cancel,totals.title_id);
@@ -1647,6 +1654,7 @@ brls::Box* makeAccountRow(const api::DashboardAccountRow& value, bool friend_row
         score->setWidth(84);
         score->setSingleLine(true);
         score->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
+        score->setMarginRight(14);
         item->addView(score);
     }
     item->setFocusable(true);
@@ -1682,7 +1690,9 @@ public:
         identity->setWidth(374);
         identity->setMarginRight(24);
         identity->setPadding(18, 18, 18, 18);
-        identity->setBackgroundColor(nvgRGB(21, 23, 28));
+        identity->setBackgroundColor(uiPalette().surface);
+        identity->setBorderThickness(1);
+        identity->setBorderColor(uiPalette().border);
         identity->setCornerRadius(16);
         auto* banner = new WallpaperPreview(design());
         banner->setHeight(150);
@@ -1773,7 +1783,8 @@ public:
             auto* card = new brls::Box(brls::Axis::COLUMN);
             card->setWidth(0); card->setGrow(1); card->setMarginRight(10);
             card->setPadding(12, 15, 12, 15);
-            card->setCornerRadius(12); card->setBackgroundColor(nvgRGB(31, 34, 41));
+            card->setCornerRadius(12); card->setBackgroundColor(uiPalette().card);
+            card->setBorderThickness(1); card->setBorderColor(uiPalette().border);
             auto* value = makeMutedLabel("—", 30);
             value->setHeight(45);
             value->setTextColor(accent ? uiPalette().accent : uiPalette().text);
@@ -1962,7 +1973,7 @@ public:
                 size_t count = 0;
                 for (const auto& row : achievements.rows) {
                     auto* item = makeAccountRow(row, false, count++ < 48);
-                    item->setBackgroundColor(nvgRGB(31, 34, 41));
+                    item->setBackgroundColor(uiPalette().card);
                     item->setCornerRadius(10);
                     item->setCustomNavigationRoute(brls::FocusDirection::LEFT, back);
                     item->registerClickAction([this, alive, row, updateSpotlight](brls::View*) {
@@ -2261,8 +2272,8 @@ public:
             cursor = bounds[2] + 14;
         };
         auto badge = [&](const char* label) {
-            drawXboxButtonBadge(vg, cursor + 9, cy, 9, label);
-            cursor += 22;
+            drawXboxButtonBadge(vg, cursor + 11, cy, 11, label);
+            cursor += 26;
         };
         badge("L"); badge("R");
         word(brls::getStr("lunarnx/dashboard/hint_tabs"));
@@ -2295,8 +2306,8 @@ public:
 
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(0, 0, 0, 196));
-        shade->setPadding(18, 42, 18, 46);
+        shade->setBackgroundColor(nvgRGBA(8, 8, 8, 232));
+        shade->setPadding(18, 28, 18, 28);
         auto* panel = new GuidePanel();
         panel->setWidth(386);
         panel->setPadding(10, 14, 12, 14);
@@ -2355,7 +2366,7 @@ public:
         content->addView(body_);
         addDivider(content);
         footer_ = new GuideHintBar();
-        footer_->setHeight(32);
+        footer_->setHeight(40);
         content->addView(footer_);
         panel->addView(content);
         panel->setDefaultFocusedIndex(1);
@@ -2424,10 +2435,19 @@ private:
         image->setCornerRadius(size / 2);
         image->setScalingType(brls::ImageScalingType::FILL);
         image->setImageFromRes("img/platform/xbox.png");
-        if (gamerpic) {
-            image->setImageFromMem(reinterpret_cast<const unsigned char*>(gamerpic->data()),
-                                  static_cast<int>(gamerpic->size()));
-            image->setFreeTexture(true);
+        auto bytes = gamerpic;
+        if ((!bytes || bytes->empty()) && controller) {
+            auto cached = controller->cachedGamerpic();
+            if (api::dashboardSupportedImage(cached))
+                bytes = std::make_shared<const std::string>(std::move(cached));
+        }
+        if (bytes && api::dashboardSupportedImage(*bytes)) {
+            const int previous = image->getTexture();
+            image->setFreeTexture(false);
+            image->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes->data()),
+                                  static_cast<int>(bytes->size()));
+            if (image->getTexture() > 0 && image->getTexture() != previous)
+                image->setFreeTexture(true);
         }
         return image;
     }
@@ -2482,8 +2502,15 @@ private:
         score->setHorizontalAlign(brls::HorizontalAlign::CENTER);
         summary->addView(score);
         body_->addView(summary);
-        if(in_game) {
+        {
             request_=std::make_shared<std::atomic<bool>>(true);auto request=request_;auto alive=alive_;
+            auto cached = controller ? controller->cachedDashboardAccount(api::AccountPage::Profile) : api::DashboardAccount{};
+            if (cached.available) {
+                if(!cached.gamertag.empty()) name->setText(cached.gamertag);
+                if(!cached.gamerscore.empty()) score->setText(cached.gamerscore+" G");
+                auto url=api::dashboardImageUrl(cached.picture);
+                if(!url.empty()) PosterLoader::instance().load(picture,url,PosterLoader::instance().currentBatch());
+            }
             lunar::platform::startNetworkWorker("stream-profile",[alive,request,ctrl=controller,picture,name,score]{
                 auto cancel=[alive,request]{return !alive->load()||!request->load()||lunar::platform::networkWorkersShuttingDown();};
                 auto data=ctrl->fetchDashboardAccount(api::AccountPage::Profile,cancel);
@@ -2521,6 +2548,7 @@ private:
             scroll->setGrow(1);
             scroll->setHeight(0);
             auto* list = new brls::Box(brls::Axis::COLUMN);
+            list->setPadding(0, 18, 4, 2);
             scroll->setContentView(list);
             body_->addView(scroll);
             auto* state = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
@@ -2531,17 +2559,22 @@ private:
             auto alive = alive_;
             bool started = lunar::platform::startNetworkWorker("guide-account",
                 [alive, request, index, ctrl = controller, list, state, tab = tabs_[index],open=open_game] {
-                    auto result = ctrl->fetchDashboardAccount(index == 1 ? api::AccountPage::Friends :
-                        (index == 2 || index == 5) ? api::AccountPage::Inbox : api::AccountPage::Achievements, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); });
-                    if (index == 5) result.rows.erase(std::remove_if(result.rows.begin(),result.rows.end(),[](const auto& row){return !row.unread;}),result.rows.end());
-                    brls::sync([alive, request, list, state, index, ctrl, tab, open, result = std::move(result)] {
+                    auto page = index == 1 ? api::AccountPage::Friends :
+                        (index == 2 || index == 5) ? api::AccountPage::Inbox : api::AccountPage::Achievements;
+                    auto render = [alive, request, list, state, index, ctrl, tab, open](api::DashboardAccount result, bool live) {
+                        if (index == 5) result.rows.erase(std::remove_if(result.rows.begin(),result.rows.end(),[](const auto& row){return !row.unread;}),result.rows.end());
+                        brls::sync([alive, request, list, state, index, ctrl, tab, open, live, result = std::move(result)] {
                         if (!alive->load() || !request->load()) return;
                         if (!result.available || result.rows.empty()) {
+                            if (!live) return;
+                            state->setVisibility(brls::Visibility::VISIBLE);
                             state->setText(result.available ? brls::getStr("lunarnx/dashboard/empty") : brls::getStr("lunarnx/dashboard/unavailable") +
                                 (result.http_status > 0 ? " (" + std::to_string(result.http_status) + ")" : ""));
                             state->setTextColor(nvgRGB(175, 185, 198));
                             return;
                         }
+                        while (list->getChildren().size() > 1) list->removeView(list->getChildren().back());
+
                         if(index==1 || index==2 || index==5) {
                             const auto active=std::count_if(result.rows.begin(),result.rows.end(),
                                 [index](const auto& row){return index==1?row.online:row.unread;});
@@ -2596,6 +2629,10 @@ private:
                             list->addView(row);
                         }
                     });
+                    };
+                    render(ctrl->cachedDashboardAccount(page), false);
+                    if (!alive->load() || !request->load()) return;
+                    render(ctrl->fetchDashboardAccount(page, [alive, request] { return !alive->load() || !request->load() || lunar::platform::networkWorkersShuttingDown(); }), true);
                 });
             if (!started) state->setText(brls::getStr("lunarnx/dashboard/unavailable"));
             return;
@@ -3515,6 +3552,7 @@ brls::View* MainActivity::createContentView() {
     avatar->setCornerRadius(21);
     avatar->setBackgroundColor(p.accent_soft);
     avatar->setScalingType(brls::ImageScalingType::FILL);
+    avatar->setImageFromRes("img/platform/xbox.png");
     avatar->setFocusable(true);
     avatar->setHideHighlightBackground(true);
     avatar->registerClickAction([this](brls::View*) { openProfile(); return true; });
@@ -3929,7 +3967,35 @@ brls::View* MainActivity::createContentView() {
 }
 
 void MainActivity::refreshGamerpic() {
-    if (!avatar_ || gamerpic_loading_ || gamerpic_ || ctrl_->isMockMode() || !ctrl_->hasCredentials()) return;
+    if (!avatar_ || gamerpic_loading_ || ctrl_->isMockMode() || !ctrl_->hasCredentials()) return;
+    auto apply = [this](const std::shared_ptr<const std::string>& bytes) {
+        if (!bytes || !avatar_) return;
+        const int previous = avatar_->getTexture();
+        avatar_->setFreeTexture(false);
+        avatar_->setImageFromMem(reinterpret_cast<const unsigned char*>(bytes->data()),
+                                 static_cast<int>(bytes->size()));
+        if (avatar_->getTexture() > 0 && avatar_->getTexture() != previous) {
+            avatar_->setFreeTexture(true);
+            gamerpic_ = bytes;
+            if(library_avatar_) {
+                library_avatar_->setFreeTexture(false);
+                library_avatar_->setImageFromMem(
+                    reinterpret_cast<const unsigned char*>(bytes->data()),static_cast<int>(bytes->size()));
+                library_avatar_->setFreeTexture(true);
+            }
+        }
+    };
+    if (!gamerpic_) {
+        auto cached = ctrl_->cachedGamerpic();
+        if (api::dashboardSupportedImage(cached))
+            apply(std::make_shared<const std::string>(std::move(cached)));
+        auto profile = ctrl_->cachedDashboardAccount(api::AccountPage::Profile);
+        if (profile.available) {
+            profile_ = profile;
+            if (home_score_ && !profile.gamerscore.empty())
+                home_score_->setText("G  " + profile.gamerscore);
+        }
+    }
     gamerpic_loading_ = true;
     if (!lunar::platform::startNetworkWorker("account-picture", [this, alive = alive_, ctrl = ctrl_] {
         auto cancel = [alive] { return !alive->load() || lunar::platform::networkWorkersShuttingDown(); };
@@ -3947,8 +4013,17 @@ void MainActivity::refreshGamerpic() {
                 response = images.getSensitive(jpeg, "Xbox gamerpic JPEG", {{"Accept", "image/jpeg,image/png"}}, cancel, 1024 * 1024);
             if (!cancel() && thumbnail != picture && (response.network_error || response.status_code != 200 || !api::dashboardSupportedImage(response.body)))
                 response = images.getSensitive(picture, "Xbox gamerpic fallback", {{"Accept", "image/png,image/jpeg"}}, cancel, 4 * 1024 * 1024);
-            if (!response.network_error && response.status_code == 200 && api::dashboardSupportedImage(response.body))
+            if (!cancel() && (response.network_error || response.status_code != 200 || !api::dashboardSupportedImage(response.body)))
+                response = images.getSensitive(thumbnail.empty() ? picture : thumbnail, "Xbox gamerpic retry", {{"Accept", "image/png,image/jpeg"}}, cancel, 1024 * 1024);
+            if (!response.network_error && response.status_code == 200 && api::dashboardSupportedImage(response.body)) {
                 bytes = std::make_shared<const std::string>(std::move(response.body));
+                ctrl->saveGamerpic(*bytes);
+            }
+        }
+        if (!bytes) {
+            auto cached = ctrl->cachedGamerpic();
+            if (api::dashboardSupportedImage(cached))
+                bytes = std::make_shared<const std::string>(std::move(cached));
         }
         brls::sync([this, alive, bytes, profile] {
             if (!alive->load()) return;
@@ -3965,8 +4040,12 @@ void MainActivity::refreshGamerpic() {
             if (avatar_->getTexture() > 0 && avatar_->getTexture() != previous) {
                 avatar_->setFreeTexture(true);
                 gamerpic_ = bytes;
-                if(library_avatar_) library_avatar_->setImageFromMem(
-                    reinterpret_cast<const unsigned char*>(bytes->data()),static_cast<int>(bytes->size()));
+                if(library_avatar_) {
+                    library_avatar_->setFreeTexture(false);
+                    library_avatar_->setImageFromMem(
+                        reinterpret_cast<const unsigned char*>(bytes->data()),static_cast<int>(bytes->size()));
+                    library_avatar_->setFreeTexture(true);
+                }
             }
         });
     })) gamerpic_loading_ = false;

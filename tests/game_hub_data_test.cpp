@@ -100,6 +100,14 @@ int main() {
     GameHubStats missing;
     parseHubTitle(R"({"titles":[{"titleId":"123","achievement":{"currentAchievements":5,"totalAchievements":0}}]})","123","",missing);
     assert(missing.unlocked==5 && missing.total==-1 && missing.earned==-1);
+    GameHubStats fallback;
+    fallback.unlocked=1; fallback.total=55; fallback.earned=-1; fallback.possible=-1;
+    applyHubAwardScores(fallback, 10, 1000, 1, 55, true);
+    assert(fallback.earned==10 && fallback.possible==1000 && fallback.unlocked==1 && fallback.total==55);
+    GameHubStats kept;
+    kept.earned=320; kept.possible=1000;
+    applyHubAwardScores(kept, 10, 1000, 1, 55, true);
+    assert(kept.earned==320 && kept.possible==1000);
     assert(parseHubMinutes(R"({"statlistscollection":[{"xuid":"1","stats":[{"name":"MinutesPlayed","value":"4532"}]}]})","1")==4532);
     assert(parseHubMinutes(R"({"statlistscollection":[{"xuid":"2","stats":[{"name":"MinutesPlayed","value":"4532"}]}]})","1")==-1);
     assert(parseHubMinutes(R"({"statlistscollection":[{"stats":[{"name":"MinutesPlayed","value":0}]}]})","1")==0);
@@ -114,7 +122,7 @@ int main() {
       "pagingInfo":{"continuationToken":"a+b/c=","totalRecords":3}})","123"));
     assert(pageQuery(awards.next)=="&continuationToken=a%2Bb%2Fc%3D");
     awards.finish(total);
-    assert(total.earned==-1 && !awards.complete);
+    assert(total.earned==25 && total.possible==35 && !awards.complete);
     assert(awards.rows[1].name.empty() && awards.rows[1].description.empty());
     assert(!awards.rows[0].image.empty());
     assert(awards.read(R"({"achievements":[{"id":"3","name":"Next","progressState":"Achieved",
@@ -122,6 +130,13 @@ int main() {
       "progression":{"timeUnlocked":"2026-12-20"}}],"pagingInfo":{"totalRecords":3}})","123"));
     awards.finish(total);
     assert(awards.complete && total.earned==40 && total.possible==50 && total.total==3 && total.unlocked==2);
+    GameAwards partial;
+    GameHubStats omitted;
+    omitted.earned=-1; omitted.possible=-1; omitted.unlocked=1; omitted.total=55;
+    assert(partial.read(R"({"achievements":[{"id":"1","name":"First","progressState":"Achieved","titleAssociations":[{"id":123}],
+      "rewards":[{"type":"Gamerscore","value":"10"}]}],"pagingInfo":{"continuationToken":"next","totalRecords":55}})","123"));
+    partial.finish(omitted);
+    assert(!partial.complete && omitted.earned==10 && omitted.possible==10 && omitted.unlocked==1 && omitted.total==55);
     assert(awards.rows.front().name=="Next");
     GameAwards mixed;
     assert(mixed.read(R"({"achievements":[{"id":"1","titleAssociations":[{"id":456}],"progressState":"Achieved"}]})","123"));
