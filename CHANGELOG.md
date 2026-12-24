@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.6.0 (2026-12-24)
+
+- Redesign My profile as a Series X hero page with a full-width banner, ringed gamerpic, Gamerscore pill, charcoal action pills and Overview / Achievements tabs.
+- Draw Guide and Game Hub button badges with the Borealis `regular` font so L/R pills and A/B/X/Y circles show their labels, and clip Guide drawing to the panel.
+- Resolve missing Messages conversation pictures through Xbox Live batch profile lookup, then load them with the existing thumbnail normalizer and disk cache.
+- Polish the chat drawer, My color checkmark, Settings tile borders and controller hints to match the Series X dashboard.
+
 ## 2.5.0 (2026-12-24)
 
 - Show real gamerpics and achievement icons by rewriting TLS-broken Xbox image hosts and requesting supported 208px PNG/JPEG thumbnails.
