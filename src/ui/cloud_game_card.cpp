@@ -17,15 +17,15 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     setWidth(cover_size);
     setHeight(cover_size);
     setMarginRight(14);
-    setCornerRadius(5);
-    setHighlightCornerRadius(6);
+    setCornerRadius(6);
+    setHighlightCornerRadius(8);
     setFocusable(!title_.title_id.empty() || !officialStoreUrl(title_.product_id).empty());
     setHideHighlight(true);
 
     auto* image = image_ = new brls::Image();
     image->setWidth(cover_size);
     image->setHeight(cover_size);
-    image->setCornerRadius(5);
+    image->setCornerRadius(6);
     image->setBackgroundColor(palette.surface_alt);
     image->setScalingType(brls::ImageScalingType::FIT);
     image->setImageFromRes("img/platform/xbox.png");
@@ -118,16 +118,7 @@ void CloudGameCard::draw(NVGcontext* vg,float x,float y,float w,float h,brls::St
     Box::draw(vg,x,y,w,h,style,ctx);
     nvgRestore(vg);
     if(!focused_) return;
-    nvgSave(vg);
-    auto color=uiPalette().accent;
-    for(int i=2;i>=0;--i) {
-        color.a=i?.12f:1.f;
-        const float border=pad+2+i;
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg,x-border,y-border,w+2*border,h+2*border,7+i);
-        nvgStrokeColor(vg,color); nvgStrokeWidth(vg,i?4.f:3.f); nvgStroke(vg);
-    }
-    nvgRestore(vg);
+    drawXboxFocusRing(vg, x-pad, y-pad, w+2*pad, h+2*pad, 8.f);
 }
 
 void CloudGameCard::updateChrome(bool focused) {
