@@ -47,7 +47,7 @@ class IntroActivity final : public brls::Activity {
                 }
             }
             nvgGlobalAlpha(vg,ease((t-.42f)/.42f));
-            nvgFontFace(vg,"sans-bold"); nvgFontSize(vg,h*.066f);
+            nvgFontFace(vg,"regular"); nvgFontSize(vg,h*.066f);
             nvgTextAlign(vg,NVG_ALIGN_CENTER|NVG_ALIGN_MIDDLE);
             nvgFillColor(vg,nvgRGB(245,255,248)); nvgText(vg,0,h*.20f,"Xphere",nullptr);
             nvgRestore(vg);

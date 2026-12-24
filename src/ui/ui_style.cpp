@@ -313,7 +313,10 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgStrokeWidth(vg, 1);
     nvgStroke(vg);
 
+    nvgSave(vg);
+    nvgIntersectScissor(vg, x, y, width, height);
     Box::draw(vg, x, y, width, height, style, ctx);
+    nvgRestore(vg);
     nvgRestore(vg);
 }
 
@@ -428,6 +431,10 @@ void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float heig
     nvgRestore(vg);
 }
 
+const char* uiFontFace() {
+    return "regular";
+}
+
 void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label) {
     if (!vg || !label || !*label) return;
     NVGcolor fill = nvgRGB(48, 48, 48);
@@ -443,10 +450,46 @@ void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const
     nvgFillColor(vg, fill);
     nvgFill(vg);
     nvgFontSize(vg, radius * (bumper ? 1.05f : 1.18f));
-    nvgFontFace(vg, "sans-bold");
+    nvgFontFace(vg, uiFontFace());
     nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
     nvgFillColor(vg, ink);
     nvgText(vg, cx, cy + .4f, label, nullptr);
+}
+
+HintLegend::HintLegend() : Box(brls::Axis::ROW) {
+    setHeight(36);
+}
+
+void HintLegend::setItems(std::vector<std::pair<std::string, std::string>> items) {
+    items_ = std::move(items);
+}
+
+void HintLegend::setActionHint(const std::string& action) {
+    setItems({{"A", action}, {"B", brls::getStr("lunarnx/common/back")}});
+}
+
+void HintLegend::draw(NVGcontext* vg, float x, float y, float w, float h,
+                      brls::Style, brls::FrameContext*) {
+    const float cy = y + h * .5f;
+    float cursor = x + 2;
+    nvgSave(vg);
+    nvgIntersectScissor(vg, x, y, w, h);
+    for (const auto& item : items_) {
+        if (!item.first.empty()) {
+            drawXboxButtonBadge(vg, cursor + 11, cy, 11, item.first.c_str());
+            cursor += 26;
+        }
+        if (item.second.empty()) continue;
+        nvgFontSize(vg, 14);
+        nvgFontFace(vg, uiFontFace());
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+        nvgFillColor(vg, uiPalette().text);
+        nvgText(vg, cursor, cy, item.second.c_str(), nullptr);
+        float bounds[4]{};
+        nvgTextBounds(vg, cursor, cy, item.second.c_str(), nullptr, bounds);
+        cursor = bounds[2] + 16;
+    }
+    nvgRestore(vg);
 }
 
 brls::Box* makeUiCard(brls::Axis axis) {
@@ -616,7 +659,7 @@ brls::Button* makeSettingsTile(const std::string& label, UiIcon icon) {
     tile->setHighlightCornerRadius(8);
     tile->setBackgroundColor(uiPalette().card);
     tile->setBorderThickness(1);
-    tile->setBorderColor(uiPalette().border);
+    tile->setBorderColor(nvgRGBA(255, 255, 255, 28));
     return tile;
 }
 
@@ -762,7 +805,7 @@ void ConsoleGlyphView::draw(NVGcontext* vg, float x, float y,
 
         // "PS" text
         nvgFontSize(vg, 22);
-        nvgFontFace(vg, "sans-bold");
+        nvgFontFace(vg, uiFontFace());
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
         nvgFillColor(vg, nvgRGB(255, 255, 255));
         nvgText(vg, cx, cy, "PS", nullptr);

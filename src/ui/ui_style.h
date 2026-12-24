@@ -6,6 +6,7 @@
 #include <string>
 #include <functional>
 #include <chrono>
+#include <utility>
 #include <vector>
 #include "local_wallpaper.h"
 
@@ -56,6 +57,19 @@ int dashboardDimPercent();
 void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float height,
                        float radius, bool circular = false);
 void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label);
+const char* uiFontFace();
+
+// Compact Series X hint strip: circular A/B/X/Y badges plus short labels.
+class HintLegend final : public brls::Box {
+public:
+    HintLegend();
+    void setItems(std::vector<std::pair<std::string, std::string>> items);
+    void setActionHint(const std::string& action);
+    void draw(NVGcontext* vg, float x, float y, float width, float height,
+              brls::Style style, brls::FrameContext* ctx) override;
+private:
+    std::vector<std::pair<std::string, std::string>> items_;
+};
 
 brls::Box* makeUiCard(brls::Axis axis = brls::Axis::COLUMN);
 brls::Box* makeFlatSection(const std::string& title,

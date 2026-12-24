@@ -134,8 +134,17 @@ def main() -> None:
             "nvgLinearGradient" in gradient,
             "Guide backdrop must use the live accent as its lower gradient")
     require("drawXboxFocusRing" in style_header and "drawXboxButtonBadge" in style_source and
-            "drawXboxFocusRing" in main_source,
+            "drawXboxFocusRing" in main_source and 'uiFontFace()' in style_source and
+            'return "regular"' in style_source,
             "dashboard focus must use the shared Series X ring and Guide button badges")
+    require("class ProfileHero" in main_source and "class ProfilePortrait" in main_source and
+            "UiIcon::Trophy" in main_source and "G  " in main_source,
+            "profile must use the full-width Series X hero, portrait ring and tab bar")
+    require("class HintLegend" in style_header and "new HintLegend()" in main_source and
+            "dashboardThumbnailUrl(value.image)" in main_source,
+            "Game Hub, Settings and conversation hints must use circular button badges")
+    require("users/batch/profile/settings" in read("src/app/stream_controller.cpp"),
+            "inbox rows missing gamerpics must resolve Xbox Live profile pictures")
     require("class StreamSettingsActivity : public brls::Activity" in settings_header,
             "stream settings must live in a dedicated Activity")
     require("SelectorCell" in settings_source and "BooleanCell" in settings_source,

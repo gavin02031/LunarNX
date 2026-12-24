@@ -607,13 +607,55 @@ api::DashboardAccount StreamController::fetchDashboardAccount(
         auto result = api::parseDashboardAccount(page, response.body, me);
         if (page == api::AccountPage::Inbox && !result.rows.empty() && !cancel()) {
             const auto friends = fetchDashboardAccount(api::AccountPage::Friends, cancel);
+            auto applyPerson = [](api::DashboardAccountRow& row, const api::DashboardAccountRow& person) {
+                if (!person.name.empty()) row.name = person.name;
+                if (row.image.empty() && !person.image.empty()) {
+                    row.image = api::dashboardImageUrl(person.image);
+                    if (row.image.empty()) row.image = person.image;
+                }
+                if (row.image_fallback.empty() && !person.image_fallback.empty()) {
+                    row.image_fallback = api::dashboardImageUrl(person.image_fallback);
+                    if (row.image_fallback.empty()) row.image_fallback = person.image_fallback;
+                }
+            };
             for (auto& row : result.rows) {
                 for (const auto& person : friends.rows) {
                     if (row.xuid != person.xuid) continue;
-                    row.name = person.name;
-                    row.image = person.image;
-                    row.image_fallback = person.image_fallback;
+                    applyPerson(row, person);
                     break;
+                }
+            }
+            const bool missing = std::any_of(result.rows.begin(), result.rows.end(), [](const auto& row) {
+                return row.image.empty() || row.name == row.xuid;
+            });
+            if (missing && !cancel()) {
+                std::string body = "{\"settings\":[\"Gamertag\",\"GameDisplayPicRaw\",\"GameDisplayPic\"],\"userIds\":[";
+                bool first = true;
+                for (const auto& row : result.rows) {
+                    if (!api::dashboardXuid(row.xuid)) continue;
+                    if (!row.image.empty() && row.name != row.xuid) continue;
+                    if (!first) body += ',';
+                    body += '"' + row.xuid + '"';
+                    first = false;
+                }
+                body += "]}";
+                if (!first) {
+                    const auto profiles = client.postSensitive(
+                        "https://profile.xboxlive.com/users/batch/profile/settings",
+                        "Xbox inbox profiles", body,
+                        {{"Authorization", credential}, {"Accept", "application/json"},
+                         {"Content-Type", "application/json"}, {"x-xbl-contract-version", "2"}},
+                        cancel);
+                    if (!cancel() && !profiles.network_error && profiles.status_code == 200) {
+                        const auto parsed = api::parseDashboardAccount(api::AccountPage::FriendProfiles, profiles.body);
+                        for (auto& row : result.rows) {
+                            for (const auto& person : parsed.rows) {
+                                if (row.xuid != person.xuid) continue;
+                                applyPerson(row, person);
+                                break;
+                            }
+                        }
+                    }
                 }
             }
         }
