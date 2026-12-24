@@ -131,8 +131,15 @@ def main() -> None:
     gradient = read("src/ui/ui_style.cpp").split("void GuidePanel::draw", 1)[1].split("static bool dashboardMotion", 1)[0]
     require("new GuidePanel()" in guide and
             "nvgLerpRGBA(base, uiPalette().accent" in gradient and
-            "nvgLinearGradient" in gradient,
-            "Guide backdrop must use the live accent as its lower gradient")
+            "nvgLinearGradient" in gradient and
+            "rich" in gradient and
+            ".05f" not in gradient and
+            "height * .34f" in gradient,
+            "Guide backdrop must restore the Series X bottom-up accent gradient")
+    require("styleXboxPill" in style_header and "styleXboxPill(button)" in main_source and
+            "kRecentColumns = 6" in main_source and
+            'score->setText(profile.gamerscore + " G")' in main_source,
+            "My profile must use Series X action pills, a full-width recent grid and Gamerscore G")
     require("drawXboxFocusRing" in style_header and "drawXboxButtonBadge" in style_source and
             "drawXboxFocusRing" in main_source and 'uiFontFace()' in style_source and
             'return "regular"' in style_source,

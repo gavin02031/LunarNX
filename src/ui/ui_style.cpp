@@ -299,17 +299,31 @@ void GuidePanel::draw(NVGcontext* vg, float x, float y, float width, float heigh
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x, y, width, height, 12);
-    // Dark charcoal acrylic for text, with the user's accent gradually
-    // emerging below the midpoint. Blend rather than add opacity to
-    // keep the white Guide labels readable even with bright accents.
-    const auto base = nvgRGBA(18, 18, 18, 248);
-    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, .05f);
-    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .48f, x, y + height,
-        base, bottom));
+    // Series X Guide: deep charcoal at the top, then a multi-stop accent
+    // wash rising from the bottom edge. Bright swatches use a slightly
+    // lower blend so white labels and footer badges stay readable.
+    const auto base = nvgRGBA(20, 20, 20, 246);
+    const auto accent = uiPalette().accent;
+    const float luma = 0.2126f * accent.r + 0.7152f * accent.g + 0.0722f * accent.b;
+    const float rich = luma > 0.78f ? 0.32f : luma > 0.62f ? 0.40f : 0.50f;
+    const auto mid = nvgLerpRGBA(base, accent, rich * 0.22f);
+    const auto lower = nvgLerpRGBA(base, accent, rich * 0.58f);
+    const auto bottom = nvgLerpRGBA(base, uiPalette().accent, rich);
+    nvgFillColor(vg, base);
+    nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, 12);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .34f, x, y + height * .72f,
+        nvgRGBA(20, 20, 20, 0), mid));
+    nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x, y, width, height, 12);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y + height * .68f, x, y + height,
+        lower, bottom));
     nvgFill(vg);
     nvgBeginPath(vg);
     nvgRoundedRect(vg, x + .5f, y + .5f, width - 1, height - 1, 12);
-    nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 28));
+    nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 32));
     nvgStrokeWidth(vg, 1);
     nvgStroke(vg);
 
@@ -598,6 +612,19 @@ void styleQuietButton(brls::Button* button) {
     button->setHighlightCornerRadius(8);
 }
 
+void styleXboxPill(brls::Button* button) {
+    if (!button) return;
+    button->setStyle(&brls::BUTTONSTYLE_BORDERLESS);
+    button->setHeight(38);
+    button->setCornerRadius(19);
+    button->setHighlightCornerRadius(19);
+    button->setBackgroundColor(nvgRGB(28, 28, 28));
+    button->setBorderThickness(1);
+    button->setBorderColor(nvgRGBA(255, 255, 255, 32));
+    button->setHideHighlight(true);
+    button->setHideHighlightBackground(true);
+}
+
 brls::Box* makeGuideHeader(const std::string& title) {
     auto* row = new brls::Box(brls::Axis::ROW);
     row->setHeight(68);
@@ -621,6 +648,14 @@ brls::Box* makeAppFrame(const std::string& title, brls::View* content) {
     page->addView(header);
     content->setGrow(1);
     page->addView(content);
+    auto* hints = new HintLegend();
+    hints->setHeight(34);
+    hints->setMarginLeft(52);
+    hints->setMarginRight(52);
+    hints->setMarginBottom(10);
+    hints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
+                     {"B", brls::getStr("lunarnx/common/back")}});
+    page->addView(hints);
     return page;
 }
 
@@ -657,9 +692,9 @@ brls::Button* makeSettingsTile(const std::string& label, UiIcon icon) {
     tile->setMarginRight(16);
     tile->setCornerRadius(6);
     tile->setHighlightCornerRadius(8);
-    tile->setBackgroundColor(uiPalette().card);
+    tile->setBackgroundColor(nvgRGB(28, 28, 28));
     tile->setBorderThickness(1);
-    tile->setBorderColor(nvgRGBA(255, 255, 255, 28));
+    tile->setBorderColor(nvgRGBA(255, 255, 255, 32));
     return tile;
 }
 

@@ -81,6 +81,7 @@ brls::Label* makeMutedLabel(const std::string& text, float font_size = 14);
 void stylePrimaryButton(brls::Button* button);
 void styleSecondaryButton(brls::Button* button);
 void styleQuietButton(brls::Button* button);
+void styleXboxPill(brls::Button* button);
 
 brls::Box* makeAppFrame(const std::string& title,
                                 brls::View* content);

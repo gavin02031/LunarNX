@@ -145,7 +145,9 @@ brls::Box* makeProjectLink(const std::string& eyebrow,
     card->setGrow(1.0f);
     card->setHeight(48);
     card->setPadding(5, 12, 5, 12);
-    card->setBackgroundColor(p.surface_alt);
+    card->setBackgroundColor(nvgRGB(28, 28, 28));
+    card->setBorderThickness(1);
+    card->setBorderColor(nvgRGBA(255, 255, 255, 28));
     card->setCornerRadius(8);
     if (add_margin) card->setMarginLeft(8);
 
@@ -198,9 +200,9 @@ brls::Button* makeReleaseCard(const std::string& title,
     card->setHeight(150);
     card->setPadding(0, 0, 0, 0);
     card->setAxis(brls::Axis::ROW);
-    card->setBackgroundColor(p.card);
+    card->setBackgroundColor(nvgRGB(28, 28, 28));
     card->setBorderThickness(1);
-    card->setBorderColor(p.border);
+    card->setBorderColor(nvgRGBA(255, 255, 255, 28));
     card->setCornerRadius(10);
     card->setHighlightCornerRadius(12);
 
@@ -286,7 +288,7 @@ brls::Box* makePaymentCard(const std::string& title,
         placeholder->setMarginTop(10);
         placeholder->setAlignItems(brls::AlignItems::CENTER);
         placeholder->setJustifyContent(brls::JustifyContent::CENTER);
-        placeholder->setBackgroundColor(p.surface_alt);
+        placeholder->setBackgroundColor(nvgRGB(28, 28, 28));
         placeholder->setCornerRadius(12);
         auto* mark = makeLabel(placeholder_mark, 42, p.accent);
         mark->setHeight(58);
@@ -338,7 +340,7 @@ brls::Box* makeCommunityCard(const std::string& title,
         placeholder->setHeight(kQrSize);
         placeholder->setAlignItems(brls::AlignItems::CENTER);
         placeholder->setJustifyContent(brls::JustifyContent::CENTER);
-        placeholder->setBackgroundColor(p.surface_alt);
+        placeholder->setBackgroundColor(nvgRGB(28, 28, 28));
         placeholder->setCornerRadius(12);
         auto* mark = makeLabel(placeholder_mark, 34, p.accent);
         mark->setWidth(214);

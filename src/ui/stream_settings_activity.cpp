@@ -405,7 +405,9 @@ brls::View* StreamSettingsActivity::createContentView() {
             cell->setHighlightCornerRadius(5);
             cell->setHideHighlightBackground(true);
             cell->setMarginBottom(16);
-            cell->setBackgroundColor(uiPalette().surface_alt);
+            cell->setBackgroundColor(nvgRGB(28, 28, 28));
+            cell->setBorderThickness(1);
+            cell->setBorderColor(nvgRGBA(255, 255, 255, 28));
         }
         layout->addSection(title, subtitle, icon, controls);
     };

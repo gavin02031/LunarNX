@@ -425,7 +425,7 @@ public:
             nvgBeginPath(vg);
             nvgRoundedRect(vg, x, y, w, h, 6);
             nvgFillPaint(vg, nvgRadialGradient(vg, x+w*.85f, y+h, 0, w,
-                nvgLerpRGBA(uiPalette().background, accent, .44f), nvgRGB(8, 16, 26)));
+                nvgLerpRGBA(uiPalette().background, accent, .44f), nvgRGB(16, 16, 16)));
             nvgFill(vg);
             nvgStrokeWidth(vg, 1);
             nvgStrokeColor(vg, nvgRGBA(255,255,255,38));
@@ -477,6 +477,11 @@ public:
         }
         nvgRestore(vg);
         Box::draw(vg, x, y, w, h, style, ctx);
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, x + .5f, y + .5f, w - 1, h - 1, 6);
+        nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 32));
+        nvgStrokeWidth(vg, 1);
+        nvgStroke(vg);
         if (active_) drawXboxFocusRing(vg, x, y, w, h, 8.f);
     }
 };
@@ -556,7 +561,9 @@ public:
             tile->setWidth(214); tile->setHeight(158);
             tile->setMarginRight(12);
             tile->setCornerRadius(8);
-            tile->setBackgroundColor(wallpaperUrl() == ids[i] ? p.accent_soft : p.surface_alt);
+            tile->setBackgroundColor(wallpaperUrl() == ids[i] ? p.accent_soft : nvgRGB(28, 28, 28));
+            tile->setBorderThickness(1);
+            tile->setBorderColor(nvgRGBA(255, 255, 255, 28));
             tile->setFocusable(true);
             tile->setHideHighlightBackground(true);
             auto* preview = new WallpaperPreview(ids[i]);
@@ -671,6 +678,11 @@ public:
                     },true,false);
         }
         refresh();
+        auto* ownedHints = new HintLegend();
+        ownedHints->setHeight(34);
+        ownedHints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
+                              {"B", brls::getStr("lunarnx/common/back")}});
+        page->addView(ownedHints);
         page->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,
             [](brls::View*){return brls::Application::popActivity();});
         return page;
@@ -871,7 +883,8 @@ public:
         row->addView(info);
         auto* panel = new brls::Box(brls::Axis::COLUMN);
         panel->setWidth(292); panel->setPadding(16,16,16,16);
-        panel->setBackgroundColor(uiPalette().surface_alt); panel->setCornerRadius(8);
+        panel->setBackgroundColor(nvgRGB(28, 28, 28)); panel->setCornerRadius(8);
+        panel->setBorderThickness(1); panel->setBorderColor(nvgRGBA(255, 255, 255, 28));
         auto* qr = new QrCodeView(248);
         qr->setQrCode(makeQrCode("https://www.xbox.com/cloud-gaming"));
         panel->addView(qr);
@@ -902,7 +915,7 @@ public:
         nvgSave(vg);
         nvgBeginPath(vg); nvgRect(vg,x,y,w,h);
         nvgFillPaint(vg,nvgRadialGradient(vg,x+w*.5f,y+h*.5f,0,w*.6f,
-            nvgRGB(31,34,48),nvgRGB(43,45,49)));
+            nvgRGB(28,28,28),nvgRGB(18,18,18)));
         nvgFill(vg);
         const float cx=x+w*.79f, cy=y+h*.34f;
         nvgBeginPath(vg);
@@ -1091,7 +1104,8 @@ public:
         shade->setBackgroundColor(nvgRGBA(0,0,0,173));
         shade->setPadding(76,98,76,98);
         auto* body=new brls::Box(brls::Axis::ROW);
-        body->setBackgroundColor(nvgRGBA(16,20,29,250)); body->setCornerRadius(14);
+        body->setBackgroundColor(nvgRGBA(20,20,20,250)); body->setCornerRadius(14);
+        body->setBorderThickness(1); body->setBorderColor(nvgRGBA(255, 255, 255, 28));
         body->setHeight(568); body->setPadding(26,30,26,30); shade->addView(body);
         auto* column=new brls::Box(brls::Axis::COLUMN);
         column->setWidth(536); body->addView(column);
@@ -1173,7 +1187,7 @@ public:
         setFocusable(true); setHideHighlight(true); setHideHighlightBackground(true);
         auto* face=makeSidebarButton(primary ? entry.label : "",false,entry.icon);
         face->setFocusable(false); face->setWidth(width); face->setHeight(actionHeight);
-        face->setBackgroundColor(primary ? uiPalette().accent_soft : nvgRGBA(15,18,25,222));
+        face->setBackgroundColor(primary ? uiPalette().accent_soft : nvgRGBA(28,28,28,230));
         face->setFontSize(22);
         addView(face);
         getFocusEvent()->subscribe([hint,label=entry.label](brls::View*) {
@@ -1280,7 +1294,8 @@ public:
         surface->setWidth(490);
         auto* menu=new brls::Box(brls::Axis::COLUMN);
         menu->setPadding(16,14,16,14); menu->setCornerRadius(10);
-        menu->setBackgroundColor(uiPalette().card);
+        menu->setBackgroundColor(nvgRGB(22, 22, 22));
+        menu->setBorderThickness(1); menu->setBorderColor(nvgRGBA(255, 255, 255, 32));
         surface->addView(menu); shade->addView(surface);
         auto* header=new brls::Box(brls::Axis::ROW);
         header->setHeight(94); header->setPaddingLeft(10);
@@ -1319,6 +1334,11 @@ public:
             });
             menu->addView(item); rows.push_back({item});
         }
+        auto* optionHints = new HintLegend();
+        optionHints->setHeight(32);
+        optionHints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
+                               {"B", brls::getStr("lunarnx/common/back")}});
+        menu->addView(optionHints);
         menu->setDefaultFocusedIndex(2);
         wireVerticalGridNavigation(rows);
         auto close=[](brls::View*) {
@@ -1379,8 +1399,8 @@ public:
         auto panel=[cards](int width) {
             auto* box=new brls::Box(brls::Axis::COLUMN);
             box->setWidth(width); box->setHeight(334); box->setMarginRight(14);
-            box->setBackgroundColor(nvgRGB(36,36,36)); box->setCornerRadius(8);
-            box->setBorderThickness(1); box->setBorderColor(nvgRGB(58,58,58));
+            box->setBackgroundColor(nvgRGB(28,28,28)); box->setCornerRadius(8);
+            box->setBorderThickness(1); box->setBorderColor(nvgRGBA(255, 255, 255, 28));
             box->setPadding(16,16,16,16); cards->addView(box);
             return box;
         };
@@ -1813,10 +1833,9 @@ public:
         actions->setHeight(42); actions->setMarginBottom(8);
         auto pill = [actions](const std::string& key, UiIcon icon) {
             auto* button = makeSidebarButton(brls::getStr(std::string("lunarnx/dashboard/") + key), false, icon);
-            button->setHeight(38); button->setMarginRight(10);
+            styleXboxPill(button);
+            button->setMarginRight(10);
             button->setPaddingLeft(icon == UiIcon::None ? 16 : 42);
-            button->setBackgroundColor(nvgRGB(28, 28, 28));
-            button->setCornerRadius(8);
             actions->addView(button);
             return button;
         };
@@ -1847,7 +1866,8 @@ public:
         });
         auto* privacy = pill(prefs_.private_profile ? "reveal" : "conceal", UiIcon::Settings);
         auto* back = makeSidebarButton(brls::getStr("lunarnx/common/back"), false, UiIcon::None);
-        back->setHeight(38); back->setBackgroundColor(nvgRGB(28, 28, 28)); back->setCornerRadius(8);
+        styleXboxPill(back);
+        back->setPaddingLeft(18);
         back->registerClickAction([](brls::View*) { return brls::Application::popActivity(); });
         actions->addView(back);
         body->addView(actions);
@@ -1889,7 +1909,7 @@ public:
             bio->setVisibility(brls::Visibility::GONE);
             if (!profile.gamertag.empty()) name->setText(profile.gamertag);
             if (!profile.gamerscore.empty()) {
-                score->setText(profile.gamerscore);
+                score->setText(profile.gamerscore + " G");
                 heroScore->setText("G  " + profile.gamerscore);
             }
             if (!profile.account_tier.empty()) tier->setText(profile.account_tier);
@@ -1984,18 +2004,20 @@ public:
         const auto recent = ctrl_->getRecentCloudTitles();
         size_t recentCount = 0;
         brls::Box* recentRow = nullptr;
+        constexpr int kRecentColumns = 6;
+        constexpr int kRecentTile = 185;
         for (const auto& game : recent) {
-            if (recentCount >= 8) break;
-            if (recentCount % 4 == 0) {
+            if (recentCount >= 12) break;
+            if (recentCount % kRecentColumns == 0) {
                 recentRow = new brls::Box(brls::Axis::ROW);
-                recentRow->setHeight(138); recentRow->setMarginBottom(10);
+                recentRow->setHeight(kRecentTile); recentRow->setMarginBottom(10);
                 recentList->addView(recentRow);
             }
             auto* item = new CloudGameCard(game, false, PosterLoader::instance().currentBatch(),
                 [open = show_game_](const api::CloudTitle& selected) {
                     brls::Application::popActivity(brls::TransitionAnimation::NONE, [open, selected] { open(selected); });
-                }, 128);
-            if (recentCount % 4 == 0) item->setCustomNavigationRoute(brls::FocusDirection::LEFT, overviewTab);
+                }, kRecentTile);
+            if (recentCount % kRecentColumns == 0) item->setCustomNavigationRoute(brls::FocusDirection::LEFT, overviewTab);
             recentRow->addView(item);
             ++recentCount;
         }
@@ -2028,6 +2050,11 @@ public:
         achievementTab->registerClickAction([select](brls::View*) { select(true); return true; });
         auto* state = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
         list->addView(state);
+        auto* profileHints = new HintLegend();
+        profileHints->setHeight(32);
+        profileHints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
+                                {"B", brls::getStr("lunarnx/common/back")}});
+        body->addView(profileHints);
         page->addView(body);
         page->setDefaultFocusedIndex(1);
         body->setDefaultFocusedIndex(1);
@@ -2188,7 +2215,9 @@ public:
         auto* actions = new brls::Box(brls::Axis::ROW);
         auto* compose = makeSidebarButton(brls::getStr("lunarnx/dashboard/reply"), false, UiIcon::Message);
         compose->setGrow(1); compose->setWidth(0); compose->setHeight(44);
-        compose->setBackgroundColor(nvgRGB(44, 47, 55));
+        compose->setBackgroundColor(nvgRGB(28, 28, 28));
+        compose->setBorderThickness(1);
+        compose->setBorderColor(nvgRGBA(255, 255, 255, 28));
         compose->registerClickAction([this](brls::View*) {
             if (busy_) return true;
             auto alive = alive_;
@@ -2430,7 +2459,7 @@ public:
 
     brls::View* createContentView() override {
         auto* shade = new brls::Box(brls::Axis::ROW);
-        shade->setBackgroundColor(nvgRGBA(8, 8, 8, 232));
+        shade->setBackgroundColor(nvgRGBA(8, 8, 8, 168));
         shade->setPadding(18, 28, 18, 28);
         auto* panel = new GuidePanel();
         panel->setWidth(386);
@@ -2966,7 +2995,8 @@ public:
         }
         if(titles_.empty()) page->addView(makeMutedLabel(brls::getStr("lunarnx/dashboard/group_empty"),20));
         auto* back=makeSidebarButton(brls::getStr("lunarnx/common/back"),false,UiIcon::Home);
-        back->setHeight(48);back->registerClickAction([](brls::View*){return brls::Application::popActivity();}); page->addView(back);routes.push_back({back});
+        styleXboxPill(back); back->setHeight(42);
+        back->registerClickAction([](brls::View*){return brls::Application::popActivity();}); page->addView(back);routes.push_back({back});
         wireVerticalGridNavigation(routes);
         page->registerAction(brls::getStr("lunarnx/common/back"),brls::ControllerButton::BUTTON_B,[](brls::View*){return brls::Application::popActivity();});
         return makeAppFrame(name_,page);
@@ -3684,14 +3714,12 @@ brls::View* MainActivity::createContentView() {
     gamer_tag_ = new brls::Label();
     auto* identity = new brls::Box(brls::Axis::COLUMN);
     identity->setWidth(376); identity->setMarginLeft(14);
+    identity->setHeight(42);
+    identity->setJustifyContent(brls::JustifyContent::CENTER);
     gamer_tag_->setHeight(24);
     gamer_tag_->setSingleLine(true);
     gamer_tag_->setFontSize(18);
     identity->addView(gamer_tag_);
-    home_score_=makeMutedLabel("",14);
-    home_score_->setTextColor(p.text);
-    home_score_->setHeight(20);
-    identity->addView(home_score_);
     bar->addView(identity);
     auto* tooltip=makeMutedLabel("",17);
     tooltip->detach(); tooltip->setWidth(236); tooltip->setHeight(36);
@@ -3709,7 +3737,9 @@ brls::View* MainActivity::createContentView() {
         button->setCornerRadius(23);
         button->setHighlightCornerRadius(23);
         button->setMarginRight(13);
-        button->setBackgroundColor(nvgRGBA(8, 8, 8, 176));
+        button->setBackgroundColor(nvgRGBA(16, 16, 16, 188));
+        button->setBorderThickness(1);
+        button->setBorderColor(nvgRGBA(255, 255, 255, 28));
         button->setHideHighlight(true);
         button->getFocusEvent()->subscribe([tooltip,key,slot=shortcutSlot++](brls::View*) {
             menuAudio().play(Cue::Move);
@@ -3734,6 +3764,11 @@ brls::View* MainActivity::createContentView() {
     auto* indicators=new HomeIndicators();
     guide_visible_=indicators->covered;
     indicators->setAlignItems(brls::AlignItems::CENTER);
+    home_score_=makeMutedLabel("",16);
+    home_score_->setTextColor(p.text);
+    home_score_->setHeight(22);
+    home_score_->setMarginRight(14);
+    indicators->addView(home_score_);
     if (platform->canShowWirelessLevel()) indicators->addView(new brls::WirelessWidget());
     if (platform->canShowBatteryLevel()) indicators->addView(new brls::BatteryWidget());
     auto* clock = new DashboardClock();
@@ -3746,7 +3781,7 @@ brls::View* MainActivity::createContentView() {
     breathingRoom->setGrow(1);
     home_->addView(breathingRoom);
     home_status_ = makeMutedLabel("", 18);
-    home_status_->setBackgroundColor(nvgRGBA(6, 9, 17, 168));
+    home_status_->setBackgroundColor(nvgRGBA(16, 16, 16, 188));
     home_status_->setCornerRadius(8);
     home_status_->setMarginBottom(14);
     home_status_->setHeight(40);
@@ -3947,6 +3982,8 @@ brls::View* MainActivity::createContentView() {
         tab->setJustifyContent(brls::JustifyContent::CENTER);
         tab->setPadding(0); tab->setFontSize(15);
         tab->setMarginRight(4);
+        tab->setBorderThickness(1);
+        tab->setBorderColor(nvgRGBA(255, 255, 255, 28));
         tab->getFocusEvent()->subscribe([](brls::View*){ menuAudio().play(Cue::Move); });
         tab->registerClickAction([this, filter](brls::View*) -> bool {
             selectCloudTab(filter);
@@ -4034,7 +4071,9 @@ brls::View* MainActivity::createContentView() {
     library_tools_->addView(ownership_filter_);
     for(auto* button:{refresh_btn_,cloud_search_btn_,cloud_sort_btn_,ownership_filter_}) {
         button->setCornerRadius(4); button->setHighlightCornerRadius(5);
-        button->setBorderThickness(0); button->setBackgroundColor(uiPalette().card_muted);
+        button->setBorderThickness(1);
+        button->setBorderColor(nvgRGBA(255, 255, 255, 28));
+        button->setBackgroundColor(nvgRGB(28, 28, 28));
     }
     main->addView(content_header);
     main->addView(cloud_toolbar_);
@@ -4055,7 +4094,19 @@ brls::View* MainActivity::createContentView() {
     status_->setHeight(34);
     status_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     status_->setVerticalAlign(brls::VerticalAlign::CENTER);
-    library_->addView(status_);
+    auto* libraryFooter = new brls::Box(brls::Axis::ROW);
+    libraryFooter->setHeight(36);
+    libraryFooter->setAlignItems(brls::AlignItems::CENTER);
+    auto* libraryHints = new HintLegend();
+    libraryHints->setGrow(1); libraryHints->setWidth(0); libraryHints->setHeight(34);
+    libraryHints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
+                            {"X", brls::getStr("lunarnx/dashboard/play")},
+                            {"Y", brls::getStr("lunarnx/dashboard/search")},
+                            {"B", brls::getStr("lunarnx/common/back")}});
+    libraryFooter->addView(libraryHints);
+    status_->setGrow(1); status_->setWidth(0);
+    libraryFooter->addView(status_);
+    library_->addView(libraryFooter);
     game_notice_=new GameNotice();
     workspace->addView(game_notice_);
     installStateCallback();
@@ -4830,7 +4881,9 @@ void MainActivity::updateCloudToolbar() {
         tab->setCornerRadius(21);
         tab->setHighlightCornerRadius(21);
         tab->setBackgroundColor(!apps_mode_ && cloud_filter_==filter ?
-            nvgLerpRGBA(nvgRGB(30,30,30),uiPalette().accent,.48f) : nvgRGBA(0,0,0,0));
+            nvgLerpRGBA(nvgRGB(30,30,30),uiPalette().accent,.48f) : nvgRGB(28, 28, 28));
+        tab->setBorderThickness(1);
+        tab->setBorderColor(nvgRGBA(255, 255, 255, 28));
     };
     update_tab(cloud_all_tab_, CloudLibraryFilter::All);
     update_tab(cloud_recent_tab_, CloudLibraryFilter::Recent);
