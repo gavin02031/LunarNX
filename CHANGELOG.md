@@ -2,6 +2,12 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.7.0 (2026-12-24)
+
+- Restore the Series X Guide bottom-up accent gradient so the live My color wash rises from the bottom edge into deep charcoal, with a hairline border and readable rows, icons and footer badges.
+- Expand My profile Recent cloud games across the full width, show Gamerscore with a G suffix, and restyle the action strip as charcoal rounded pills with hairline borders and the white breathing focus ring.
+- Unify remaining dashboard screens with Series X charcoal surfaces, hairline borders and circular A/B/X/Y footer badges.
+
 ## 2.6.0 (2026-12-24)
 
 - Redesign My profile as a Series X hero page with a full-width banner, ringed gamerpic, Gamerscore pill, charcoal action pills and Overview / Achievements tabs.
