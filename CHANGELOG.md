@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.8.0 (2026-12-24)
+
+- Open Home hero art edge-to-edge with a lighter vignette, a floating three-zone top bar, larger focused covers with My color focus rings, and four Series X promo cards.
+- Restyle the Game Hub as a translucent Series X sheet with inline title metadata, a 2:3 poster, recent achievement art, an accent PLAY button and GAME DETAILS.
+- Tighten Full library with a Series X sidebar, underline category tabs, X|S and cloud badges, focused-only titles, a storage ring and a bottom-right hint pill.
+- Match Cloud Gaming launch to the Series X connecting screen with full-bleed art, live status text and a thin white progress bar.
+
 ## 2.7.0 (2026-12-24)
 
 - Restore the Series X Guide bottom-up accent gradient so the live My color wash rises from the bottom edge into deep charcoal, with a hairline border and readable rows, icons and footer badges.
