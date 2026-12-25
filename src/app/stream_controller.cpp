@@ -1,6 +1,7 @@
 #include "stream_controller.h"
 #include "xbox_ice_preferences.h"
 #include "../api/api_constants.h"
+#include "../api/owned_seed.h"
 
 #include "../common.h"
 #include "../diagnostics.h"
@@ -1081,6 +1082,9 @@ bool StreamController::fetchCloudTitles(bool force_refresh) {
         }
         lunar::diagnosticLog("inventory","direct products=%zu legacy titles=%zu",inventory.products.size(),inventory.titles.size());
     }
+    api::applyOwnedSeed(titles);
+    api::applyOwnedSeed(recent);
+    api::applyOwnedSeed(newly);
     if (titles.empty() && !mock_mode_.load()) {
         // Prefer showing a cached library over a blank screen after timeout.
         if (loadCloudLibraryCache(true)) {
@@ -1155,6 +1159,9 @@ std::vector<api::CloudTitle> StreamController::hydrateCloudPage(
                 break;
             }
         }
+        api::applyOwnedSeed(cloud_titles_);
+        api::applyOwnedSeed(recent_cloud_titles_);
+        api::applyOwnedSeed(new_cloud_titles_);
     }
     // Page metadata stays in memory; the artwork cache persists separately.
     // Do not renew the timestamp of account entitlement data on a metadata fetch.
@@ -1361,6 +1368,9 @@ bool StreamController::loadCloudLibraryCache(bool allow_stale) {
         recent.clear();
         newly.clear();
     }
+    api::applyOwnedSeed(library);
+    api::applyOwnedSeed(recent);
+    api::applyOwnedSeed(newly);
 
     std::lock_guard<std::mutex> lock(stream_lifecycle_mutex_);
     cloud_artwork_refresh_needed_.store(legacy_artwork);

@@ -57,6 +57,9 @@ def main() -> None:
     require("inventory.xboxlive.com/users/me/inventory" in controller_source and
             "expandSatisfyingEntitlements=false" in controller_source,
             "library refresh should request only direct inventory")
+    require("applyOwnedSeed" in controller_source and
+            '#include "../api/owned_seed.h"' in controller_source,
+            "library refresh must merge the photo owned-game seed without replacing inventory")
     require("openGameDetails(selected);" in main_source and
             "startCloudTitleStream(selected)" not in main_source and
             "startCloudTitleStream(game)" not in main_source and
