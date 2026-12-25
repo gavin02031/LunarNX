@@ -2,6 +2,11 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## [2.8.3] (2026-12-24)
+
+- Add 21 Xbox mobile library titles to the Owned games seed, bringing the compiled catalog to 63 titles. New matches include Candy Crush Saga, Minecraft, PUBG: Battlegrounds, Red Dead Redemption 2, Roblox, Rocket League, The Sims 4, SMITE, and Vigor, plus store aliases such as Red Dead Redemption II, PLAYERUNKNOWN'S BATTLEGROUNDS, Little Nightmares II Demo, and PUBG Public Test Server.
+- Keep Xbox-confirmed ownership and local marks, skip titles missing from the cloud catalog, and leave launch access unchanged.
+
 ## 2.8.2 (2026-12-24)
 
 - Restore the Home recent-games row after v2.8.0 Yoga slot widths overflowed the 1144px shelf and pushed every cover except the first off-screen. Integer non-shrinking slots keep up to eight recent tiles plus the My games & apps collage on screen, with the focused cover still popping larger.

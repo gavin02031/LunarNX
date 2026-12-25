@@ -8,7 +8,7 @@ Xphere is an independent, unofficial Xbox Cloud Gaming client for homebrew-capab
 
 [Download latest release](https://github.com/gavin02031/Xphere/releases/latest) · [Build status](https://github.com/gavin02031/Xphere/actions) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/gavin02031/Xphere/issues)
 
-**Xphere v2.8.2 · Series X|S dashboard**
+**Xphere v2.8.3 · Series X|S dashboard**
 
 Press **+** on a cover to open its options without leaving the current page. Press **B** or **+** to dismiss the menu. Guide panels slide in from the left. Library covers and shortcut icons animate in place while the controller targets stay fixed.
 
