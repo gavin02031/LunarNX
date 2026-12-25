@@ -106,18 +106,18 @@ public:
                 uiPalette().accent_soft, uiPalette().background));
         }
         nvgFill(vg);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+h*(wallpaper_ ? .28f : .32f),
-            nvgRGBA(0,0,0,wallpaper_ ? 168 : 35), nvgRGBA(0,0,0,0)));
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+h*(wallpaper_ ? .18f : .22f),
+            nvgRGBA(0,0,0,wallpaper_ ? 92 : 28), nvgRGBA(0,0,0,0)));
         nvgFill(vg);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*(wallpaper_ ? .46f : .62f), x, y+h,
-            nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,wallpaper_ ? 236 : 225)));
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*(wallpaper_ ? .58f : .70f), x, y+h,
+            nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,wallpaper_ ? 168 : 210)));
         nvgFill(vg);
         if (wallpaper_) {
-            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x+w*.12f, y,
-                nvgRGBA(0,0,0,92), nvgRGBA(0,0,0,0)));
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x+w*.10f, y,
+                nvgRGBA(0,0,0,48), nvgRGBA(0,0,0,0)));
             nvgFill(vg);
-            nvgFillPaint(vg, nvgLinearGradient(vg, x+w, y, x+w*.88f, y,
-                nvgRGBA(0,0,0,92), nvgRGBA(0,0,0,0)));
+            nvgFillPaint(vg, nvgLinearGradient(vg, x+w, y, x+w*.90f, y,
+                nvgRGBA(0,0,0,48), nvgRGBA(0,0,0,0)));
             nvgFill(vg);
         }
         if (wallpaper_ && dashboardDimPercent() > 0) {

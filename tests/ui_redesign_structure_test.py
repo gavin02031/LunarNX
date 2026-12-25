@@ -144,6 +144,12 @@ def main() -> None:
             "drawXboxFocusRing" in main_source and 'uiFontFace()' in style_source and
             'return "regular"' in style_source,
             "dashboard focus must use the shared Series X ring and Guide button badges")
+    require("drawXboxAccentFocusRing" in style_header and "drawXboxAccentFocusRing" in main_source,
+            "Home and library tiles must use the accent-colored Series X focus ring")
+    require("lunarnx/dashboard/game_pass" in main_source and
+            "lunarnx/dashboard/browse_catalog" in main_source and
+            "lunarnx/loading/launching_cloud" in loading_source,
+            "Home, promo cards and cloud launch must use the Series X labels")
     require("class ProfileHero" in main_source and "class ProfilePortrait" in main_source and
             "UiIcon::Trophy" in main_source and "G  " in main_source,
             "profile must use the full-width Series X hero, portrait ring and tab bar")

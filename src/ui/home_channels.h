@@ -6,7 +6,7 @@
 namespace lunar::ui {
 enum class HomeChannel { Home, Owned, Recent, Favorites, Later, New, Shuffle, Related };
 inline constexpr size_t homeSlots = 9;
-inline constexpr int homeWide=168, homeSmall=102, homeGap=20;
+inline constexpr int homeWide=152, homeSmall=110, homeGap=14;
 static_assert(homeWide+(homeSlots-1)*(homeSmall+homeGap)==1280-2*68);
 
 // Nine stationary focus targets span the row. Only paint coordinates move.

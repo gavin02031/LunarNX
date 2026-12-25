@@ -67,6 +67,9 @@ private:
     brls::Label* detail_ = nullptr;
     brls::Label* error_detail_ = nullptr;
     brls::Label* footer_ = nullptr;
+    brls::Box* progress_ = nullptr;
+    brls::Box* progress_fill_ = nullptr;
+    float progress_value_ = 0.12f;
     std::string failure_detail_;
 
     void startConnection();

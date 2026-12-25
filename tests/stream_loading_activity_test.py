@@ -25,8 +25,8 @@ def main() -> None:
 
     require("class StreamLoadingActivity : public brls::Activity" in activity_header,
             "stream startup must use a dedicated Borealis activity")
-    require("ProgressSpinnerSize::LARGE" in activity_source,
-            "the destination page must show Borealis' large loading spinner")
+    require("progress_fill_" in activity_source and "nvgRGB(255,255,255)" in activity_source,
+            "the destination page must show a full-width Series X launch progress bar")
     require("registerClickAction" in activity_source,
             "the loading page must consume repeated confirm presses")
     require("ControllerButton::BUTTON_B" in activity_source and
@@ -48,7 +48,7 @@ def main() -> None:
     require("auto* scroll = new brls::ScrollingFrame();" in main_source and
             "scroll_frame_ = scroll;" in main_source and
             "scroll->setContentView(root);" in main_source and
-            "body->addView(scroll);" in main_source and
+            "main->addView(scroll);" in main_source and
             "library_->addView(body);" in main_source,
             "MainActivity must retain its known-good ScrollingFrame content host")
     require("StreamLoadingOverlay" not in main_header + main_source,
