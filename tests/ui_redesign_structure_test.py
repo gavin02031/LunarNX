@@ -148,6 +148,7 @@ def main() -> None:
             "Home and library tiles must use the accent-colored Series X focus ring")
     require("lunarnx/dashboard/game_pass" in main_source and
             "lunarnx/dashboard/browse_catalog" in main_source and
+            "lunarnx/dashboard/my_games_apps" in main_source and
             "lunarnx/loading/launching_cloud" in loading_source,
             "Home, promo cards and cloud launch must use the Series X labels")
     require("class ProfileHero" in main_source and "class ProfilePortrait" in main_source and
@@ -201,12 +202,16 @@ def main() -> None:
             "region_btn_" not in main_header + main_source,
             "home content must no longer contain inline stream settings controls")
     shelf = main_source.split("void MainActivity::refreshShelf()", 1)[1].split("brls::View* MainActivity::createContentView()", 1)[0]
-    tile = main_source.split("class HomeGameTile final",1)[1].split("class DashboardLink",1)[0]
+    tile = main_source.split("class HomeGameTile final",1)[1].split("class HomeLibraryTile",1)[0]
     require("new HomeGameTile(" in shelf and "homePose(slot_,*selected_)" in tile and
             "setWidth(" not in tile.split("void onFocusGained()",1)[1] and
             "children[i]->setWidth" not in shelf and
             "setCustomNavigationRoute" not in shelf,
             "Home shelf must use fixed slots and never resize views or install neighbor routes during focus handling")
+    require("setShrink(0)" in tile and "setWidth(homeSlotWidth)" in tile and
+            "new HomeLibraryTile(" in shelf and "shelf_->setWidth(1144)" in main_source and
+            "shelf_->setShrink(0)" in main_source,
+            "Home recent row must keep integer Yoga slots, refuse flex-shrink, and end with My games & apps")
     require("class ConsoleSettings final" in main_source and
             "grid_->isChildFocused()" in main_source and
             "cloud_toolbar_ = new brls::Box(brls::Axis::ROW)" in main_source and
