@@ -54,9 +54,10 @@ constexpr size_t countof(const char* const (&)[N]) { return N; }
 
 } // namespace owned_seed_detail
 
-// Console library titles from the signed-in Series X photos. Matching never
-// injects a catalog row: unmatched or non-cloud titles stay absent, and access
-// flags are left unchanged so launch still follows xCloud entitlement.
+// Console library titles from the signed-in Series X photos and Xbox mobile
+// library screenshots. Matching never injects a catalog row: unmatched or
+// non-cloud titles stay absent, and access flags are left unchanged so launch
+// still follows xCloud entitlement.
 inline bool ownedSeedMatch(const CloudTitle& title) {
     using namespace owned_seed_detail;
     static constexpr const char* kApexIds[] = {"BV9ML45J2Q5V"};
@@ -143,6 +144,63 @@ inline bool ownedSeedMatch(const CloudTitle& title) {
     static constexpr const char* kRivalsNames[] = {"Marvel Rivals"};
     static constexpr const char* kOverwatchIds[] = {"C1C4DZJPBC2V"};
     static constexpr const char* kOverwatchNames[] = {"Overwatch 2", "Overwatch"};
+    static constexpr const char* kCandyCrushIds[] = {"9NBLGGH18846"};
+    static constexpr const char* kCandyCrushNames[] = {"Candy Crush Saga"};
+    static constexpr const char* kAdCapNames[] = {"AdVenture Capitalist", "Adventure Capitalist"};
+    static constexpr const char* kLn2Ids[] = {"C1H74N0TR8KT", "9PNXV84C0T2H", "9PBM67RXX3V8"};
+    static constexpr const char* kLn2Names[] = {
+        "Little Nightmares II", "Little Nightmares 2", "Little Nightmares II Enhanced Edition",
+        "Little Nightmares II Enhanced Edition - Windows", "Little Nightmares II Demo",
+        "Little Nightmares II DEMO"};
+    static constexpr const char* kMatrixIds[] = {"9NG8RK1F3HCC"};
+    static constexpr const char* kMatrixNames[] = {
+        "The Matrix Awakens: An Unreal Engine 5 Experience", "The Matrix Awakens"};
+    static constexpr const char* kMinecraftIds[] = {"9NBLGGH537BL", "9MVXMVT8ZKWC", "9NBLGGH2JHXJ", "9NXP44L49SHJ"};
+    static constexpr const char* kMinecraftNames[] = {
+        "Minecraft", "Minecraft for Windows", "Minecraft: Java & Bedrock Edition for PC"};
+    static constexpr const char* kMultiVersusIds[] = {"9NDKXXBL90GF"};
+    static constexpr const char* kMultiVersusNames[] = {"MultiVersus"};
+    static constexpr const char* kNba2k19Ids[] = {"BQN7QHN8KMDP"};
+    static constexpr const char* kNba2k19Names[] = {"NBA 2K19"};
+    static constexpr const char* kOneLeavesIds[] = {"9P4VFFC16C43"};
+    static constexpr const char* kOneLeavesNames[] = {"One Leaves"};
+    static constexpr const char* kPubgIds[] = {"C0MN5DN8KR3F", "C4T3V1J9J63V"};
+    static constexpr const char* kPubgNames[] = {
+        "PUBG: Battlegrounds", "PUBG: BATTLEGROUNDS", "PLAYERUNKNOWN'S BATTLEGROUNDS",
+        "PUBG Public Test Server", "PUBG: BATTLEGROUNDS Public Test Server",
+        "PLAYERUNKNOWN'S BATTLEGROUNDS - Public Test Server",
+        "PLAYERUNKNOWN'S BATTLEGROUNDS – Public Test Server"};
+    static constexpr const char* kRecRoomIds[] = {"9PGPQK0XTHRZ"};
+    static constexpr const char* kRecRoomNames[] = {"Rec Room"};
+    static constexpr const char* kRdr2Ids[] = {"BPSWGQBW7R3G", "9N2ZDN7NWQKV", "9PH339L3Z99C", "BP53ZX212RJJ"};
+    static constexpr const char* kRdr2Names[] = {
+        "Red Dead Redemption 2", "Red Dead Redemption II", "Red Dead Redemption 2: Ultimate Edition",
+        "Red Dead Redemption 2: Special Edition"};
+    static constexpr const char* kReVerseIds[] = {"9N19JBMWKSPT"};
+    static constexpr const char* kReVerseNames[] = {"Resident Evil Re:Verse", "Resident Evil Re Verse"};
+    static constexpr const char* kRobloxIds[] = {"BQ1TN1T79V9K", "9PMF91N3LZ3M", "9NBLGGGZM6WM"};
+    static constexpr const char* kRobloxNames[] = {"Roblox", "ROBLOX", "Roblox - Xbox", "Roblox - Windows"};
+    static constexpr const char* kRocketLeagueIds[] = {"C125W9BG2K0V"};
+    static constexpr const char* kRocketLeagueNames[] = {"Rocket League"};
+    static constexpr const char* kRogueCompanyIds[] = {"BPHSZ44NGDB2"};
+    static constexpr const char* kRogueCompanyNames[] = {"Rogue Company"};
+    static constexpr const char* kBossFactoryIds[] = {"9N6X49F6S472"};
+    static constexpr const char* kBossFactoryNames[] = {"Saints Row: Boss Factory", "Saints Row Boss Factory"};
+    static constexpr const char* kSr3Ids[] = {"C0NZWZF27K7W", "BXHMPV1JT9WH"};
+    static constexpr const char* kSr3Names[] = {
+        "Saints Row: The Third", "Saints Row The Third", "Saints Row: The Third Remastered",
+        "Saints Row The Third Remastered"};
+    static constexpr const char* kSims4Ids[] = {"C08JXNK0VG5L"};
+    static constexpr const char* kSims4Names[] = {"The Sims 4"};
+    static constexpr const char* kSmiteIds[] = {"C2MHS238PDNS"};
+    static constexpr const char* kSmiteNames[] = {"SMITE", "SMITE: Battleground of the Gods"};
+    static constexpr const char* kSpongeBobIds[] = {"C35S5BRNWL70"};
+    static constexpr const char* kSpongeBobNames[] = {
+        "SpongeBob SquarePants: Battle for Bikini Bottom - Rehydrated",
+        "SpongeBob SquarePants: Battle for Bikini Bottom – Rehydrated",
+        "SpongeBob SquarePants Battle for Bikini Bottom Rehydrated"};
+    static constexpr const char* kVigorIds[] = {"BQL8L17RV09Z"};
+    static constexpr const char* kVigorNames[] = {"Vigor"};
 
 #define LUNAR_OWNED_SEED(name, aliases, ids) \
     {name, aliases, countof(aliases), ids, countof(ids)}
@@ -189,6 +247,27 @@ inline bool ownedSeedMatch(const CloudTitle& title) {
         LUNAR_OWNED_SEED("Grand Theft Auto VI", kGta6Names, kGta6Ids),
         LUNAR_OWNED_SEED("Marvel Rivals", kRivalsNames, kRivalsIds),
         LUNAR_OWNED_SEED("Overwatch 2", kOverwatchNames, kOverwatchIds),
+        LUNAR_OWNED_SEED("Candy Crush Saga", kCandyCrushNames, kCandyCrushIds),
+        {"AdVenture Capitalist", kAdCapNames, countof(kAdCapNames), nullptr, 0},
+        LUNAR_OWNED_SEED("Little Nightmares II", kLn2Names, kLn2Ids),
+        LUNAR_OWNED_SEED("The Matrix Awakens: An Unreal Engine 5 Experience", kMatrixNames, kMatrixIds),
+        LUNAR_OWNED_SEED("Minecraft", kMinecraftNames, kMinecraftIds),
+        LUNAR_OWNED_SEED("MultiVersus", kMultiVersusNames, kMultiVersusIds),
+        LUNAR_OWNED_SEED("NBA 2K19", kNba2k19Names, kNba2k19Ids),
+        LUNAR_OWNED_SEED("One Leaves", kOneLeavesNames, kOneLeavesIds),
+        LUNAR_OWNED_SEED("PUBG: Battlegrounds", kPubgNames, kPubgIds),
+        LUNAR_OWNED_SEED("Rec Room", kRecRoomNames, kRecRoomIds),
+        LUNAR_OWNED_SEED("Red Dead Redemption 2", kRdr2Names, kRdr2Ids),
+        LUNAR_OWNED_SEED("Resident Evil Re:Verse", kReVerseNames, kReVerseIds),
+        LUNAR_OWNED_SEED("Roblox", kRobloxNames, kRobloxIds),
+        LUNAR_OWNED_SEED("Rocket League", kRocketLeagueNames, kRocketLeagueIds),
+        LUNAR_OWNED_SEED("Rogue Company", kRogueCompanyNames, kRogueCompanyIds),
+        LUNAR_OWNED_SEED("Saints Row: Boss Factory", kBossFactoryNames, kBossFactoryIds),
+        LUNAR_OWNED_SEED("Saints Row: The Third", kSr3Names, kSr3Ids),
+        LUNAR_OWNED_SEED("The Sims 4", kSims4Names, kSims4Ids),
+        LUNAR_OWNED_SEED("SMITE", kSmiteNames, kSmiteIds),
+        LUNAR_OWNED_SEED("SpongeBob SquarePants: Battle for Bikini Bottom - Rehydrated", kSpongeBobNames, kSpongeBobIds),
+        LUNAR_OWNED_SEED("Vigor", kVigorNames, kVigorIds),
     };
 #undef LUNAR_OWNED_SEED
 
@@ -215,7 +294,7 @@ inline bool ownedSeedMatch(const CloudTitle& title) {
     return false;
 }
 
-inline size_t ownedSeedTitleCount() { return 42; }
+inline size_t ownedSeedTitleCount() { return 63; }
 
 inline void applyOwnedSeed(std::vector<CloudTitle>& titles) {
     for (auto& title : titles) {
