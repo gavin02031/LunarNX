@@ -85,6 +85,8 @@ private:
     std::shared_ptr<std::atomic<bool>> fetching_cloud_ = std::make_shared<std::atomic<bool>>(false);
     brls::Label* gamer_tag_ = nullptr;
     brls::Label* home_score_ = nullptr;
+    brls::Label* home_tier_ = nullptr;
+    brls::Label* library_count_ = nullptr;
     brls::Image* avatar_ = nullptr;
     std::shared_ptr<const std::string> gamerpic_;
     api::DashboardAccount profile_;

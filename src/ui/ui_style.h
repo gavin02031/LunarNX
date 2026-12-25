@@ -56,8 +56,12 @@ int dashboardDimPercent();
 // Series X|S focus: white ring, inner gap, optional accent glow.
 void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float height,
                        float radius, bool circular = false);
+// Home and library tiles: accent-colored ring with an inner gap, matching My color.
+void drawXboxAccentFocusRing(NVGcontext* vg, float x, float y, float width, float height,
+                             float radius, bool circular = false);
 void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label);
 const char* uiFontFace();
+std::string formatGamerscore(const std::string& raw);
 
 // Compact Series X hint strip: circular A/B/X/Y badges plus short labels.
 class HintLegend final : public brls::Box {
@@ -111,6 +115,8 @@ enum class UiIcon {
 brls::Button* makeSidebarButton(const std::string& label, bool active = false,
                                 UiIcon icon = UiIcon::None);
 void setSidebarButtonActive(brls::Button* button, bool active);
+void setSidebarAccentEdge(brls::Button* button, bool right_edge);
+void setSidebarTabStyle(brls::Button* button, bool underline);
 brls::Button* makeSettingsTile(const std::string& label, UiIcon icon);
 
 // Shared controller-first settings grid. Detail panes stay alive until

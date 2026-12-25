@@ -31,7 +31,7 @@ static void homeTests() {
             const auto pose=homePose(i,selected);
             const auto left=i*homePitch+pose.offset;
             assert(left==edge);
-            assert(pose.side==(i==selected?168:102));
+            assert(pose.side==(i==selected?homeWide:homeSmall));
             edge=left+pose.side+homeGap;
         }
         assert(edge-homeGap==1144);

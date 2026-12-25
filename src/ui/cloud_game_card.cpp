@@ -16,8 +16,8 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     const auto& palette = uiPalette();
     setWidth(cover_size);
     setHeight(cover_size);
-    setMarginRight(14);
-    setCornerRadius(6);
+    setMarginRight(10);
+    setCornerRadius(8);
     setHighlightCornerRadius(8);
     setFocusable(!title_.title_id.empty() || !officialStoreUrl(title_.product_id).empty());
     setHideHighlight(true);
@@ -25,7 +25,7 @@ CloudGameCard::CloudGameCard(api::CloudTitle title, bool is_new,
     auto* image = image_ = new brls::Image();
     image->setWidth(cover_size);
     image->setHeight(cover_size);
-    image->setCornerRadius(6);
+    image->setCornerRadius(8);
     image->setBackgroundColor(palette.surface_alt);
     image->setScalingType(brls::ImageScalingType::FIT);
     image->setImageFromRes("img/platform/xbox.png");
@@ -105,8 +105,27 @@ void CloudGameCard::draw(NVGcontext* vg,float x,float y,float w,float h,brls::St
     if(w<=0 || h<=0) return;
     const float goal=focused_?1.f:0.f;
     lift_+=(goal-lift_)*(dashboardMotionEnabled()?std::min(1.f,dt*20.f):1.f);
+    auto paintBadges=[&](float left, float top, float width, float height) {
+        nvgBeginPath(vg); nvgRoundedRect(vg, left+6, top+height-24, 28, 18, 4);
+        nvgFillColor(vg, nvgRGBA(8,8,10,210)); nvgFill(vg);
+        nvgFontFace(vg, uiFontFace()); nvgFontSize(vg, 10);
+        nvgFillColor(vg, nvgRGB(255,255,255));
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgText(vg, left+20, top+height-15, "X|S", nullptr);
+        nvgBeginPath(vg); nvgRoundedRect(vg, left+width-26, top+height-24, 20, 18, 4);
+        nvgFillColor(vg, nvgRGBA(8,8,10,210)); nvgFill(vg);
+        nvgStrokeColor(vg, nvgRGB(255,255,255)); nvgStrokeWidth(vg, 1.4f);
+        nvgBeginPath(vg);
+        nvgMoveTo(vg, left+width-22, top+height-12);
+        nvgBezierTo(vg, left+width-24, top+height-16, left+width-20, top+height-20, left+width-16, top+height-18);
+        nvgBezierTo(vg, left+width-14, top+height-22, left+width-8, top+height-20, left+width-8, top+height-15);
+        nvgBezierTo(vg, left+width-5, top+height-14, left+width-6, top+height-10, left+width-10, top+height-10);
+        nvgLineTo(vg, left+width-22, top+height-10);
+        nvgStroke(vg);
+    };
     if(!focused_ && lift_<.005f) {
         Box::draw(vg,x,y,w,h,style,ctx);
+        paintBadges(x,y,w,h);
         return;
     }
     // Zoom inside the existing gutters. Controller hit boxes stay stationary.
@@ -117,14 +136,26 @@ void CloudGameCard::draw(NVGcontext* vg,float x,float y,float w,float h,brls::St
     nvgTranslate(vg,-x,-y);
     Box::draw(vg,x,y,w,h,style,ctx);
     nvgRestore(vg);
+    paintBadges(x-pad, y-pad, w+2*pad, h+2*pad);
     if(!focused_) return;
-    drawXboxFocusRing(vg, x-pad, y-pad, w+2*pad, h+2*pad, 8.f);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x-pad, y-pad+h+2*pad-40, w+2*pad, 40, 8);
+    nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h-40, x, y+h,
+        nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,210)));
+    nvgFill(vg);
+    if (caption_) {
+        nvgFontFace(vg, uiFontFace());
+        nvgFontSize(vg, 14);
+        nvgFillColor(vg, nvgRGB(255,255,255));
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgText(vg, x + w*.5f, y + h - 16, title_.name.empty() ? title_.title_id.c_str() : title_.name.c_str(), nullptr);
+    }
+    drawXboxAccentFocusRing(vg, x-pad, y-pad, w+2*pad, h+2*pad, 8.f);
 }
 
 void CloudGameCard::updateChrome(bool focused) {
     focused_=focused;
-    caption_->setVisibility(focused || title_.image_url.empty()
-        ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
+    caption_->setVisibility(brls::Visibility::GONE);
 }
 
 } // namespace lunar::ui

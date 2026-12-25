@@ -8,6 +8,7 @@
 #include <cstdio>
 #include <cmath>
 #include <fstream>
+#include <string>
 #include <sys/stat.h>
 
 namespace lunar::ui {
@@ -59,6 +60,8 @@ class SidebarButton final : public brls::Button {
 public:
     explicit SidebarButton(UiIcon icon, bool icon_only) : icon_(icon), icon_only_(icon_only) {}
     void setActive(bool active) { active_ = active; }
+    void setAccentEdge(bool right_edge) { right_edge_ = right_edge; }
+    void setTabStyle(bool underline) { tab_ = underline; }
     void onFocusGained() override { brls::Button::onFocusGained(); focused_=true; }
     void onFocusLost() override { brls::Button::onFocusLost(); focused_=false; }
 
@@ -224,7 +227,9 @@ public:
         }
         if (!active_) return;
         nvgBeginPath(vg);
-        if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
+        if (tab_) nvgRoundedRect(vg, x + 8, y + height - 4, std::max(12.f, width - 16), 3, 1.5f);
+        else if (icon_only_) nvgRoundedRect(vg, x + 3, y + height - 5, width - 6, 4, 2);
+        else if (right_edge_) nvgRect(vg, x + width - 5, y, 5, height);
         else if (icon_ != UiIcon::None || width >= 280) nvgRect(vg, x, y, 5, height);
         nvgFillColor(vg, uiPalette().accent);
         nvgFill(vg);
@@ -237,6 +242,8 @@ private:
     bool active_ = false;
     UiIcon icon_ = UiIcon::None;
     bool icon_only_ = false;
+    bool right_edge_ = false;
+    bool tab_ = false;
 };
 
 void installThemeVariant(brls::Theme& theme, const UiPalette& p, bool dark) {
@@ -443,6 +450,51 @@ void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float heig
     nvgStrokeWidth(vg, 3.f);
     nvgStroke(vg);
     nvgRestore(vg);
+}
+
+void drawXboxAccentFocusRing(NVGcontext* vg, float x, float y, float width, float height,
+                             float radius, bool circular) {
+    if (!vg || width <= 0 || height <= 0) return;
+    const auto now = std::chrono::steady_clock::now();
+    const float seconds = std::chrono::duration<float>(now.time_since_epoch()).count();
+    const float breath = dashboardMotionEnabled()
+        ? .72f + .28f * (.5f + .5f * std::sin(seconds * 3.4f))
+        : 1.f;
+    const float gap = circular ? 3.5f : 4.f;
+    auto glow = uiPalette().accent;
+    glow.a = .42f * breath;
+    auto ring = uiPalette().accent;
+    ring.a = .98f * breath;
+    nvgSave(vg);
+    nvgBeginPath(vg);
+    if (circular) nvgCircle(vg, x + width * .5f, y + height * .5f, width * .5f + gap + 2.4f);
+    else nvgRoundedRect(vg, x - gap - 2.4f, y - gap - 2.4f, width + 2 * (gap + 2.4f),
+                        height + 2 * (gap + 2.4f), radius + gap);
+    nvgStrokeColor(vg, glow);
+    nvgStrokeWidth(vg, 5.2f);
+    nvgStroke(vg);
+    nvgBeginPath(vg);
+    if (circular) nvgCircle(vg, x + width * .5f, y + height * .5f, width * .5f + gap);
+    else nvgRoundedRect(vg, x - gap, y - gap, width + 2 * gap, height + 2 * gap, radius + 2.f);
+    nvgStrokeColor(vg, ring);
+    nvgStrokeWidth(vg, 3.f);
+    nvgStroke(vg);
+    nvgRestore(vg);
+}
+
+std::string formatGamerscore(const std::string& raw) {
+    std::string digits;
+    for (unsigned char c : raw) if (c >= '0' && c <= '9') digits.push_back(static_cast<char>(c));
+    if (digits.empty()) return raw;
+    std::string out;
+    int count = 0;
+    for (auto it = digits.rbegin(); it != digits.rend(); ++it) {
+        if (count && count % 3 == 0) out.push_back(',');
+        out.push_back(*it);
+        ++count;
+    }
+    std::reverse(out.begin(), out.end());
+    return out;
 }
 
 const char* uiFontFace() {
@@ -683,6 +735,14 @@ void setSidebarButtonActive(brls::Button* button, bool active) {
     if (auto* sidebar = dynamic_cast<SidebarButton*>(button)) {
         sidebar->setActive(active);
     }
+}
+
+void setSidebarAccentEdge(brls::Button* button, bool right_edge) {
+    if (auto* sidebar = dynamic_cast<SidebarButton*>(button)) sidebar->setAccentEdge(right_edge);
+}
+
+void setSidebarTabStyle(brls::Button* button, bool underline) {
+    if (auto* sidebar = dynamic_cast<SidebarButton*>(button)) sidebar->setTabStyle(underline);
 }
 
 brls::Button* makeSettingsTile(const std::string& label, UiIcon icon) {

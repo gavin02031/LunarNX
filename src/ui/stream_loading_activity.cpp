@@ -8,6 +8,7 @@
 #include "../platform/network_worker.h"
 
 #include <exception>
+#include <string>
 #include <utility>
 
 namespace lunar::ui {
@@ -69,8 +70,8 @@ brls::View* StreamLoadingActivity::createContentView() {
     auto* root = new brls::Box(brls::Axis::COLUMN);
     root->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
     root->setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
-    root->setPadding(30, 48, 24, 48);
-    root->setBackgroundColor(nvgRGB(16, 16, 16));
+    root->setPadding(0, 0, 18, 0);
+    root->setBackgroundColor(nvgRGB(8, 8, 8));
     root->setFocusable(true);
     root->setHideHighlight(true);
 
@@ -125,26 +126,26 @@ brls::View* StreamLoadingActivity::createContentView() {
     stage->setJustifyContent(brls::JustifyContent::FLEX_END);
     loading_card_ = new brls::Box(brls::Axis::ROW);
     loading_card_->setHeight(102);
-    loading_card_->setAlignItems(brls::AlignItems::CENTER);
-    auto* spinner = new brls::ProgressSpinner(brls::ProgressSpinnerSize::LARGE);
-    spinner->setWidth(42);
-    spinner->setHeight(42);
-    spinner->setMarginRight(22);
-    loading_card_->addView(spinner);
+    loading_card_->setAlignItems(brls::AlignItems::FLEX_END);
+    loading_card_->setPadding(0, 48, 10, 48);
     auto* copy = new brls::Box(brls::Axis::COLUMN);
-    copy->setWidth(770);
-    auto* title = makeMutedLabel(request_.display_name, 32);
+    copy->setGrow(1); copy->setWidth(0);
+    auto* title = makeMutedLabel(request_.target == StreamLaunchTarget::CloudTitle
+        ? brls::getStr("lunarnx/loading/launching_cloud")
+        : request_.display_name, 28);
     title->setTextColor(p.text);
     title->setSingleLine(true);
     copy->addView(title);
-    status_ = makeMutedLabel(brls::getStr("lunarnx/loading/preparing_cloud"), 17);
+    status_ = makeMutedLabel(brls::getStr("lunarnx/loading/preparing_cloud"), 16);
     status_->setSingleLine(true);
-    status_->setTextColor(p.text);
+    status_->setTextColor(p.text_muted);
     copy->addView(status_);
     loading_card_->addView(copy);
-    detail_ = makeMutedLabel(brls::getStr("lunarnx/stream/menu_hint"), 15);
-    detail_->setWidth(340);
+    detail_ = makeMutedLabel(std::to_string(request_.height) + "p  ·  " +
+        std::to_string(request_.bitrate_kbps > 0 ? request_.bitrate_kbps / 1000 : 10) + " Mbps", 15);
+    detail_->setWidth(280);
     detail_->setIsWrapping(true);
+    detail_->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     detail_->setTextColor(p.text);
     loading_card_->addView(detail_);
 
@@ -211,13 +212,25 @@ brls::View* StreamLoadingActivity::createContentView() {
     stage->addView(error_card_);
     root->addView(stage);
 
+    progress_ = new brls::Box(brls::Axis::ROW);
+    progress_->setHeight(5);
+    progress_->setMarginTop(8);
+    progress_->setBackgroundColor(nvgRGBA(255,255,255,48));
+    progress_fill_ = new brls::Box(brls::Axis::ROW);
+    progress_fill_->setHeight(5);
+    progress_fill_->setWidth(160);
+    progress_fill_->setBackgroundColor(nvgRGB(255,255,255));
+    progress_->addView(progress_fill_);
+    root->addView(progress_);
+
     footer_ = new brls::Label();
-    footer_->setHeight(34);
+    footer_->setHeight(22);
     footer_->setText(brls::getStr("lunarnx/loading/footer_cancel"));
-    footer_->setFontSize(14);
-    footer_->setTextColor(p.text);
+    footer_->setFontSize(13);
+    footer_->setTextColor(p.text_muted);
     footer_->setHorizontalAlign(brls::HorizontalAlign::RIGHT);
     footer_->setVerticalAlign(brls::VerticalAlign::CENTER);
+    footer_->setMarginRight(48);
     root->addView(footer_);
 
     return root;
@@ -236,6 +249,14 @@ void StreamLoadingActivity::onContentAvailable() {
             }
             if (self->detail_ && state == app::StreamState::Streaming) {
                 self->detail_->setText(brls::getStr("lunarnx/loading/opening_view"));
+            }
+            if (self->progress_fill_) {
+                float value = 0.18f;
+                if (state == app::StreamState::Authenticating) value = 0.34f;
+                else if (state == app::StreamState::Connecting) value = 0.62f;
+                else if (state == app::StreamState::Streaming) value = 1.f;
+                self->progress_value_ = value;
+                self->progress_fill_->setWidth(1280.f * value);
             }
         });
     });
@@ -459,6 +480,7 @@ void StreamLoadingActivity::showFailure(const std::string& detail) {
     failure_detail_ = detail;
     failure_pending_->store(true);
     if (loading_card_) loading_card_->setVisibility(brls::Visibility::GONE);
+    if (progress_) progress_->setVisibility(brls::Visibility::GONE);
     if (error_detail_) error_detail_->setText(detail);
     if (error_card_) error_card_->setVisibility(brls::Visibility::VISIBLE);
     if (footer_) footer_->setText(brls::getStr("lunarnx/loading/footer_error"));
