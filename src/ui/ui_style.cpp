@@ -452,6 +452,20 @@ void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float heig
     nvgRestore(vg);
 }
 
+void drawXboxTileShadow(NVGcontext* vg, float x, float y, float width, float height, float radius) {
+    if (!vg || width <= 0 || height <= 0) return;
+    nvgSave(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x + 1.5f, y + 7.f, width, height, radius);
+    nvgFillColor(vg, nvgRGBA(0, 0, 0, 96));
+    nvgFill(vg);
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, x + .5f, y + 3.5f, width, height, radius);
+    nvgFillColor(vg, nvgRGBA(0, 0, 0, 54));
+    nvgFill(vg);
+    nvgRestore(vg);
+}
+
 void drawXboxAccentFocusRing(NVGcontext* vg, float x, float y, float width, float height,
                              float radius, bool circular) {
     if (!vg || width <= 0 || height <= 0) return;
@@ -499,6 +513,23 @@ std::string formatGamerscore(const std::string& raw) {
 
 const char* uiFontFace() {
     return "regular";
+}
+
+std::string ellipsizeToWidth(NVGcontext* vg, const std::string& text, float max_width) {
+    if (!vg || text.empty() || max_width <= 0.f) return {};
+    float bounds[4]{};
+    nvgTextBounds(vg, 0, 0, text.c_str(), nullptr, bounds);
+    if (bounds[2] - bounds[0] <= max_width) return text;
+    std::string clipped = text;
+    while (!clipped.empty()) {
+        clipped.pop_back();
+        while (!clipped.empty() && (static_cast<unsigned char>(clipped.back()) & 0xC0) == 0x80)
+            clipped.pop_back();
+        const std::string trial = clipped + "…";
+        nvgTextBounds(vg, 0, 0, trial.c_str(), nullptr, bounds);
+        if (bounds[2] - bounds[0] <= max_width) return trial;
+    }
+    return "…";
 }
 
 void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label) {

@@ -148,7 +148,11 @@ void CloudGameCard::draw(NVGcontext* vg,float x,float y,float w,float h,brls::St
         nvgFontSize(vg, 14);
         nvgFillColor(vg, nvgRGB(255,255,255));
         nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
-        nvgText(vg, x + w*.5f, y + h - 16, title_.name.empty() ? title_.title_id.c_str() : title_.name.c_str(), nullptr);
+        nvgSave(vg);
+        nvgIntersectScissor(vg, x-pad+8, y-pad+h+2*pad-36, w+2*pad-16, 32);
+        const auto label = ellipsizeToWidth(vg, title_.name.empty() ? title_.title_id : title_.name, w+2*pad-20);
+        nvgText(vg, x + w*.5f, y + h - 16, label.c_str(), nullptr);
+        nvgRestore(vg);
     }
     drawXboxAccentFocusRing(vg, x-pad, y-pad, w+2*pad, h+2*pad, 8.f);
 }

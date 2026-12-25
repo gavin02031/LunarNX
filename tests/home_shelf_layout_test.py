@@ -44,13 +44,21 @@ def main() -> None:
     require("homeGameSlots" in main_source and "home_slot_<pageCount" in main_source,
             "Home paging and quick-play must ignore the trailing library collage slot")
 
-    require("wallpaper_ ? 120.f" in game_art and "nvgRGBA(16,16,18,wallpaper_ ? 148 : 28)" in game_art,
-            "Home hero art needs a charcoal top scrim that fades out by ~120px")
+    require("wallpaper_ ? 176.f" in game_art and "nvgRGBA(8,8,10,wallpaper_ ? 214 : 28)" in game_art,
+            "Home hero art needs a stronger charcoal top scrim that fades out by ~176px")
     require("y+h*(wallpaper_ ? .50f : .70f)" in game_art and
             "nvgRGBA(8,8,10,wallpaper_ ? 204 : 210)" in game_art,
             "Home hero art needs a lower scrim behind the recent row and promo cards")
-    require("y+120.f" in main_source and "nvgRGBA(16,16,18,148)" in main_source,
+    require("y+176.f" in main_source and "nvgRGBA(8,8,10,214)" in main_source,
             "fallback Home wallpaper must keep the same readable top scrim")
+    require("class HomeFocusCaption final" in main_source and
+            "ellipsizeToWidth" in main_source and
+            "guide_visible_ && *guide_visible_" in main_source,
+            "focused Home titles must sit above the recent row, ellipsize, and hide under the Guide")
+    require("nvgText(vg, left + size_ * .5f, top + size_ - 18, title_.c_str()" not in tile,
+            "focused Home tiles must never draw an overflowing title across the bottom badges")
+    require("caption_->setVisibility(brls::Visibility::GONE)" in tile,
+            "Home tile caption labels must stay hidden so they cannot collide with X|S badges")
 
     promo = main_source.split("auto link = [this, links, &index]", 1)[1].split("home_->addView(links);", 1)[0]
     require("caption->setSingleLine(true)" in promo and "makeMutedLabel(title, 15)" in promo,
