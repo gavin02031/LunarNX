@@ -2,6 +2,12 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.8.2 (2026-12-24)
+
+- Restore the Home recent-games row after v2.8.0 Yoga slot widths overflowed the 1144px shelf and pushed every cover except the first off-screen. Integer non-shrinking slots keep up to eight recent tiles plus the My games & apps collage on screen, with the focused cover still popping larger.
+- Restore a charcoal top scrim behind the Home profile bar and a lower scrim behind the recent row and promo cards so white text stays readable over bright hero art.
+- Keep the four Home promo card titles on a single line, and tighten Game Hub header/poster layout plus the Cloud Gaming launch progress track so those screens no longer clip or overflow.
+
 ## 2.8.1 (2026-12-24)
 
 - Add the 42 Series X photographed library titles to the Owned games seed, matching catalog product IDs and names such as Apex Legends, the Assassin's Creed entries, Call of Duty, Fortnite, Grand Theft Auto V, and Overwatch 2.
