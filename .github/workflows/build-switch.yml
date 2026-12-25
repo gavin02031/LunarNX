@@ -179,6 +179,8 @@ jobs:
           /tmp/xbox-live-cache-test
           g++ -std=c++17 -Ilib tests/cloud_library_model_test.cpp src/ui/cloud_library_model.cpp lib/cJSON.c -o /tmp/cloud-library-model-test
           /tmp/cloud-library-model-test
+          g++ -std=c++17 -Ilib -Isrc tests/owned_seed_test.cpp src/ui/cloud_library_model.cpp lib/cJSON.c -o /tmp/owned-seed-test
+          /tmp/owned-seed-test
           g++ -std=c++17 -Ilib tests/game_hub_data_test.cpp lib/cJSON.c -o /tmp/game-hub-data-test
           /tmp/game-hub-data-test
           g++ -std=c++17 -Ilib tests/catalog_artwork_test.cpp lib/cJSON.c -o /tmp/catalog-artwork-test

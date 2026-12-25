@@ -2,6 +2,11 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## 2.8.1 (2026-12-24)
+
+- Add the 42 Series X photographed library titles to the Owned games seed, matching catalog product IDs and names such as Apex Legends, the Assassin's Creed entries, Call of Duty, Fortnite, Grand Theft Auto V, and Overwatch 2.
+- Keep Xbox-confirmed ownership and local marks, skip titles missing from the cloud catalog, and leave launch access unchanged.
+
 ## 2.8.0 (2026-12-24)
 
 - Open Home hero art edge-to-edge with a lighter vignette, a floating three-zone top bar, larger focused covers with My color focus rings, and four Series X promo cards.
