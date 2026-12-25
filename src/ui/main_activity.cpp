@@ -253,8 +253,12 @@ public:
         }
         auto paintHomeScrim = [](NVGcontext* vg, float x, float y, float w, float h) {
             nvgBeginPath(vg); nvgRect(vg, x, y, w, h);
-            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+120.f,
-                nvgRGBA(16,16,18,148), nvgRGBA(16,16,18,0)));
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+176.f,
+                nvgRGBA(8,8,10,214), nvgRGBA(8,8,10,0)));
+            nvgFill(vg);
+            nvgBeginPath(vg); nvgRect(vg, x, y, w, h);
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+72.f,
+                nvgRGBA(0,0,0,118), nvgRGBA(0,0,0,0)));
             nvgFill(vg);
             nvgBeginPath(vg); nvgRect(vg, x, y, w, h);
             nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*.50f, x, y+h,
@@ -317,6 +321,44 @@ private:
     const std::chrono::steady_clock::time_point orbit_start_ = std::chrono::steady_clock::now();
 };
 
+// Series X Home keeps the focused recent-row title above the shelf, never
+// across the tile badges. Hide it while the Guide covers Home.
+class HomeFocusCaption final : public brls::Box {
+public:
+    HomeFocusCaption(std::shared_ptr<std::string> title, std::shared_ptr<size_t> slot,
+                     std::shared_ptr<bool> guide_visible)
+        : Box(brls::Axis::COLUMN), title_(std::move(title)), slot_(std::move(slot)),
+          guide_visible_(std::move(guide_visible)) {
+        setHeight(28);
+        setWidth(1144);
+        setShrink(0);
+    }
+    void draw(NVGcontext* vg, float x, float y, float w, float h,
+              brls::Style, brls::FrameContext*) override {
+        if (!title_ || title_->empty() || (guide_visible_ && *guide_visible_)) return;
+        const size_t slot = slot_ ? *slot_ : 0;
+        const auto pose = homePose(slot, slot);
+        const float tile_left = x + slot * homePitch + pose.offset;
+        const float max_width = std::max(80.f, std::min(560.f, x + w - tile_left));
+        nvgSave(vg);
+        nvgIntersectScissor(vg, x, y, w, h);
+        nvgFontFace(vg, uiFontFace());
+        nvgFontSize(vg, 20);
+        nvgTextAlign(vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+        const auto label = ellipsizeToWidth(vg, *title_, max_width);
+        const float cy = y + h * .5f;
+        nvgFillColor(vg, nvgRGBA(0, 0, 0, 168));
+        nvgText(vg, tile_left + 1.2f, cy + 1.4f, label.c_str(), nullptr);
+        nvgFillColor(vg, nvgRGB(255, 255, 255));
+        nvgText(vg, tile_left, cy, label.c_str(), nullptr);
+        nvgRestore(vg);
+    }
+private:
+    std::shared_ptr<std::string> title_;
+    std::shared_ptr<size_t> slot_;
+    std::shared_ptr<bool> guide_visible_;
+};
+
 // Reserve exactly one expanded slot. Changing selection shifts only the
 // intervening covers, preserving the two outer edges of the shelf.
 class HomeGameTile final : public brls::Box {
@@ -347,6 +389,7 @@ public:
         caption_->setWidth(homeWide);
         caption_->detach();
         caption_->setDetachedPosition(0,homeWide-36);
+        caption_->setVisibility(brls::Visibility::GONE);
         addView(caption_);
     }
     brls::Image* cover() const { return cover_; }
@@ -364,6 +407,7 @@ public:
         pose_.side+=(target.side-pose_.side)*blend;
         const float size_=pose_.side, left=x+pose_.offset, top=y+h-size_;
         nvgSave(vg);
+        if (focused_) drawXboxTileShadow(vg, left, top, size_, size_, 8.f);
         if(slot_==*selected_) {
             nvgSave(vg);
             nvgTranslate(vg,left,top);
@@ -380,17 +424,10 @@ public:
         }
         if(slot_==*selected_) {
             nvgBeginPath(vg);
-            nvgRoundedRect(vg,left,top+size_-40,size_,40,8);
-            nvgFillPaint(vg,nvgLinearGradient(vg,left,top+size_-40,left,top+size_,
-                nvgRGBA(0,0,0,0),nvgRGBA(0,0,0,210)));
+            nvgRoundedRect(vg,left,top+size_-32,size_,32,8);
+            nvgFillPaint(vg,nvgLinearGradient(vg,left,top+size_-32,left,top+size_,
+                nvgRGBA(0,0,0,0),nvgRGBA(0,0,0,168)));
             nvgFill(vg);
-            if (caption_) {
-                nvgFontFace(vg, uiFontFace());
-                nvgFontSize(vg, 15);
-                nvgFillColor(vg, nvgRGB(255,255,255));
-                nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
-                nvgText(vg, left + size_ * .5f, top + size_ - 18, title_.c_str(), nullptr);
-            }
         }
         {
             const float badge=18;
@@ -471,6 +508,7 @@ public:
         pose_.side += (target.side - pose_.side) * blend;
         const float size_ = pose_.side, left = x + pose_.offset, top = y + h - size_;
         nvgSave(vg);
+        if (focused_) drawXboxTileShadow(vg, left, top, size_, size_, 8.f);
         nvgBeginPath(vg);
         nvgRoundedRect(vg, left, top, size_, size_, 8);
         nvgFillColor(vg, nvgRGB(28, 28, 30));
@@ -547,9 +585,16 @@ public:
         } else if (index_ == 3) {
             nvgFillColor(vg, uiPalette().accent);
         } else {
-            nvgFillColor(vg, nvgRGBA(28, 28, 30, 214));
+            nvgFillColor(vg, nvgRGBA(28, 28, 30, 228));
         }
         nvgFill(vg);
+        if (index_ == 1 || index_ == 2) {
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, x, y, w, h, 10);
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y + h * .46f,
+                nvgRGBA(255, 255, 255, 22), nvgRGBA(255, 255, 255, 0)));
+            nvgFill(vg);
+        }
         nvgTranslate(vg, x+w/2, y+52);
         nvgStrokeColor(vg, uiPalette().text);
         nvgFillColor(vg, uiPalette().text);
@@ -582,7 +627,7 @@ public:
         Box::draw(vg, x, y, w, h, style, ctx);
         nvgBeginPath(vg);
         nvgRoundedRect(vg, x + .5f, y + .5f, w - 1, h - 1, 10);
-        nvgStrokeColor(vg, nvgRGBA(255, 255, 255, 32));
+        nvgStrokeColor(vg, nvgRGBA(255, 255, 255, index_ == 1 || index_ == 2 ? 46 : 32));
         nvgStrokeWidth(vg, 1);
         nvgStroke(vg);
         if (active_) drawXboxAccentFocusRing(vg, x, y, w, h, 10.f);
@@ -1881,8 +1926,13 @@ public:
         drawBuiltinWallpaper(vg, x, y, w, h, id_, dashboardMotionEnabled() ? elapsed : 0);
         nvgBeginPath(vg);
         nvgRect(vg, x, y, w, h);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y + h * .28f, x, y + h,
-            nvgRGBA(16, 16, 16, 40), nvgRGB(16, 16, 16)));
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x + w * .62f, y,
+            nvgRGBA(8, 8, 10, 168), nvgRGBA(8, 8, 10, 0)));
+        nvgFill(vg);
+        nvgBeginPath(vg);
+        nvgRect(vg, x, y, w, h);
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y + h * .18f, x, y + h,
+            nvgRGBA(16, 16, 16, 56), nvgRGB(16, 16, 16)));
         nvgFill(vg);
         Box::draw(vg, x, y, w, h, style, ctx);
     }
@@ -1928,8 +1978,8 @@ public:
         auto* page = new brls::Box(brls::Axis::COLUMN);
         page->setBackgroundColor(nvgRGB(16, 16, 16));
         auto* banner = new ProfileHero(design());
-        banner->setHeight(188);
-        banner->setPadding(22, 48, 16, 48);
+        banner->setHeight(214);
+        banner->setPadding(24, 48, 18, 48);
         auto* identity = new brls::Box(brls::Axis::ROW);
         identity->setAlignItems(brls::AlignItems::CENTER);
         identity->setGrow(1);
@@ -1968,10 +2018,12 @@ public:
         location->setHeight(22); location->setSingleLine(true); location->setVisibility(brls::Visibility::GONE);
         copy->addView(location);
         auto* bio = makeMutedLabel("", 15);
-        bio->setIsWrapping(true); bio->setHeight(36); bio->setVisibility(brls::Visibility::GONE);
+        bio->setIsWrapping(true); bio->setHeight(40); bio->setMarginTop(4);
+        bio->setVisibility(brls::Visibility::GONE);
         copy->addView(bio);
         auto* motto = makeMutedLabel(prefs_.motto, 16);
         motto->setSingleLine(true); motto->setTextColor(uiPalette().accent); motto->setHeight(24);
+        motto->setMarginTop(8);
         motto->setVisibility(prefs_.motto.empty()?brls::Visibility::GONE:brls::Visibility::VISIBLE);
         copy->addView(motto);
         identity->addView(copy);
@@ -2038,8 +2090,8 @@ public:
             auto* card = new brls::Box(brls::Axis::COLUMN);
             card->setWidth(0); card->setGrow(1); card->setMarginRight(10);
             card->setPadding(8, 14, 8, 14);
-            card->setCornerRadius(8); card->setBackgroundColor(nvgRGB(22, 22, 22));
-            card->setBorderThickness(1); card->setBorderColor(nvgRGBA(255, 255, 255, 28));
+            card->setCornerRadius(8); card->setBackgroundColor(nvgRGBA(36, 36, 36, 224));
+            card->setBorderThickness(1); card->setBorderColor(nvgRGBA(255, 255, 255, 36));
             auto* value = makeMutedLabel("—", 26);
             value->setHeight(34);
             value->setTextColor(accent ? uiPalette().accent : uiPalette().text);
@@ -2083,8 +2135,8 @@ public:
 
         auto* highlight = new brls::Box(brls::Axis::ROW);
         highlight->setAlignItems(brls::AlignItems::CENTER);
-        highlight->setBackgroundColor(nvgRGB(22, 22, 22));
-        highlight->setBorderThickness(1); highlight->setBorderColor(nvgRGBA(255, 255, 255, 28));
+        highlight->setBackgroundColor(nvgRGBA(36, 36, 36, 224));
+        highlight->setBorderThickness(1); highlight->setBorderColor(nvgRGBA(255, 255, 255, 36));
         highlight->setCornerRadius(8);
         highlight->setHeight(64);
         highlight->setPadding(8, 14, 8, 0);
@@ -2143,7 +2195,7 @@ public:
         updateSpotlight();
 
         auto* overview = new brls::Box(brls::Axis::COLUMN);
-        overview->setGrow(1); overview->setHeight(0);
+        overview->setGrow(1); overview->setHeight(0); overview->setMarginBottom(8);
         auto* recentTitle = makeMutedLabel(brls::getStr("lunarnx/dashboard/profile_recent_games"), 20);
         recentTitle->setHeight(32); recentTitle->setTextColor(uiPalette().text);
         overview->addView(recentTitle);
@@ -2156,7 +2208,7 @@ public:
         size_t recentCount = 0;
         brls::Box* recentRow = nullptr;
         constexpr int kRecentColumns = 6;
-        constexpr int kRecentTile = 185;
+        constexpr int kRecentTile = 168;
         for (const auto& game : recent) {
             if (recentCount >= 12) break;
             if (recentCount % kRecentColumns == 0) {
@@ -2201,12 +2253,18 @@ public:
         achievementTab->registerClickAction([select](brls::View*) { select(true); return true; });
         auto* state = makeMutedLabel(brls::getStr("lunarnx/dashboard/loading"), 18);
         list->addView(state);
+        page->addView(body);
+        auto* footer = new brls::Box(brls::Axis::ROW);
+        footer->setHeight(46);
+        footer->setPadding(8, 48, 12, 48);
+        footer->setAlignItems(brls::AlignItems::CENTER);
+        footer->setBackgroundColor(nvgRGB(16, 16, 16));
         auto* profileHints = new HintLegend();
-        profileHints->setHeight(32);
+        profileHints->setHeight(30);
         profileHints->setItems({{"A", brls::getStr("lunarnx/dashboard/hint_select")},
                                 {"B", brls::getStr("lunarnx/common/back")}});
-        body->addView(profileHints);
-        page->addView(body);
+        footer->addView(profileHints);
+        page->addView(footer);
         page->setDefaultFocusedIndex(1);
         body->setDefaultFocusedIndex(1);
         auto alive = alive_;
@@ -2593,6 +2651,34 @@ private:
     std::string fallback_;
 };
 
+class GuideHudScrim final : public brls::Box {
+public:
+    GuideHudScrim() : Box(brls::Axis::COLUMN) {
+        setPositionType(brls::PositionType::ABSOLUTE);
+        setPositionLeft(0);
+        setPositionTop(0);
+        setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
+        setHeight(brls::Application::ORIGINAL_WINDOW_HEIGHT);
+        setHideHighlight(true);
+    }
+    void draw(NVGcontext* vg, float x, float y, float w, float h,
+              brls::Style, brls::FrameContext*) override {
+        nvgSave(vg);
+        nvgIntersectScissor(vg, x, y, w, h);
+        nvgBeginPath(vg);
+        nvgRect(vg, x, y, w, h);
+        nvgFillPaint(vg, nvgRadialGradient(vg, x + w - 36.f, y + 18.f, 24.f, 280.f,
+            nvgRGBA(0, 0, 0, 168), nvgRGBA(0, 0, 0, 0)));
+        nvgFill(vg);
+        nvgBeginPath(vg);
+        nvgRect(vg, x, y, w, 132.f);
+        nvgFillPaint(vg, nvgLinearGradient(vg, x + w, y, x + w * .62f, y,
+            nvgRGBA(0, 0, 0, 92), nvgRGBA(0, 0, 0, 0)));
+        nvgFill(vg);
+        nvgRestore(vg);
+    }
+};
+
 class Guide final : public brls::Activity {
 public:
     std::string account;
@@ -2612,9 +2698,10 @@ public:
         auto* shade = new brls::Box(brls::Axis::ROW);
         shade->setBackgroundColor(nvgRGBA(8, 8, 8, 168));
         shade->setPadding(18, 28, 18, 28);
+        shade->addView(new GuideHudScrim());
         auto* panel = new GuidePanel();
         panel->setWidth(386);
-        panel->setPadding(10, 14, 12, 14);
+        panel->setPadding(10, 14, 18, 14);
         panel->setCornerRadius(12);
         auto* rail = new brls::Box(brls::Axis::ROW);
         rail->setHeight(60);
@@ -2670,7 +2757,8 @@ public:
         content->addView(body_);
         addDivider(content);
         footer_ = new GuideHintBar();
-        footer_->setHeight(40);
+        footer_->setHeight(44);
+        footer_->setMarginBottom(4);
         content->addView(footer_);
         panel->addView(content);
         panel->setDefaultFocusedIndex(1);
@@ -2785,8 +2873,8 @@ private:
     }
     void addProfileCard() {
         auto* summary = new WallpaperPreview(banner);
-        summary->setHeight(208);
-        summary->setPadding(12, 12, 12, 12);
+        summary->setHeight(216);
+        summary->setPadding(22, 12, 14, 12);
         summary->setMarginBottom(14);
         summary->setCornerRadius(14);
         summary->setBackgroundColor(uiPalette().card);
@@ -2799,19 +2887,32 @@ private:
         name->setHorizontalAlign(brls::HorizontalAlign::CENTER);
         name->setSingleLine(true);
         summary->addView(name);
+        auto* scoreRow = new brls::Box(brls::Axis::ROW);
+        scoreRow->setHeight(30);
+        scoreRow->setAlignItems(brls::AlignItems::CENTER);
+        scoreRow->setJustifyContent(brls::JustifyContent::CENTER);
+        auto* gBadge = makeMutedLabel("G", 12);
+        gBadge->setWidth(20); gBadge->setHeight(20); gBadge->setCornerRadius(10);
+        gBadge->setBackgroundColor(nvgRGBA(255, 255, 255, 42));
+        gBadge->setTextColor(nvgRGB(255, 255, 255));
+        gBadge->setHorizontalAlign(brls::HorizontalAlign::CENTER);
+        gBadge->setVerticalAlign(brls::VerticalAlign::CENTER);
+        scoreRow->addView(gBadge);
         auto* score = makeMutedLabel(gamerscore.empty() ? brls::getStr("lunarnx/dashboard/profile") :
-            gamerscore + " G", 18);
-        score->setTextColor(uiPalette().accent);
+            gamerscore, 18);
+        score->setTextColor(nvgRGB(255, 255, 255));
         score->setHeight(30);
-        score->setHorizontalAlign(brls::HorizontalAlign::CENTER);
-        summary->addView(score);
+        score->setMarginLeft(8);
+        score->setHorizontalAlign(brls::HorizontalAlign::LEFT);
+        scoreRow->addView(score);
+        summary->addView(scoreRow);
         body_->addView(summary);
         {
             request_=std::make_shared<std::atomic<bool>>(true);auto request=request_;auto alive=alive_;
             auto cached = controller ? controller->cachedDashboardAccount(api::AccountPage::Profile) : api::DashboardAccount{};
             if (cached.available) {
                 if(!cached.gamertag.empty()) name->setText(cached.gamertag);
-                if(!cached.gamerscore.empty()) score->setText(cached.gamerscore+" G");
+                if(!cached.gamerscore.empty()) score->setText(cached.gamerscore);
                 auto url=api::dashboardImageUrl(cached.picture);
                 if(!url.empty()) PosterLoader::instance().load(picture,url,PosterLoader::instance().currentBatch());
             }
@@ -2822,7 +2923,7 @@ private:
                 brls::sync([alive,request,picture,name,score,data=std::move(data)]{
                     if(!alive->load()||!request->load()||!data.available)return;
                     if(!data.gamertag.empty())name->setText(data.gamertag);
-                    if(!data.gamerscore.empty())score->setText(data.gamerscore+" G");
+                    if(!data.gamerscore.empty())score->setText(data.gamerscore);
                     auto url=api::dashboardImageUrl(data.picture);if(!url.empty())PosterLoader::instance().load(picture,url,PosterLoader::instance().currentBatch());
                 });
             });
@@ -3721,7 +3822,8 @@ void MainActivity::renderShelf(bool restore) {
     home_status_->setText(games.items.empty()?brls::getStr(empty):"");
     home_status_->setVisibility(games.items.empty() ? brls::Visibility::VISIBLE : brls::Visibility::GONE);
     brls::View* target=nullptr;
-    auto selected=std::make_shared<size_t>(home_slot_);
+    *home_focus_slot_=home_slot_;
+    auto selected=home_focus_slot_;
     const bool standard = channel_ == HomeChannel::Home && pages <= 1;
     channel_label_->setVisibility(standard ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
     shortcut_label_->setVisibility(standard ? brls::Visibility::GONE : brls::Visibility::VISIBLE);
@@ -3734,6 +3836,8 @@ void MainActivity::renderShelf(bool restore) {
         tile->badges(favorites_.count(key)!=0,play_later_.count(key)!=0);
         tile->getFocusEvent()->subscribe([this,slot,game](brls::View*) {
             home_slot_=slot;
+            *home_focus_slot_=slot;
+            *home_focus_title_=game.name.empty()?game.title_id:game.name;
             std::string prompts=quickLaunchable(game)?"X   "+brls::getStr("lunarnx/dashboard/play")+"     ":"";
             if(homePageCount(channel_games_.size())>1)
                 prompts+="L   "+std::to_string(home_page_+1)+" / "+std::to_string(homePageCount(channel_games_.size()))+"   R";
@@ -3768,6 +3872,8 @@ void MainActivity::renderShelf(bool restore) {
     if(home_slot_==librarySlot) target=libraryTile;
     libraryTile->getFocusEvent()->subscribe([this,librarySlot](brls::View*) {
         home_slot_=librarySlot;
+        *home_focus_slot_=librarySlot;
+        *home_focus_title_=brls::getStr("lunarnx/dashboard/my_games_apps");
         shortcut_label_->setText("A   "+brls::getStr("lunarnx/dashboard/my_games"));
         menuAudio().play(Cue::Move);
     });
@@ -3776,6 +3882,12 @@ void MainActivity::renderShelf(bool restore) {
         return true;
     });
     shelf_->addView(libraryTile);
+    if(home_slot_<games.items.size()) {
+        const auto& focused=games.items[home_slot_];
+        *home_focus_title_=focused.name.empty()?focused.title_id:focused.name;
+    } else {
+        *home_focus_title_=brls::getStr("lunarnx/dashboard/my_games_apps");
+    }
     if(restore) brls::Application::giveFocus(target?target:home_button_);
 }
 
@@ -3935,9 +4047,9 @@ brls::View* MainActivity::createContentView() {
         button->setCornerRadius(20);
         button->setHighlightCornerRadius(20);
         button->setMarginRight(16);
-        button->setBackgroundColor(nvgRGBA(28, 28, 30, 196));
+        button->setBackgroundColor(nvgRGBA(8, 8, 10, 214));
         button->setBorderThickness(1);
-        button->setBorderColor(nvgRGBA(255, 255, 255, 28));
+        button->setBorderColor(nvgRGBA(255, 255, 255, 42));
         button->setHideHighlight(true);
         button->getFocusEvent()->subscribe([tooltip,key,slot=shortcutSlot++](brls::View*) {
             menuAudio().play(Cue::Move);
@@ -3984,6 +4096,7 @@ brls::View* MainActivity::createContentView() {
     home_status_->setTextColor(p.text);
     home_status_->setHorizontalAlign(brls::HorizontalAlign::CENTER);
     home_->addView(home_status_);
+    home_->addView(new HomeFocusCaption(home_focus_title_, home_focus_slot_, guide_visible_));
 
     shelf_ = new brls::Box(brls::Axis::ROW);
     shelf_->setWidth(1144);
@@ -3991,7 +4104,7 @@ brls::View* MainActivity::createContentView() {
     shelf_->setShrink(0);
     shelf_->setAlignItems(brls::AlignItems::FLEX_END);
     home_->addView(shelf_);
-    home_->setDefaultFocusedIndex(5);
+    home_->setDefaultFocusedIndex(6);
     auto* links = new brls::Box(brls::Axis::ROW);
     links->setMarginTop(21);
     int index = 0;

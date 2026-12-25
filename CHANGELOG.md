@@ -2,6 +2,13 @@
 
 Notable Xphere changes (including historical LunarNX releases) are recorded here by the automated release workflow.
 
+## [2.8.4] (2026-12-25)
+
+- Keep the focused Home recent-row title above the shelf, ellipsized and clipped to safe bounds, and hide it while the Guide is open so it no longer overflows the tile or collides with the X|S and cloud badges.
+- Strengthen the Home top-bar scrim and shortcut backings over bright hero art, give the Friends and Free to play promo cards dark-glass depth, and add a focused-tile shadow without changing the integer recent-row slots.
+- Improve Guide readability with a top-right HUD scrim, extra gamerpic margin, white Gamerscore with a G badge, and more footer padding on Profile & system.
+- Keep My profile Recent cloud games above a dedicated A/B footer, fill the stat and highest-unlock cards with charcoal surfaces, and add bio and motto spacing under the profile header.
+
 ## [2.8.3] (2026-12-24)
 
 - Add 21 Xbox mobile library titles to the Owned games seed, bringing the compiled catalog to 63 titles. New matches include Candy Crush Saga, Minecraft, PUBG: Battlegrounds, Red Dead Redemption 2, Roblox, Rocket League, The Sims 4, SMITE, and Vigor, plus store aliases such as Red Dead Redemption II, PLAYERUNKNOWN'S BATTLEGROUNDS, Little Nightmares II Demo, and PUBG Public Test Server.

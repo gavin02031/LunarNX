@@ -179,6 +179,8 @@ private:
     void openImmersion();
     void openPower();
     brls::Box* highlight_art_ = nullptr;
+    std::shared_ptr<std::string> home_focus_title_ = std::make_shared<std::string>();
+    std::shared_ptr<size_t> home_focus_slot_ = std::make_shared<size_t>(0);
     void openStreamSettings();
 };
 

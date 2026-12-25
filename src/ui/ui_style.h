@@ -60,8 +60,10 @@ void drawXboxFocusRing(NVGcontext* vg, float x, float y, float width, float heig
 void drawXboxAccentFocusRing(NVGcontext* vg, float x, float y, float width, float height,
                              float radius, bool circular = false);
 void drawXboxButtonBadge(NVGcontext* vg, float cx, float cy, float radius, const char* label);
+void drawXboxTileShadow(NVGcontext* vg, float x, float y, float width, float height, float radius);
 const char* uiFontFace();
 std::string formatGamerscore(const std::string& raw);
+std::string ellipsizeToWidth(NVGcontext* vg, const std::string& text, float max_width);
 
 // Compact Series X hint strip: circular A/B/X/Y badges plus short labels.
 class HintLegend final : public brls::Box {

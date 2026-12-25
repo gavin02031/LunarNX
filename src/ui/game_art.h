@@ -106,9 +106,14 @@ public:
                 uiPalette().accent_soft, uiPalette().background));
         }
         nvgFill(vg);
-        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+(wallpaper_ ? 120.f : h*.22f),
-            nvgRGBA(16,16,18,wallpaper_ ? 148 : 28), nvgRGBA(16,16,18,0)));
+        nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+(wallpaper_ ? 176.f : h*.22f),
+            nvgRGBA(8,8,10,wallpaper_ ? 214 : 28), nvgRGBA(8,8,10,0)));
         nvgFill(vg);
+        if (wallpaper_) {
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+72.f,
+                nvgRGBA(0,0,0,118), nvgRGBA(0,0,0,0)));
+            nvgFill(vg);
+        }
         nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*(wallpaper_ ? .50f : .70f), x, y+h,
             nvgRGBA(0,0,0,0), nvgRGBA(8,8,10,wallpaper_ ? 204 : 210)));
         nvgFill(vg);
