@@ -39,8 +39,10 @@ static void homeTests() {
     assert(stepChannel(HomeChannel::Home,-1)==HomeChannel::Shuffle);
     assert(stepChannel(HomeChannel::Shuffle,1)==HomeChannel::Home);
     assert(stepChannel(HomeChannel::Related,1)==HomeChannel::Home);
-    assert(homePageCount(0)==0 && homePageCount(9)==1 && homePageCount(10)==2);
-    assert(stepHomePage(0,0,-1)==0 && stepHomePage(0,19,-1)==2 && stepHomePage(2,19,1)==0);
+    assert(homeGameSlots==8 && homeSlots==9 && homeSlotWidth==114);
+    assert(homeSlotWidth*int(homeSlots)+homeGap*int(homeSlots-1)<=1144);
+    assert(homePageCount(0)==0 && homePageCount(8)==1 && homePageCount(9)==2);
+    assert(stepHomePage(0,0,-1)==0 && stepHomePage(0,17,-1)==2 && stepHomePage(2,17,1)==0);
     auto base=title("1","One","Studio"), both=title("2","Two","Studio");
     auto genre=title("3","Three","Other"), publisher=title("4","Four","Studio");
     auto blocked=title("5","Five","Studio"), missing=title("","No ID","Studio");

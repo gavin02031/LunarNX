@@ -253,12 +253,12 @@ public:
         }
         auto paintHomeScrim = [](NVGcontext* vg, float x, float y, float w, float h) {
             nvgBeginPath(vg); nvgRect(vg, x, y, w, h);
-            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+h*.16f,
-                nvgRGBA(0,0,0,78), nvgRGBA(0,0,0,0)));
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y, x, y+120.f,
+                nvgRGBA(16,16,18,148), nvgRGBA(16,16,18,0)));
             nvgFill(vg);
             nvgBeginPath(vg); nvgRect(vg, x, y, w, h);
-            nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*.58f, x, y+h,
-                nvgRGBA(0,0,0,0), nvgRGBA(0,0,0,156)));
+            nvgFillPaint(vg, nvgLinearGradient(vg, x, y+h*.50f, x, y+h,
+                nvgRGBA(0,0,0,0), nvgRGBA(8,8,10,204)));
             nvgFill(vg);
         };
         if (isBuiltinWallpaper(wallpaperUrl()) && wallpaperUrl() != kOrbitWallpaper) {
@@ -325,8 +325,9 @@ public:
         : Box(brls::Axis::COLUMN), slot_(slot), selected_(std::move(selected)),
           pose_(homePose(slot_,*selected_)), title_(title) {
         // Keep controller focus geometry stable during the entire animation.
-        setWidth(homePitch-homeGap);
+        setWidth(homeSlotWidth);
         setHeight(homeWide);
+        setShrink(0);
         setFocusable(true);
         setHideHighlight(true);
         cover_ = new brls::Image();
@@ -443,6 +444,69 @@ private:
     std::string title_;
     brls::Label* caption_ = nullptr;
     brls::Image* cover_ = nullptr;
+};
+
+// Series X closes the recent row with a 2x2 "My games & apps" collage.
+class HomeLibraryTile final : public brls::Box {
+public:
+    HomeLibraryTile(size_t slot, std::shared_ptr<size_t> selected, const std::vector<brls::Image*>& covers)
+        : Box(brls::Axis::COLUMN), slot_(slot), selected_(std::move(selected)),
+          pose_(homePose(slot_, *selected_)), covers_(covers) {
+        setWidth(homeSlotWidth);
+        setHeight(homeWide);
+        setShrink(0);
+        setFocusable(true);
+        setHideHighlight(true);
+    }
+    void onFocusGained() override { Box::onFocusGained(); *selected_ = slot_; focused_ = true; }
+    void onFocusLost() override { Box::onFocusLost(); focused_ = false; }
+    void draw(NVGcontext* vg, float x, float y, float w, float h,
+              brls::Style, brls::FrameContext*) override {
+        const auto now = std::chrono::steady_clock::now();
+        const auto target = homePose(slot_, *selected_);
+        const float dt = std::chrono::duration<float>(now - last_).count();
+        last_ = now;
+        const float blend = dashboardMotionEnabled() ? std::min(1.f, dt * 18.f) : 1.f;
+        pose_.offset += (target.offset - pose_.offset) * blend;
+        pose_.side += (target.side - pose_.side) * blend;
+        const float size_ = pose_.side, left = x + pose_.offset, top = y + h - size_;
+        nvgSave(vg);
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, left, top, size_, size_, 8);
+        nvgFillColor(vg, nvgRGB(28, 28, 30));
+        nvgFill(vg);
+        const float gap = 4.f, cell = (size_ - gap * 3.f) * .5f;
+        for (int i = 0; i < 4; ++i) {
+            const float cx = left + gap + (i % 2) * (cell + gap);
+            const float cy = top + gap + (i / 2) * (cell + gap);
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, cx, cy, cell, cell, 4);
+            const int texture = i < int(covers_.size()) && covers_[size_t(i)] ? covers_[size_t(i)]->getTexture() : 0;
+            if (texture > 0) nvgFillPaint(vg, nvgImagePattern(vg, cx, cy, cell, cell, 0, texture, 1));
+            else nvgFillColor(vg, uiPalette().surface_alt);
+            nvgFill(vg);
+        }
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, left, top + size_ - 36, size_, 36, 8);
+        nvgFillPaint(vg, nvgLinearGradient(vg, left, top + size_ - 36, left, top + size_,
+            nvgRGBA(0, 0, 0, 0), nvgRGBA(0, 0, 0, 210)));
+        nvgFill(vg);
+        nvgFontFace(vg, uiFontFace());
+        nvgFontSize(vg, 12);
+        nvgFillColor(vg, nvgRGB(255, 255, 255));
+        nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        nvgText(vg, left + size_ * .5f, top + size_ - 16,
+                brls::getStr("lunarnx/dashboard/my_games_apps").c_str(), nullptr);
+        if (focused_) drawXboxAccentFocusRing(vg, left, top, size_, size_, 8.f);
+        nvgRestore(vg);
+    }
+private:
+    size_t slot_;
+    std::shared_ptr<size_t> selected_;
+    HomePose pose_;
+    std::chrono::steady_clock::time_point last_ = std::chrono::steady_clock::now();
+    bool focused_ = false;
+    const std::vector<brls::Image*>& covers_;
 };
 
 // Reuse the visible covers for the wide dashboard artwork. No extra
@@ -1439,9 +1503,11 @@ public:
         header->setHeight(46); header->setAlignItems(brls::AlignItems::FLEX_END);
         auto* name=makeMutedLabel(title_.name,32);
         name->setSingleLine(true); name->setHeight(42); name->setTextColor(uiPalette().text);
+        name->setGrow(1); name->setWidth(0);
         header->addView(name);
         auto* meta=makeMutedLabel("",16);
         meta->setSingleLine(true); meta->setHeight(28); meta->setMarginLeft(14);
+        meta->setShrink(0);
         meta->setTextColor(uiPalette().text_muted); header->addView(meta);
         auto* rating=makeMutedLabel("",13);
         rating->setHeight(24); rating->setMarginLeft(12);
@@ -1465,7 +1531,7 @@ public:
         };
         auto* cover=panel(214);
         auto* art=new brls::Image();
-        art->setWidth(182); art->setHeight(273); art->setCornerRadius(6);
+        art->setWidth(182); art->setHeight(228); art->setCornerRadius(6);
         art->setScalingType(brls::ImageScalingType::FILL);
         art->setImageFromRes("img/platform/xbox.png");
         cover->addView(art);
@@ -1591,7 +1657,7 @@ public:
             access->setVisibility(brls::Visibility::GONE);
             auto label=brls::getStr("lunarnx/dashboard/mark_owned");
             auto* mark=makeSidebarButton(label,false,UiIcon::Check);
-            mark->setHeight(44); mark->setMarginTop(5);
+            mark->setHeight(40); mark->setMarginTop(5);
             mark->setBackgroundColor(uiPalette().accent_soft);
             cover->addView(mark);
             enable(mark,label);
@@ -3614,14 +3680,14 @@ void MainActivity::refreshShelf() {
     } else {
         auto games = buildCloudLibraryViewModel(all,
             effectiveRecentTitles(), ctrl_->getNewCloudTitles(), "",
-            CloudLibraryFilter::Playable, CloudLibrarySort::RecentFirst, homeSlots);
+            CloudLibraryFilter::Playable, CloudLibrarySort::RecentFirst, homeGameSlots);
         std::vector<api::CloudTitle> ordered;
         for (const auto& key : dashboard_prefs_.pins) {
             auto it = std::find_if(all.begin(), all.end(), [&](const auto& item) { return cloudFavoriteKey(item) == key && !item.title_id.empty() && api::canAttemptCloudLaunch(item.access); });
             if (it != all.end()) ordered.push_back(*it);
         }
         if (!dashboard_prefs_.pins_only) for (const auto& item : games.items) {
-            if (ordered.size() >= homeSlots) break;
+            if (ordered.size() >= homeGameSlots) break;
             if (!quickLaunchable(item)) continue;
             if (std::none_of(ordered.begin(),ordered.end(),[&](const auto& old){return cloudFavoriteKey(old)==cloudFavoriteKey(item);})) ordered.push_back(item);
         }
@@ -3638,11 +3704,12 @@ void MainActivity::renderShelf(bool restore) {
     applyWallpaper(batch);
     const auto pages=homePageCount(channel_games_.size());
     home_page_=std::min(home_page_,pages?pages-1:size_t{0});
-    const size_t begin=home_page_*homeSlots;
-    const size_t end=std::min(begin+homeSlots,channel_games_.size());
+    const size_t begin=home_page_*homeGameSlots;
+    const size_t end=std::min(begin+homeGameSlots,channel_games_.size());
     CloudLibraryViewModel games;
     games.items.assign(channel_games_.begin()+begin,channel_games_.begin()+end);
-    home_slot_=games.items.empty()?0:std::min(home_slot_,games.items.size()-1);
+    const size_t librarySlot=games.items.size();
+    home_slot_=std::min(home_slot_, librarySlot);
     std::string label=brls::getStr(channelKey(channel_));
     if(channel_==HomeChannel::Related) label+="  ·  "+related_source_.name;
     channel_label_->setText("ZL   "+hubExcerpt(label,24)+"   ZR");
@@ -3696,6 +3763,19 @@ void MainActivity::renderShelf(bool restore) {
         shelf_->addView(tile);
 
     }
+    auto* libraryTile=new HomeLibraryTile(librarySlot, selected, covers_);
+    if(librarySlot) libraryTile->setMarginLeft(homeGap);
+    if(home_slot_==librarySlot) target=libraryTile;
+    libraryTile->getFocusEvent()->subscribe([this,librarySlot](brls::View*) {
+        home_slot_=librarySlot;
+        shortcut_label_->setText("A   "+brls::getStr("lunarnx/dashboard/my_games"));
+        menuAudio().play(Cue::Move);
+    });
+    libraryTile->registerClickAction([this](brls::View*) {
+        browse(CloudLibraryFilter::All);
+        return true;
+    });
+    shelf_->addView(libraryTile);
     if(restore) brls::Application::giveFocus(target?target:home_button_);
 }
 
@@ -3756,8 +3836,10 @@ brls::View* MainActivity::createContentView() {
     workspace->registerAction("", brls::ControllerButton::BUTTON_X,
         [this](brls::View*) -> bool {
             if (home_->getVisibility() == brls::Visibility::VISIBLE) {
-                const auto index=home_page_*homeSlots+home_slot_;
-                if(shelf_->isChildFocused() && index<channel_games_.size()) {
+                const size_t pageBegin=home_page_*homeGameSlots;
+                const size_t pageCount=std::min(homeGameSlots, channel_games_.size()>pageBegin?channel_games_.size()-pageBegin:size_t{0});
+                const auto index=pageBegin+home_slot_;
+                if(shelf_->isChildFocused() && home_slot_<pageCount && index<channel_games_.size()) {
                     auto selected=channel_games_[index];
                     quickPlay(selected);
                 } else refreshCurrentSource();
@@ -3904,7 +3986,9 @@ brls::View* MainActivity::createContentView() {
     home_->addView(home_status_);
 
     shelf_ = new brls::Box(brls::Axis::ROW);
+    shelf_->setWidth(1144);
     shelf_->setHeight(homeWide);
+    shelf_->setShrink(0);
     shelf_->setAlignItems(brls::AlignItems::FLEX_END);
     home_->addView(shelf_);
     home_->setDefaultFocusedIndex(5);
@@ -3917,21 +4001,23 @@ brls::View* MainActivity::createContentView() {
         auto* tile = new DashboardLink(covers_, index);
         tile->setWidth(274);
         tile->setHeight(132);
+        tile->setShrink(0);
         tile->setMarginRight(index == 3 ? 0 : 16);
         tile->setCornerRadius(10);
         tile->setHideHighlight(true);
         tile->setHideHighlightBackground(true);
-        tile->setPadding(16, 16, 14, 16);
+        tile->setPadding(14, 12, 12, 12);
         tile->setFocusable(true);
         tile->setBackgroundColor(colors[index++]);
         tile->setJustifyContent(brls::JustifyContent::FLEX_END);
-        auto* caption = makeMutedLabel(title, 16);
+        auto* caption = makeMutedLabel(title, 15);
+        caption->setSingleLine(true);
         caption->setTextColor(uiPalette().text);
         tile->addView(caption);
         tile->getFocusEvent()->subscribe([this,linkIndex=index-1](brls::View*) {
             menuAudio().play(Cue::Move);
             if(!immersion().artwork || (linkIndex!=0 && linkIndex!=2)) return;
-            const size_t pos=home_page_*homeSlots+(linkIndex==0?0:4);
+            const size_t pos=home_page_*homeGameSlots+(linkIndex==0?0:4);
             if(pos>=channel_games_.size()) return;
             const auto& game=channel_games_[pos];
             static_cast<GameArt*>(highlight_art_)->highlight(game.image_url,

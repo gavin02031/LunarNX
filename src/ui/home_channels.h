@@ -6,11 +6,19 @@
 namespace lunar::ui {
 enum class HomeChannel { Home, Owned, Recent, Favorites, Later, New, Shuffle, Related };
 inline constexpr size_t homeSlots = 9;
+inline constexpr size_t homeGameSlots = 8; // last visual slot is My games & apps
 inline constexpr int homeWide=152, homeSmall=110, homeGap=14;
+// Integer Yoga slots. Borealis enables Yoga web defaults (flex-shrink: 1) and
+// View::setWidth also pins minWidth. The previous float width
+// (1144+gap)/slots-gap overflowed the 1144px row by ~4e-5 px, Yoga could not
+// shrink the tiles, and each slot exploded to 1032px — only the first cover
+// stayed on screen.
+inline constexpr int homeSlotWidth = 114;
 static_assert(homeWide+(homeSlots-1)*(homeSmall+homeGap)==1280-2*68);
+static_assert(homeSlotWidth*int(homeSlots)+homeGap*int(homeSlots-1)<=1280-2*68);
 
 // Nine stationary focus targets span the row. Only paint coordinates move.
-inline constexpr float homePitch=(1144.f+homeGap)/homeSlots;
+inline constexpr float homePitch=float(homeSlotWidth+homeGap);
 struct HomePose {float offset, side;};
 constexpr HomePose homePose(size_t slot,size_t selected) {
     const float left=slot*(homeSmall+homeGap)+(slot>selected?homeWide-homeSmall:0);
@@ -95,7 +103,7 @@ inline const api::CloudTitle* achievementGame(const std::vector<api::CloudTitle>
     }
     return match;
 }
-inline size_t homePageCount(size_t size) {return (size+homeSlots-1)/homeSlots;}
+inline size_t homePageCount(size_t size) {return (size+homeGameSlots-1)/homeGameSlots;}
 inline size_t stepHomePage(size_t page,size_t size,int direction) {
     const size_t pages=homePageCount(size);
     if(!pages) return 0;

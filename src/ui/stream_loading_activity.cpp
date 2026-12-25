@@ -213,7 +213,9 @@ brls::View* StreamLoadingActivity::createContentView() {
     root->addView(stage);
 
     progress_ = new brls::Box(brls::Axis::ROW);
+    progress_->setWidth(brls::Application::ORIGINAL_WINDOW_WIDTH);
     progress_->setHeight(5);
+    progress_->setShrink(0);
     progress_->setMarginTop(8);
     progress_->setBackgroundColor(nvgRGBA(255,255,255,48));
     progress_fill_ = new brls::Box(brls::Axis::ROW);
